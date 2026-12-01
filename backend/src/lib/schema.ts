@@ -1,0 +1,276 @@
+// Shared by backend and web, so this file imports nothing except zod.
+// Model output is untrusted and often slightly off, so display-only fields are
+// coerced or truncated instead of failing the whole lesson. Structural fields
+// (beat count, narration) still fail, which triggers the repair retry.
+import { z } from 'zod';
+
+export const EMOTIONS = [
+  'neutral', 'happy', 'curious', 'focused', 'amazed', 'empathetic',
+  'enthusiastic', 'skeptical', 'pondering', 'reassuring', 'warm_welcome', 'serious',
+] as const;
+export const GESTURES = [
+  'explain', 'point_equipment', 'point_board', 'demonstrate', 'idle', 'frame_two_hands',
+  'compare_hands', 'lean_inspect', 'open_welcome', 'count_steps', 'reassure', 'wave_greet',
+] as const;
+export const ZONES = [
+  'home', 'board_left', 'board_center', 'board_right',
+  'table_left', 'table_center', 'table_right', 'present_close',
+] as const;
+// The design doc lists `facing` without values. These three cover the camera targets.
+export const FACINGS = ['student', 'board', 'equipment'] as const;
+export const LAYOUTS = ['bullets', 'formula', 'diagram', 'compare', 'table', 'chart', 'image'] as const;
+export const CHART_TYPES = ['bar', 'line'] as const;
+export const EFFECT_IDS = [
+  'liquid_wave', 'vapor_plume', 'rain_streaks', 'flame_flicker', 'spark_arc', 'glow_pulse',
+  'rotate_orbit', 'explode_parts', 'bubble_rise', 'magnet_field_lines', 'light_ray',
+  'wave_ripple', 'electron_flow', 'grow_scale', 'highlight_outline', 'label_pop',
+] as const;
+export const EQUIPMENT_ACTIONS = ['show', 'highlight', 'rotate', 'explode', 'effect', 'reset'] as const;
+
+export const PROMPT_MAX_CHARS = 4000;
+export const DOUBT_MAX_WORDS = 120;
+
+export type Emotion = (typeof EMOTIONS)[number];
+export type Gesture = (typeof GESTURES)[number];
+export type Zone = (typeof ZONES)[number];
+
+const TAG_RE = /<\/?[a-zA-Z!][^>]*>/g;
+
+export function stripHtml(input: string): string {
+  let prev: string;
+  let out = input;
+  // Repeat so that "<<b>script>" cannot reassemble into a tag after one pass.
+  do {
+    prev = out;
+    out = out.replace(TAG_RE, ' ');
+  } while (out !== prev);
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+// Narration is read aloud, so markdown markers would be spoken or break lip sync.
+function stripMarkdown(input: string): string {
+  return input.replace(/[*_`#>~]+/g, '').replace(/\s+/g, ' ').trim();
+}
+
+const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
+
+function text(max: number) {
+  return z.string().transform((s) => stripHtml(s).slice(0, max));
+}
+
+function speakable(max: number) {
+  return z.string().transform((s) => stripMarkdown(stripHtml(s)).slice(0, max));
+}
+
+function optional<T extends z.ZodType>(schema: T) {
+  return z.preprocess(nullToUndefined, schema.optional());
+}
+
+// Keeps valid items and drops the rest, for lists where one bad row should not sink the slide.
+function lenientArray<T extends z.ZodType>(item: T, max: number) {
+  return z.preprocess(
+    (v) => (Array.isArray(v) ? v : []),
+    z.array(z.unknown()).transform((items) => {
+      const out: z.output<T>[] = [];
+      for (const raw of items) {
+        const parsed = item.safeParse(raw);
+        if (parsed.success) out.push(parsed.data);
+        if (out.length >= max) break;
+      }
+      return out;
+    }),
+  );
+}
+
+function enumOr<const T extends readonly [string, ...string[]]>(values: T, fallback: T[number]) {
+  return z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase().replace(/[\s-]+/g, '_') : v),
+    z.enum(values).catch(fallback),
+  );
+}
+
+const cell = z.union([z.string(), z.number()]).transform((v) => stripHtml(String(v)).slice(0, 80));
+
+const diagramNode = z.preprocess(
+  (v) => (typeof v === 'string' ? { id: v, label: v } : v),
+  z.object({ id: text(40).pipe(z.string().min(1)), label: text(60) }),
+);
+const diagramEdge = z.object({ from: text(40), to: text(40), label: optional(text(40)) });
+
+const column = z.object({ heading: text(60).default(''), items: lenientArray(text(120), 6) });
+
+export const SlideSchema = z
+  .object({
+    layout: enumOr(LAYOUTS, 'bullets'),
+    title: text(80),
+    subtitle: optional(text(120)),
+    bullets: lenientArray(text(140), 8),
+    formula: optional(text(120)),
+    diagramNodes: lenientArray(diagramNode, 10),
+    diagramEdges: lenientArray(diagramEdge, 14),
+    leftColumn: optional(column),
+    rightColumn: optional(column),
+    tableHeaders: lenientArray(cell, 6),
+    tableRows: lenientArray(z.array(cell).transform((r) => r.slice(0, 6)), 8),
+    chartType: z.preprocess(nullToUndefined, z.enum(CHART_TYPES).optional().catch(undefined)),
+    chartData: lenientArray(
+      z.object({ label: text(30), value: z.coerce.number().finite() }),
+      12,
+    ),
+    imageKeyword: optional(text(60)),
+    highlightIndex: z.preprocess(nullToUndefined, z.number().int().min(0).max(20).optional().catch(undefined)),
+  })
+  .transform((slide) => {
+    // The board renderer draws edges by node id, so dangling edges would crash it.
+    const ids = new Set(slide.diagramNodes.map((n) => n.id));
+    return { ...slide, diagramEdges: slide.diagramEdges.filter((e) => ids.has(e.from) && ids.has(e.to)) };
+  });
+
+export const TeacherActionSchema = z.object({
+  emotion: enumOr(EMOTIONS, 'neutral'),
+  gesture: enumOr(GESTURES, 'explain'),
+  zone: enumOr(ZONES, 'home'),
+  facing: enumOr(FACINGS, 'student'),
+  pointTarget: optional(text(60)),
+  intensity: z.preprocess(nullToUndefined, z.number().min(0).max(1).default(0.5).catch(0.5)),
+});
+
+const EquipmentActionSchema = z.object({
+  action: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v),
+    z.enum(EQUIPMENT_ACTIONS),
+  ),
+  effectId: z.preprocess(nullToUndefined, z.enum(EFFECT_IDS).optional().catch(undefined)),
+  params: z.preprocess(
+    nullToUndefined,
+    z.record(z.string().max(40), z.union([z.string().max(80), z.number(), z.boolean()])).optional().catch(undefined),
+  ),
+});
+
+export const EquipmentPlanSchema = z.object({
+  query: text(80),
+  actions: lenientArray(EquipmentActionSchema, 6),
+});
+
+export const BeatSchema = z.object({
+  id: z.coerce.string().default(''),
+  title: text(80),
+  narration: speakable(1200).pipe(z.string().min(20)),
+  slide: SlideSchema,
+  teacher: TeacherActionSchema,
+  equipment: z.preprocess(nullToUndefined, EquipmentPlanSchema.optional().catch(undefined)),
+  audio: z.preprocess(
+    nullToUndefined,
+    z
+      .object({
+        speakingRate: z.coerce.number().min(0.7).max(1.3).catch(1),
+        mood: text(30).default('neutral'),
+      })
+      .optional()
+      .catch(undefined),
+  ),
+});
+
+export const LESSON_MIN_BEATS = 4;
+export const LESSON_MAX_BEATS = 8;
+
+export const LessonSchema = z
+  .object({
+    title: text(100).pipe(z.string().min(1)),
+    summary: text(400).default(''),
+    // Models sometimes overshoot the beat count. Extra beats at the end are cheaper to drop than to retry.
+    beats: z.preprocess(
+      (v) => (Array.isArray(v) ? v.slice(0, LESSON_MAX_BEATS) : v),
+      z.array(BeatSchema).min(LESSON_MIN_BEATS).max(LESSON_MAX_BEATS),
+    ),
+  })
+  .transform((lesson) => ({
+    ...lesson,
+    // Model-supplied ids collide or repeat, and the web state machine keys on them.
+    beats: lesson.beats.map((b, i) => ({ ...b, id: `b${i + 1}` })),
+  }));
+
+function limitWords(input: string, max: number): string {
+  const words = input.split(/\s+/).filter(Boolean);
+  if (words.length <= max) return input;
+  const cut = words.slice(0, max).join(' ');
+  const lastStop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '));
+  // Prefer ending on a full sentence if that keeps most of the answer.
+  if (lastStop > cut.length * 0.6) return cut.slice(0, lastStop + 1);
+  return cut.replace(/[,;:\s]+$/, '') + '.';
+}
+
+export const DoubtAnswerSchema = z.object({
+  answer: speakable(2000)
+    .pipe(z.string().min(1))
+    .transform((s) => limitWords(s, DOUBT_MAX_WORDS)),
+  emotion: enumOr(EMOTIONS, 'neutral'),
+  gesture: enumOr(GESTURES, 'explain'),
+  followUpSlide: z.preprocess(nullToUndefined, SlideSchema.optional().catch(undefined)),
+});
+
+const userText = (max = PROMPT_MAX_CHARS) => z.string().trim().min(1).max(max);
+
+export const LessonRequestSchema = z.object({
+  topic: userText(500),
+  level: z.string().trim().max(30).optional(),
+});
+
+export const DoubtRequestSchema = z.object({
+  question: userText(),
+  topic: userText(500),
+  lessonTitle: z.string().trim().max(100).optional(),
+  beat: z.object({
+    index: z.number().int().min(0).max(LESSON_MAX_BEATS),
+    title: z.string().max(100),
+    narration: z.string().max(1500),
+  }),
+  // Characters of narration already spoken when the student paused.
+  spokenChars: z.number().int().min(0).max(1500).optional(),
+  // Name of the 3D node the student clicked, if any.
+  target: z.string().trim().max(100).optional(),
+  history: z
+    .array(z.object({ role: z.enum(['student', 'teacher']), text: z.string().max(1000) }))
+    .max(6)
+    .optional(),
+});
+
+export const UsageSchema = z.object({
+  inputTokens: z.number().int().nonnegative().optional(),
+  outputTokens: z.number().int().nonnegative().optional(),
+  totalTokens: z.number().int().nonnegative().optional(),
+});
+
+export const ResponseMetaSchema = z.object({
+  provider: z.string(),
+  model: z.string(),
+  latencyMs: z.number().int().nonnegative(),
+  usage: UsageSchema,
+  fallbackFrom: z.array(z.object({ provider: z.string(), reason: z.string() })),
+});
+
+export const LessonResponseSchema = z.object({ lesson: LessonSchema, meta: ResponseMetaSchema });
+export const DoubtResponseSchema = z.object({ answer: DoubtAnswerSchema, meta: ResponseMetaSchema });
+
+export const SessionTurnSchema = z.object({
+  role: z.enum(['student', 'teacher']),
+  text: z.string().max(PROMPT_MAX_CHARS),
+  at: z.number().int().nonnegative(),
+});
+
+export const SessionBodySchema = z.object({
+  topic: z.string().max(500),
+  lesson: LessonSchema.optional(),
+  beatIndex: z.number().int().min(0).max(LESSON_MAX_BEATS).optional(),
+  turns: z.array(SessionTurnSchema).max(200),
+});
+
+export type Slide = z.output<typeof SlideSchema>;
+export type Beat = z.output<typeof BeatSchema>;
+export type Lesson = z.output<typeof LessonSchema>;
+export type DoubtAnswer = z.output<typeof DoubtAnswerSchema>;
+export type LessonRequest = z.output<typeof LessonRequestSchema>;
+export type DoubtRequest = z.output<typeof DoubtRequestSchema>;
+export type ResponseMeta = z.output<typeof ResponseMetaSchema>;
+export type Usage = z.output<typeof UsageSchema>;
+export type SessionBody = z.output<typeof SessionBodySchema>;
