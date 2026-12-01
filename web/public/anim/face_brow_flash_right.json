@@ -1,0 +1,1 @@
+{"name":"brow_flash_right","expression":"brow_flash","variant":"right","duration":0.35,"loop":false,"additive":true,"fps":60,"tracks":{"browOuterUpRight":{"times":[0,0.07,0.16,0.35],"values":[0,0.7,0.385,0]},"browInnerUp":{"times":[0,0.07,0.16,0.35],"values":[0,0.2,0.11000000000000001,0]}}}

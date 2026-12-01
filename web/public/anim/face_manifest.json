@@ -1,0 +1,473 @@
+{
+  "blendshapeSource": "web/public/models/teacher/blendshapes.json",
+  "expressions": [
+    "neutral",
+    "happy",
+    "curious",
+    "focused",
+    "amazed",
+    "empathetic",
+    "enthusiastic",
+    "skeptical",
+    "pondering",
+    "reassuring",
+    "warm_welcome",
+    "serious"
+  ],
+  "clips": [
+    {
+      "name": "neutral_calm",
+      "expression": "neutral",
+      "variant": "calm",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_neutral_calm.json",
+      "channels": 14
+    },
+    {
+      "name": "neutral_attentive",
+      "expression": "neutral",
+      "variant": "attentive",
+      "duration": 2.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_neutral_attentive.json",
+      "channels": 16
+    },
+    {
+      "name": "happy_soft",
+      "expression": "happy",
+      "variant": "soft",
+      "duration": 2.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_happy_soft.json",
+      "channels": 15
+    },
+    {
+      "name": "happy_bright",
+      "expression": "happy",
+      "variant": "bright",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_happy_bright.json",
+      "channels": 15
+    },
+    {
+      "name": "happy_amused",
+      "expression": "happy",
+      "variant": "amused",
+      "duration": 3.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_happy_amused.json",
+      "channels": 15
+    },
+    {
+      "name": "curious_light",
+      "expression": "curious",
+      "variant": "light",
+      "duration": 2.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_curious_light.json",
+      "channels": 17
+    },
+    {
+      "name": "curious_keen",
+      "expression": "curious",
+      "variant": "keen",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_curious_keen.json",
+      "channels": 17
+    },
+    {
+      "name": "curious_tilted",
+      "expression": "curious",
+      "variant": "tilted",
+      "duration": 3.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_curious_tilted.json",
+      "channels": 19
+    },
+    {
+      "name": "focused_steady",
+      "expression": "focused",
+      "variant": "steady",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_focused_steady.json",
+      "channels": 15
+    },
+    {
+      "name": "focused_intense",
+      "expression": "focused",
+      "variant": "intense",
+      "duration": 3.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_focused_intense.json",
+      "channels": 15
+    },
+    {
+      "name": "amazed_impressed",
+      "expression": "amazed",
+      "variant": "impressed",
+      "duration": 2.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_amazed_impressed.json",
+      "channels": 19
+    },
+    {
+      "name": "amazed_wow",
+      "expression": "amazed",
+      "variant": "wow",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_amazed_wow.json",
+      "channels": 19
+    },
+    {
+      "name": "amazed_gasp",
+      "expression": "amazed",
+      "variant": "gasp",
+      "duration": 2,
+      "loop": true,
+      "additive": false,
+      "file": "face_amazed_gasp.json",
+      "channels": 19
+    },
+    {
+      "name": "empathetic_gentle",
+      "expression": "empathetic",
+      "variant": "gentle",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_empathetic_gentle.json",
+      "channels": 17
+    },
+    {
+      "name": "empathetic_concerned",
+      "expression": "empathetic",
+      "variant": "concerned",
+      "duration": 3.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_empathetic_concerned.json",
+      "channels": 17
+    },
+    {
+      "name": "empathetic_warm",
+      "expression": "empathetic",
+      "variant": "warm",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_empathetic_warm.json",
+      "channels": 17
+    },
+    {
+      "name": "enthusiastic_upbeat",
+      "expression": "enthusiastic",
+      "variant": "upbeat",
+      "duration": 2.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_enthusiastic_upbeat.json",
+      "channels": 18
+    },
+    {
+      "name": "enthusiastic_excited",
+      "expression": "enthusiastic",
+      "variant": "excited",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_enthusiastic_excited.json",
+      "channels": 18
+    },
+    {
+      "name": "enthusiastic_beaming",
+      "expression": "enthusiastic",
+      "variant": "beaming",
+      "duration": 3.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_enthusiastic_beaming.json",
+      "channels": 20
+    },
+    {
+      "name": "skeptical_doubtful",
+      "expression": "skeptical",
+      "variant": "doubtful",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_skeptical_doubtful.json",
+      "channels": 16
+    },
+    {
+      "name": "skeptical_unconvinced",
+      "expression": "skeptical",
+      "variant": "unconvinced",
+      "duration": 3.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_skeptical_unconvinced.json",
+      "channels": 16
+    },
+    {
+      "name": "pondering_light",
+      "expression": "pondering",
+      "variant": "light",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_pondering_light.json",
+      "channels": 20
+    },
+    {
+      "name": "pondering_deep",
+      "expression": "pondering",
+      "variant": "deep",
+      "duration": 4,
+      "loop": true,
+      "additive": false,
+      "file": "face_pondering_deep.json",
+      "channels": 20
+    },
+    {
+      "name": "pondering_recalling",
+      "expression": "pondering",
+      "variant": "recalling",
+      "duration": 3.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_pondering_recalling.json",
+      "channels": 20
+    },
+    {
+      "name": "reassuring_calm",
+      "expression": "reassuring",
+      "variant": "calm",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_reassuring_calm.json",
+      "channels": 13
+    },
+    {
+      "name": "reassuring_kind",
+      "expression": "reassuring",
+      "variant": "kind",
+      "duration": 3.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_reassuring_kind.json",
+      "channels": 13
+    },
+    {
+      "name": "warm_welcome_friendly",
+      "expression": "warm_welcome",
+      "variant": "friendly",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_warm_welcome_friendly.json",
+      "channels": 15
+    },
+    {
+      "name": "warm_welcome_glad",
+      "expression": "warm_welcome",
+      "variant": "glad",
+      "duration": 3.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_warm_welcome_glad.json",
+      "channels": 15
+    },
+    {
+      "name": "warm_welcome_radiant",
+      "expression": "warm_welcome",
+      "variant": "radiant",
+      "duration": 4,
+      "loop": true,
+      "additive": false,
+      "file": "face_warm_welcome_radiant.json",
+      "channels": 17
+    },
+    {
+      "name": "serious_firm",
+      "expression": "serious",
+      "variant": "firm",
+      "duration": 3,
+      "loop": true,
+      "additive": false,
+      "file": "face_serious_firm.json",
+      "channels": 18
+    },
+    {
+      "name": "serious_grave",
+      "expression": "serious",
+      "variant": "grave",
+      "duration": 3.5,
+      "loop": true,
+      "additive": false,
+      "file": "face_serious_grave.json",
+      "channels": 18
+    },
+    {
+      "name": "blink",
+      "expression": "blink",
+      "variant": "blink",
+      "duration": 0.12,
+      "loop": false,
+      "additive": true,
+      "file": "face_blink.json",
+      "channels": 2
+    },
+    {
+      "name": "brow_flash_both",
+      "expression": "brow_flash",
+      "variant": "both",
+      "duration": 0.35,
+      "loop": false,
+      "additive": true,
+      "file": "face_brow_flash_both.json",
+      "channels": 3
+    },
+    {
+      "name": "brow_flash_inner",
+      "expression": "brow_flash",
+      "variant": "inner",
+      "duration": 0.35,
+      "loop": false,
+      "additive": true,
+      "file": "face_brow_flash_inner.json",
+      "channels": 1
+    },
+    {
+      "name": "brow_flash_left",
+      "expression": "brow_flash",
+      "variant": "left",
+      "duration": 0.35,
+      "loop": false,
+      "additive": true,
+      "file": "face_brow_flash_left.json",
+      "channels": 2
+    },
+    {
+      "name": "brow_flash_right",
+      "expression": "brow_flash",
+      "variant": "right",
+      "duration": 0.35,
+      "loop": false,
+      "additive": true,
+      "file": "face_brow_flash_right.json",
+      "channels": 2
+    },
+    {
+      "name": "brow_flash_down",
+      "expression": "brow_flash",
+      "variant": "down",
+      "duration": 0.35,
+      "loop": false,
+      "additive": true,
+      "file": "face_brow_flash_down.json",
+      "channels": 4
+    }
+  ],
+  "runtime": {
+    "blink": {
+      "intervalSeconds": [
+        2,
+        6
+      ],
+      "durationSeconds": 0.12,
+      "doubleBlinkChance": 0.1,
+      "channels": [
+        "eyeBlinkLeft",
+        "eyeBlinkRight"
+      ]
+    },
+    "saccade": {
+      "intervalSeconds": [
+        0.4,
+        2.2
+      ],
+      "amplitudeDegrees": [
+        0.6,
+        3
+      ],
+      "durationSeconds": 0.05,
+      "returnBias": 0.35
+    },
+    "lookAt": {
+      "targets": [
+        "board",
+        "equipment",
+        "student"
+      ],
+      "maxDegrees": {
+        "yaw": 30,
+        "up": 25,
+        "down": 28
+      },
+      "channels": {
+        "yawLeft": [
+          "eyeLookOutLeft",
+          "eyeLookInRight"
+        ],
+        "yawRight": [
+          "eyeLookInLeft",
+          "eyeLookOutRight"
+        ],
+        "up": [
+          "eyeLookUpLeft",
+          "eyeLookUpRight"
+        ],
+        "down": [
+          "eyeLookDownLeft",
+          "eyeLookDownRight"
+        ]
+      }
+    },
+    "browFlash": {
+      "onStressedWord": "both",
+      "secondaryOnQuestion": "inner",
+      "durationSeconds": 0.35
+    },
+    "lipSyncChannels": [
+      "jawOpen",
+      "jawForward",
+      "jawLeft",
+      "jawRight",
+      "mouthClose",
+      "mouthFunnel",
+      "mouthPucker",
+      "mouthLeft",
+      "mouthRight",
+      "mouthRollLower",
+      "mouthRollUpper",
+      "mouthShrugLower",
+      "mouthShrugUpper",
+      "mouthLowerDownLeft",
+      "mouthLowerDownRight",
+      "mouthUpperUpLeft",
+      "mouthUpperUpRight",
+      "mouthStretchLeft",
+      "mouthStretchRight",
+      "tongueOut"
+    ],
+    "lipSyncAttenuation": 0.35
+  }
+}

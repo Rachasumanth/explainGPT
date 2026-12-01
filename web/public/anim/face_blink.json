@@ -1,0 +1,1 @@
+{"name":"blink","expression":"blink","variant":"blink","duration":0.12,"loop":false,"additive":true,"fps":60,"tracks":{"eyeBlinkLeft":{"times":[0,0.05,0.065,0.12],"values":[0,1,1,0]},"eyeBlinkRight":{"times":[0,0.05,0.065,0.12],"values":[0,1,1,0]}}}
