@@ -6,6 +6,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const params = new URLSearchParams(location.search);
@@ -17,9 +18,13 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
+const pmrem = new THREE.PMREMGenerator(renderer);
+const envMap = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
 function lights(scene) {
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.6));
-  const d = new THREE.DirectionalLight(0xffffff, 2.2);
+  scene.environment = envMap;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 0.6));
+  const d = new THREE.DirectionalLight(0xffffff, 1.6);
   d.position.set(2, 4, 3);
   scene.add(d);
 }

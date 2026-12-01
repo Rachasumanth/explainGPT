@@ -3,8 +3,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "echo tools: plain mjs, nothing to typecheck",
-    "test": "vitest run"
+    "typecheck": "echo tools are plain mjs, nothing to typecheck",
+    "test": "vitest run",
+    "extract": "node extract-unitypackage.mjs",
+    "convert:character": "node convert-character.mjs && node rig-report.mjs",
+    "convert:classroom": "node convert-classroom.mjs",
+    "equipment": "node generate-equipment.mjs",
+    "equipment:validate": "node validate-equipment.mjs",
+    "equipment:sheet": "node contact-sheet.mjs --dir ../web/public/models/equipment --stride 15 --per-sheet 100 --out ../assets-src/sheets/equipment",
+    "screenshot": "node screenshot.mjs"
   },
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",
@@ -14,7 +21,8 @@
     "meshoptimizer": "^1.3.0",
     "puppeteer": "^24.43.1",
     "sharp": "^0.35.6",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "vitest": "^4.1.12"
