@@ -1,0 +1,44 @@
+import { HttpError, errorResponse, logEvent, normalizedPath, type ApiEvent, type ApiResult } from './lib/http';
+import type { Deps } from './lib/deps';
+import { doubt, lesson } from './handlers/ai';
+import { health } from './handlers/health';
+import { media } from './handlers/media';
+import { getSession, putSession } from './handlers/sessions';
+
+export type RouteGroup = 'ai' | 'sessions' | 'media' | 'health';
+
+interface Route {
+  group: RouteGroup;
+  method: string;
+  pattern: RegExp;
+  handle: (deps: () => Deps, event: ApiEvent, match: RegExpMatchArray) => Promise<ApiResult>;
+}
+
+const routes: Route[] = [
+  { group: 'health', method: 'GET', pattern: /^\/health$/, handle: (_d, e) => health(e) },
+  { group: 'ai', method: 'POST', pattern: /^\/api\/lesson$/, handle: (d, e) => lesson(d(), e) },
+  { group: 'ai', method: 'POST', pattern: /^\/api\/doubt$/, handle: (d, e) => doubt(d(), e) },
+  { group: 'media', method: 'GET', pattern: /^\/api\/media$/, handle: (d, e) => media(d(), e) },
+  { group: 'sessions', method: 'GET', pattern: /^\/api\/sessions\/([^/]+)$/, handle: (d, e, m) => getSession(d(), e, m[1]) },
+  { group: 'sessions', method: 'PUT', pattern: /^\/api\/sessions\/([^/]+)$/, handle: (d, e, m) => putSession(d(), e, m[1]) },
+];
+
+// `deps` is a getter so the health route works in a Lambda that has no tables or secrets.
+export async function dispatch(deps: () => Deps, event: ApiEvent, only?: RouteGroup): Promise<ApiResult> {
+  const method = event.requestContext.http.method.toUpperCase();
+  const path = normalizedPath(event);
+  try {
+    for (const r of routes) {
+      if (only && r.group !== only) continue;
+      const match = path.match(r.pattern);
+      if (!match) continue;
+      if (r.method !== method) continue;
+      return await r.handle(deps, event, match);
+    }
+    return errorResponse(new HttpError(404, 'not_found', 'No such route.'));
+  } catch (err) {
+    const result = errorResponse(err);
+    if ((result.statusCode ?? 500) >= 500) logEvent('error', { path, status: result.statusCode, name: err instanceof Error ? err.name : 'unknown' });
+    return result;
+  }
+}
