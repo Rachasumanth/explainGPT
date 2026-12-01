@@ -223,6 +223,12 @@ export function layoutTable(headers: readonly string[], rows: readonly (readonly
   let y = box.y;
   if (hasHeader) { addRow(headers, -1, true, y); y += rowH; }
   rows.forEach((r, i) => { addRow(r, i, false, y); y += rowH; });
+  // One size for the header and one for the body, so a single long cell does not make its column look different.
+  for (const header of [true, false]) {
+    const group = cells.filter((c) => c.header === header);
+    const px = Math.min(...group.map((c) => c.px));
+    for (const c of group) c.px = px;
+  }
   return { cells, colX, rowH, rect: { x: box.x, y: box.y, w: box.w, h: rowH * lines } };
 }
 
