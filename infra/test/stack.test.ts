@@ -96,11 +96,18 @@ describe('data and secrets', () => {
 });
 
 describe('iam', () => {
-  const lambdaRoles = () => resources('AWS::IAM::Policy');
-  const statements = () => lambdaRoles().flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
+  // CDK's own singleton helpers (BucketDeployment, log retention, ...) get logical ids starting with
+  // "Custom". They are not ours to tighten: BucketDeployment hardcodes Resource "*" for CloudFront
+  // invalidation and has no option to scope it. Everything the tests below check is our four functions.
+  const isCdkHelper = (logicalId: string) => logicalId.startsWith('Custom');
+  const ours = (type: string) =>
+    Object.entries(json.Resources as Record<string, any>)
+      .filter(([id, r]) => r.Type === type && !isCdkHelper(id))
+      .map(([, r]) => r);
+  const statements = () => ours('AWS::IAM::Policy').flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
 
   it('has one execution role per function', () => {
-    const fns = resources('AWS::Lambda::Function').filter((f) => f.Properties.Handler === 'index.handler');
+    const fns = ours('AWS::Lambda::Function').filter((f) => f.Properties.Handler === 'index.handler');
     expect(fns).toHaveLength(4);
     const roles = new Set(fns.map((f) => JSON.stringify(f.Properties.Role)));
     expect(roles.size).toBe(4);
@@ -111,6 +118,16 @@ describe('iam', () => {
       const actions = ([] as string[]).concat(s.Action);
       expect(actions.some((a) => a === '*' || a.endsWith(':*'))).toBe(false);
       expect(JSON.stringify(s.Resource)).not.toBe('"*"');
+    }
+  });
+
+  it('confines the CDK helper wildcard to CloudFront invalidation', () => {
+    const helperStatements = Object.entries(json.Resources as Record<string, any>)
+      .filter(([id, r]) => r.Type === 'AWS::IAM::Policy' && isCdkHelper(id))
+      .flatMap(([, p]) => p.Properties.PolicyDocument.Statement as any[])
+      .filter((s) => JSON.stringify(s.Resource) === '"*"');
+    for (const s of helperStatements) {
+      expect(([] as string[]).concat(s.Action).every((a) => a.startsWith('cloudfront:') && a.endsWith('Invalidation'))).toBe(true);
     }
   });
 
