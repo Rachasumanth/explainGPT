@@ -87,5 +87,6 @@ describe('template lessons', () => {
     expect(b.narration).toContain('Black holes');
     expect(b.teacher.gesture).toBe('open_welcome');
     expect(openerBeat('').narration.length).toBeGreaterThan(20);
+    expect(openerBeat('how do plants make food?').narration).not.toContain('plants');
   });
 });

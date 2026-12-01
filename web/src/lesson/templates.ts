@@ -146,10 +146,14 @@ export function genericLesson(topic: string): Lesson {
 /** Spoken and shown at once while the real plan loads, so the first beat is on screen well within 3 seconds. */
 export function openerBeat(topic: string): Beat {
   const t = shortTopic(topic);
+  // A full question dropped into "look at ..." reads badly aloud, so only short topic names are spoken back.
+  const named = t.split(/\s+/).length <= 4 && !t.includes('?');
   return BeatSchema.parse({
     id: 'opener',
     title: 'Getting ready',
-    narration: `Good choice. Let us look at ${t} together. Give me a moment while I set up the board.`,
+    narration: named
+      ? `Good choice. Let us look at ${t} together. Give me a moment while I set up the board.`
+      : 'Good question. Give me a moment while I set up the board for it.',
     slide: { layout: 'bullets', title: t, subtitle: 'Setting up your lesson', bullets: [] },
     teacher: { emotion: 'warm_welcome', gesture: 'open_welcome', zone: 'home', facing: 'student', intensity: 0.6 },
   });
