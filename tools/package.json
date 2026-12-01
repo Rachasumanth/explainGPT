@@ -2,5 +2,21 @@
   "name": "tools",
   "private": true,
   "type": "module",
-  "scripts": {}
+  "scripts": {
+    "typecheck": "echo tools: plain mjs, nothing to typecheck",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "fbx2gltf": "^0.9.7-p1",
+    "meshoptimizer": "^1.3.0",
+    "puppeteer": "^24.43.1",
+    "sharp": "^0.35.6",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.12"
+  }
 }

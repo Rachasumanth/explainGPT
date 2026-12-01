@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#20242b}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const params = new URLSearchParams(location.search);
+const W = +params.get('w') || 800, H = +params.get('h') || 800;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.setScissorTest(true);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+
+function lights(scene) {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.6));
+  const d = new THREE.DirectionalLight(0xffffff, 2.2);
+  d.position.set(2, 4, 3);
+  scene.add(d);
+}
+
+async function load(url) {
+  const gltf = await loader.loadAsync(url);
+  return gltf;
+}
+
+function frame(cam, obj, dir = new THREE.Vector3(0.6, 0.35, 1)) {
+  const box = new THREE.Box3().setFromObject(obj);
+  const size = box.getSize(new THREE.Vector3());
+  const c = box.getCenter(new THREE.Vector3());
+  const r = Math.max(size.x, size.y, size.z) * 0.5 || 1;
+  const dist = r / Math.tan((cam.fov * Math.PI) / 360) * 1.25;
+  cam.position.copy(c).addScaledVector(dir.clone().normalize(), dist);
+  cam.near = dist / 100; cam.far = dist * 100; cam.updateProjectionMatrix();
+  cam.lookAt(c);
+}
+
+// opts: { model, cam:[x,y,z], target:[x,y,z], fov, weights:{name:value}, bg, clip, time, hideGroups:[names] }
+window.renderOne = async (opts) => {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(opts.bg ?? '#2b313b');
+  lights(scene);
+  const gltf = await load(opts.model);
+  scene.add(gltf.scene);
+  const cam = new THREE.PerspectiveCamera(opts.fov ?? 35, W / H, 0.01, 1000);
+  if (opts.weights) gltf.scene.traverse((o) => { if (o.morphTargetDictionary) for (const [k, v] of Object.entries(opts.weights)) if (k in o.morphTargetDictionary) o.morphTargetInfluences[o.morphTargetDictionary[k]] = v; });
+  if (opts.clip && gltf.animations.length) {
+    const mixer = new THREE.AnimationMixer(gltf.scene);
+    const clip = gltf.animations.find((a) => a.name === opts.clip) ?? gltf.animations[0];
+    mixer.clipAction(clip).play();
+    mixer.setTime(opts.time ?? 0);
+  }
+  gltf.scene.updateMatrixWorld(true);
+  if (opts.cam) { cam.position.set(...opts.cam); cam.lookAt(...(opts.target ?? [0, 1, 0])); }
+  else frame(cam, gltf.scene);
+  renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H);
+  renderer.render(scene, cam);
+  return { animations: gltf.animations.map((a) => a.name) };
+};
+
+// Renders many models into a grid; used for contact sheets.
+window.renderGrid = async (urls, cols, cell) => {
+  const rows = Math.ceil(urls.length / cols);
+  renderer.setSize(cols * cell, rows * cell);
+  renderer.setClearColor(0x20242b, 1);
+  renderer.setScissor(0, 0, cols * cell, rows * cell); renderer.setViewport(0, 0, cols * cell, rows * cell);
+  renderer.clear();
+  const failed = [];
+  for (let i = 0; i < urls.length; i++) {
+    const x = (i % cols) * cell, y = (rows - 1 - Math.floor(i / cols)) * cell;
+    try {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(i % 2 ? '#2b313b' : '#323945');
+      lights(scene);
+      const gltf = await load(urls[i]);
+      scene.add(gltf.scene);
+      const cam = new THREE.PerspectiveCamera(35, 1, 0.01, 1000);
+      gltf.scene.updateMatrixWorld(true);
+      frame(cam, gltf.scene);
+      renderer.setViewport(x, y, cell, cell); renderer.setScissor(x, y, cell, cell);
+      renderer.render(scene, cam);
+      scene.traverse((o) => { o.geometry?.dispose(); const m = o.material; if (m) [].concat(m).forEach((mm) => { for (const v of Object.values(mm)) if (v?.isTexture) v.dispose(); mm.dispose(); }); });
+    } catch (e) { failed.push(urls[i] + ': ' + e.message); }
+  }
+  return failed;
+};
+window.viewerReady = true;
+</script>
