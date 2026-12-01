@@ -1,0 +1,478 @@
+import {
+  AnimationAction,
+  AnimationClip,
+  AnimationMixer,
+  LoopOnce,
+  LoopRepeat,
+  Quaternion,
+  Vector3,
+  type Object3D,
+  type SkinnedMesh,
+} from 'three';
+import type { FrameInfo, StageSpot, TeacherHandle } from '../scene/api';
+import type { Emotion, Gesture, Zone } from '../lib/schema';
+import { loadFaceLibrary, splitClip, upperBodyBones, type FaceLibrary, type JsonFetcher, type SplitClip } from './clips';
+import {
+  composeFace,
+  createBlinker,
+  createExpressionLayer,
+  createGaze,
+  createOneShots,
+  eyeWeights,
+  type Weights,
+} from './face';
+import { createPicker, EMOTION_REACTIONS, pickExpression, planGesture, type ClipMeta, type Rng } from './intents';
+import type { LipSyncSession, LipTimeline } from './lipsync';
+
+export type LookTarget = 'board' | 'equipment' | 'student';
+
+export interface TeacherControllerOptions {
+  teacher: TeacherHandle;
+  zones: Readonly<Record<Zone, StageSpot>>;
+  /** World position of a look-at target, or null when it does not exist right now (no equipment on the table). */
+  targets: (t: LookTarget) => Vector3 | null;
+  animUrl?: string;
+  rng?: Rng;
+  fetchJson?: JsonFetcher;
+  /** Clock the lip sync session runs on. Defaults to performance.now. */
+  now?: () => number;
+}
+
+export interface GestureOptions {
+  intensity?: number;
+  /** Narration the gesture belongs to, so its stroke can land on a stressed word. */
+  timeline?: LipTimeline;
+}
+
+export interface TeacherController {
+  /** Resolves when the face clips are loaded. The body works before that. */
+  readonly ready: Promise<void>;
+  setEmotion(emotion: Emotion): void;
+  gesture(gesture: Gesture, opts?: GestureOptions): void;
+  /** Resolves true on arrival, false if another walk replaced this one. */
+  walkTo(zone: Zone): Promise<boolean>;
+  lookAt(target: LookTarget | null): void;
+  attachLip(session: LipSyncSession | null): void;
+  /** Drop queued gestures and return to idle, for when the line is cancelled. */
+  settle(): void;
+  update(frame: Pick<FrameInfo, 'dt'>): void;
+  dispose(): void;
+}
+
+const FADE = 0.2;
+const WALK_SPEED = 1.1;
+const TURN_RATE = 5;
+const SETTLE_TURN_RATE = 4;
+const OVERLAY_RATE = 1 / FADE;
+const HEAD_YAW_SHARE = 0.6;
+const HEAD_PITCH_SHARE = 0.5;
+const HEAD_MAX_YAW = (40 * Math.PI) / 180;
+const HEAD_MAX_PITCH = (20 * Math.PI) / 180;
+const HEAD_FOLLOW_RATE = 6;
+const MIN_GESTURE_GAP_SEC = 0.4;
+const DEG = 180 / Math.PI;
+
+const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const turnToward = (from: number, to: number, maxStep: number) => {
+  const d = wrapPi(to - from);
+  return Math.abs(d) <= maxStep ? to : from + Math.sign(d) * maxStep;
+};
+
+interface Walk {
+  target: StageSpot;
+  speed: number;
+  resolve: (arrived: boolean) => void;
+  phase: 'moving' | 'settling';
+}
+
+export function createTeacherController(opts: TeacherControllerOptions): TeacherController {
+  const { teacher, zones, targets } = opts;
+  const rng = opts.rng ?? Math.random;
+  const now = opts.now ?? (() => performance.now());
+  const animUrl = opts.animUrl ?? '/anim';
+  const root = teacher.root;
+
+  const mixer = new AnimationMixer(root);
+  const picker = createPicker(() => Array.from(teacher.clips.values(), (c) => c.meta as ClipMeta), rng);
+  const upper = upperBodyBones(root);
+  const head = root.getObjectByName('head') ?? null;
+
+  const meshes: SkinnedMesh[] = [];
+  root.traverse((o) => {
+    const m = o as SkinnedMesh;
+    if (m.isMesh && m.morphTargetDictionary && m.morphTargetInfluences) meshes.push(m);
+  });
+
+  // Body state
+  let started = false;
+  let clock = 0;
+  let base: AnimationAction[] = [];
+  let baseKind: 'idle' | 'gesture' | 'walk' | 'stop' = 'idle';
+  let idleUntil = 0;
+  let walkUpper: AnimationAction | null = null;
+  let overlay: { action: AnimationAction; duration: number; weight: number; releasing: boolean } | null = null;
+  let walk: Walk | null = null;
+  let lastGestureAt = -Infinity;
+  const queue: Array<{ at: number; run: () => void }> = [];
+  const splits = new Map<string, SplitClip>();
+
+  // Face state
+  let face: FaceLibrary | null = null;
+  let emotion: Emotion = 'neutral';
+  let lastExpression: string | undefined;
+  const expression = createExpressionLayer();
+  const shots = createOneShots();
+  let blinker: ReturnType<typeof createBlinker> | null = null;
+  let gaze: ReturnType<typeof createGaze> | null = null;
+  let lookTarget: LookTarget | null = 'student';
+  let lip: LipSyncSession | null = null;
+  let lipStopping = false;
+  let headYaw = 0;
+  let headPitch = 0;
+  let applied = new Set<string>();
+
+  const ready = loadFaceLibrary(animUrl, opts.fetchJson)
+    .then((lib) => {
+      face = lib;
+      blinker = createBlinker(lib.runtime.blink, rng);
+      gaze = createGaze(lib.runtime.saccade, rng);
+      applyEmotion(emotion);
+    })
+    .catch(() => {
+      // No face data: the teacher still moves and talks, the face stays as modelled.
+    });
+
+  function applyEmotion(e: Emotion) {
+    if (!face) return;
+    const pick = pickExpression(face.expressions, e, rng, lastExpression);
+    const clip = pick && face.clips.get(pick.name);
+    if (!clip) return;
+    lastExpression = pick.name;
+    expression.set(clip);
+  }
+
+  const splitOf = (clip: AnimationClip): SplitClip => {
+    let s = splits.get(clip.name);
+    if (!s) {
+      s = splitClip(clip, upper);
+      splits.set(clip.name, s);
+    }
+    return s;
+  };
+
+  const clipFor = (meta: ClipMeta | undefined) => (meta ? teacher.clips.get(meta.name) : undefined);
+
+  function playFull(clip: AnimationClip, loop: boolean, kind: typeof baseKind) {
+    const next = mixer.clipAction(clip);
+    next.reset();
+    next.setLoop(loop ? LoopRepeat : LoopOnce, Infinity);
+    // Hold the last pose until the crossfade out, otherwise a finished clip snaps to the bind pose.
+    next.clampWhenFinished = !loop;
+    next.timeScale = 1;
+    next.fadeIn(FADE).play();
+    fadeOutBase(next);
+    base = [next];
+    baseKind = kind;
+  }
+
+  function fadeOutBase(except?: AnimationAction) {
+    for (const a of base) if (a !== except) a.fadeOut(FADE);
+    if (walkUpper && walkUpper !== except) walkUpper.fadeOut(FADE);
+    walkUpper = null;
+    if (overlay) {
+      overlay.action.fadeOut(FADE);
+      overlay = null;
+    }
+  }
+
+  function goIdle() {
+    const clip = clipFor(picker.forIntent('idle'));
+    if (!clip) return;
+    playFull(clip.clip, true, 'idle');
+    // Change variant between lines of delivery, not every few seconds, so it reads as weight shifts.
+    idleUntil = clock + 6 + rng() * 6;
+  }
+
+  /** Starts the walk cycle and returns the ground speed that matches its stride. */
+  function startWalk(): number {
+    const meta = picker.forIntent('walk', /^walk_(formal|casual|a|b|c)$/);
+    const loaded = clipFor(meta);
+    // No walk clip loaded yet: still move, the body just slides. Better than not arriving.
+    if (!loaded) return WALK_SPEED;
+    const split = splitOf(loaded.clip);
+    const lower = mixer.clipAction(split.lower);
+    const up = mixer.clipAction(split.upper);
+    for (const a of [lower, up]) {
+      a.reset();
+      a.setLoop(LoopRepeat, Infinity);
+      a.fadeIn(FADE).play();
+    }
+    fadeOutBase(lower);
+    base = [lower];
+    walkUpper = up;
+    baseKind = 'walk';
+    return meta?.speed ?? WALK_SPEED;
+  }
+
+  function playGestureNow(meta: ClipMeta) {
+    const loaded = clipFor(meta);
+    if (!loaded) return;
+    lastGestureAt = clock;
+    if (baseKind === 'walk' && walkUpper) {
+      const split = splitOf(loaded.clip);
+      if (overlay) overlay.action.stop();
+      const action = mixer.clipAction(split.upper);
+      action.reset();
+      action.setLoop(LoopOnce, 1);
+      action.clampWhenFinished = true;
+      action.play();
+      action.weight = overlay?.weight ?? 0;
+      overlay = { action, duration: split.upper.duration, weight: overlay?.weight ?? 0, releasing: false };
+      return;
+    }
+    if (baseKind === 'stop') return;
+    playFull(loaded.clip, meta.loop, meta.loop ? 'idle' : 'gesture');
+  }
+
+  function headWorldPosition(): Vector3 | null {
+    if (!head) return null;
+    return head.getWorldPosition(new Vector3());
+  }
+
+  const tmpWorld = new Quaternion();
+  const tmpParent = new Quaternion();
+  const tmpYaw = new Quaternion();
+  const tmpPitch = new Quaternion();
+  const up3 = new Vector3(0, 1, 0);
+  const axis = new Vector3();
+
+  // The head follows the target by a share of the angle, the eyes cover the rest.
+  function updateGaze(dt: number): { yaw: number; pitch: number } {
+    const target = lookTarget ? targets(lookTarget) : null;
+    const headPos = headWorldPosition();
+    let yaw = 0;
+    let pitch = 0;
+    if (target && headPos) {
+      const d = target.clone().sub(headPos);
+      yaw = wrapPi(Math.atan2(d.x, d.z) - root.rotation.y);
+      pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
+    }
+    const wantYaw = Math.max(-HEAD_MAX_YAW, Math.min(HEAD_MAX_YAW, yaw * HEAD_YAW_SHARE));
+    const wantPitch = Math.max(-HEAD_MAX_PITCH, Math.min(HEAD_MAX_PITCH, pitch * HEAD_PITCH_SHARE));
+    const k = 1 - Math.exp(-dt * HEAD_FOLLOW_RATE);
+    headYaw += (wantYaw - headYaw) * k;
+    headPitch += (wantPitch - headPitch) * k;
+    const lim = face?.runtime.lookAt.maxDegrees;
+    const clampDeg = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+    return {
+      yaw: clampDeg((yaw - headYaw) * DEG, lim?.yaw ?? 30),
+      pitch: clampDeg((pitch - headPitch) * DEG, pitch > 0 ? (lim?.up ?? 25) : (lim?.down ?? 28)),
+    };
+  }
+
+  function applyHeadTurn() {
+    if (!head?.parent || (Math.abs(headYaw) < 1e-4 && Math.abs(headPitch) < 1e-4)) return;
+    head.parent.updateWorldMatrix(true, false);
+    head.updateWorldMatrix(false, false);
+    const world = head.getWorldQuaternion(tmpWorld);
+    // Rotate in world space: yaw about up, pitch about the character's own left-right axis.
+    tmpYaw.setFromAxisAngle(up3, headYaw);
+    axis.set(Math.cos(root.rotation.y), 0, -Math.sin(root.rotation.y));
+    tmpPitch.setFromAxisAngle(axis, -headPitch);
+    world.premultiply(tmpPitch).premultiply(tmpYaw);
+    const parentInv = head.parent.getWorldQuaternion(tmpParent).invert();
+    head.quaternion.copy(parentInv.multiply(world));
+  }
+
+  function applyMorphs(w: Weights) {
+    const keys = new Set([...Object.keys(w), ...applied]);
+    for (const m of meshes) {
+      const dict = m.morphTargetDictionary!;
+      const infl = m.morphTargetInfluences!;
+      for (const k of keys) {
+        const i = dict[k];
+        if (i !== undefined) infl[i] = w[k] ?? 0;
+      }
+    }
+    applied = new Set(Object.keys(w));
+  }
+
+  function updateWalk(dt: number) {
+    if (!walk) return;
+    const { target } = walk;
+    const pos = root.position;
+    if (walk.phase === 'moving') {
+      const dx = target.position.x - pos.x;
+      const dz = target.position.z - pos.z;
+      const dist = Math.hypot(dx, dz);
+      const heading = Math.atan2(dx, dz);
+      const off = Math.abs(wrapPi(heading - root.rotation.y));
+      root.rotation.y = turnToward(root.rotation.y, heading, TURN_RATE * dt);
+      // Mostly turn first when facing away, so the character does not moonwalk.
+      const step = walk.speed * dt * (off > Math.PI / 4 ? 0.3 : 1);
+      if (dist <= step) {
+        pos.x = target.position.x;
+        pos.z = target.position.z;
+        walk.phase = 'settling';
+        const stop = clipFor(picker.forIntent('walk', /walk_stop/));
+        if (stop) playFull(stop.clip, false, 'stop');
+        else goIdle();
+      } else {
+        pos.x += (dx / dist) * step;
+        pos.z += (dz / dist) * step;
+      }
+    } else {
+      root.rotation.y = turnToward(root.rotation.y, target.yaw, SETTLE_TURN_RATE * dt);
+      if (Math.abs(wrapPi(target.yaw - root.rotation.y)) < 0.01) {
+        const done = walk;
+        walk = null;
+        // The stop pose, if playing, hands over to idle by itself when it finishes.
+        done.resolve(true);
+      }
+    }
+  }
+
+  mixer.addEventListener('finished', (e) => {
+    const action = (e as unknown as { action: AnimationAction }).action;
+    if (overlay && action === overlay.action) {
+      overlay.releasing = true;
+      return;
+    }
+    if (base.includes(action) && (baseKind === 'gesture' || baseKind === 'stop')) goIdle();
+  });
+
+  function updateOverlay(dt: number) {
+    if (!overlay) return;
+    const o = overlay;
+    // Start fading out a little before the clip ends so it does not snap off.
+    if (!o.releasing && o.action.time >= o.duration - FADE) o.releasing = true;
+    const goal = o.releasing ? 0 : 1;
+    o.weight += Math.sign(goal - o.weight) * Math.min(Math.abs(goal - o.weight), OVERLAY_RATE * dt);
+    o.action.weight = o.weight;
+    if (walkUpper) walkUpper.weight = 1 - o.weight;
+    if (o.releasing && o.weight <= 0) {
+      o.action.stop();
+      overlay = null;
+      if (walkUpper) walkUpper.weight = 1;
+    }
+  }
+
+  function updateFace(dt: number) {
+    if (!face || !blinker || !gaze) return;
+    const rt = face.runtime;
+    const expr = expression.step(dt);
+
+    let lipWeights: Weights | undefined;
+    if (lip) {
+      const frame = lip.update(now(), dt);
+      lipWeights = frame.weights;
+      for (const s of frame.stress) {
+        const clip = face.clips.get(s.kind === 'inner' ? 'brow_flash_inner' : 'brow_flash_both');
+        if (clip) shots.play(clip);
+      }
+      if (lipStopping && Object.keys(frame.weights).length === 0) {
+        lip = null;
+        lipStopping = false;
+      }
+    }
+
+    for (let i = blinker.step(dt); i > 0; i--) {
+      const clip = face.clips.get('blink');
+      if (clip) shots.play(clip);
+    }
+
+    const offset = updateGaze(dt);
+    gaze.setTarget(offset.yaw, offset.pitch);
+    const eyes = eyeWeights(gaze.step(dt), rt.lookAt);
+    applyMorphs(composeFace({ expression: expr, lip: lipWeights, eyes, additive: shots.step(dt), runtime: rt }));
+  }
+
+  function runQueue() {
+    for (let i = queue.length - 1; i >= 0; i--) {
+      if (queue[i]!.at <= clock) {
+        const [job] = queue.splice(i, 1);
+        job!.run();
+      }
+    }
+  }
+
+  function start() {
+    // Until an idle clip has loaded the scene keeps its own idle running, so there is no T-pose gap.
+    if (!clipFor(picker.forIntent('idle'))) return;
+    teacher.releaseDefaultIdle();
+    goIdle();
+    started = true;
+  }
+
+  return {
+    ready,
+
+    setEmotion(e) {
+      emotion = e;
+      applyEmotion(e);
+    },
+
+    gesture(g, o = {}) {
+      const meta = g === 'idle' ? picker.forIntent(EMOTION_REACTIONS[emotion] ?? 'idle') : picker.forGesture(g, o.intensity);
+      if (!meta || meta.intent === 'idle') return;
+      const minAt = Math.max(0, (lastGestureAt + MIN_GESTURE_GAP_SEC - clock) * 1000);
+      const plan = o.timeline ? planGesture(o.timeline, meta.strokeTime, minAt) : { delayMs: minAt };
+      const at = clock + plan.delayMs / 1000;
+      queue.push({ at, run: () => playGestureNow(meta) });
+    },
+
+    walkTo(zone) {
+      const target = zones[zone];
+      walk?.resolve(false);
+      return new Promise<boolean>((resolve) => {
+        const dist = Math.hypot(target.position.x - root.position.x, target.position.z - root.position.z);
+        walk = { target, speed: WALK_SPEED, resolve, phase: dist < 0.08 ? 'settling' : 'moving' };
+        if (walk.phase === 'moving') walk.speed = startWalk();
+      });
+    },
+
+    lookAt(t) {
+      lookTarget = t;
+    },
+
+    attachLip(session) {
+      if (session) {
+        lip?.stop();
+        lip = session;
+        lipStopping = false;
+      } else if (lip) {
+        // Let the mouth close over a few frames instead of snapping shut.
+        lip.stop();
+        lipStopping = true;
+      }
+    },
+
+    settle() {
+      queue.length = 0;
+      if (baseKind === 'gesture') goIdle();
+      if (overlay) overlay.releasing = true;
+    },
+
+    update({ dt }) {
+      clock += dt;
+      if (!started) {
+        start();
+      } else {
+        runQueue();
+        if (baseKind === 'idle' && !walk && clock >= idleUntil) goIdle();
+        updateWalk(dt);
+        mixer.update(dt);
+        updateOverlay(dt);
+      }
+      updateFace(dt);
+      applyHeadTurn();
+    },
+
+    dispose() {
+      mixer.stopAllAction();
+      mixer.uncacheRoot(root as Object3D);
+      walk?.resolve(false);
+      walk = null;
+    },
+  };
+}
