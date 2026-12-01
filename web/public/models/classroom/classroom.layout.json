@@ -1,0 +1,127 @@
+{
+  "room": {
+    "halfW": 4,
+    "halfD": 4.5,
+    "height": 3
+  },
+  "anchors": {
+    "smartboard": {
+      "position": [
+        0,
+        1.75,
+        -4.38
+      ],
+      "size": [
+        3.6,
+        2
+      ]
+    },
+    "demoTable": {
+      "position": [
+        1.4,
+        0.8,
+        -2.7
+      ],
+      "primarySlot": [
+        1.15,
+        0.8,
+        -2.7
+      ],
+      "secondarySlot": [
+        1.75,
+        0.8,
+        -2.7
+      ]
+    },
+    "teacher": {
+      "position": [
+        -0.9,
+        0,
+        -3.2
+      ],
+      "facing": "student"
+    },
+    "student": {
+      "position": [
+        0,
+        1.15,
+        3.2
+      ]
+    },
+    "window": {
+      "position": [
+        -3.9,
+        1.8,
+        0
+      ],
+      "direction": [
+        1,
+        -0.3,
+        0.2
+      ]
+    },
+    "zones": {
+      "board": [
+        -0.9,
+        0,
+        -3.6
+      ],
+      "table": [
+        0.4,
+        0,
+        -3.1
+      ],
+      "center": [
+        -0.4,
+        0,
+        -1.6
+      ],
+      "door": [
+        3,
+        0,
+        3.8
+      ]
+    }
+  },
+  "namedNodes": [
+    "desk_r0c0",
+    "chair_r0c0_0",
+    "chair_r0c0_1",
+    "desk_r0c1",
+    "chair_r0c1_0",
+    "chair_r0c1_1",
+    "desk_r0c2",
+    "chair_r0c2_0",
+    "chair_r0c2_1",
+    "desk_r1c0",
+    "chair_r1c0_0",
+    "chair_r1c0_1",
+    "desk_r1c1",
+    "chair_r1c1_0",
+    "chair_r1c1_1",
+    "desk_r1c2",
+    "chair_r1c2_0",
+    "chair_r1c2_1",
+    "desk_r2c0",
+    "chair_r2c0_0",
+    "chair_r2c0_1",
+    "desk_r2c1",
+    "chair_r2c1_0",
+    "chair_r2c1_1",
+    "desk_r2c2",
+    "chair_r2c2_0",
+    "chair_r2c2_1",
+    "demo_table",
+    "teacher_desk",
+    "bookshelf_0",
+    "bookshelf_1",
+    "filing_cabinet",
+    "cubbies",
+    "corkboard",
+    "clock",
+    "extinguisher",
+    "exit_sign",
+    "textbooks_prop",
+    "backpack_prop"
+  ]
+}
