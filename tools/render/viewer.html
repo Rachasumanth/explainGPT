@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const params = new URLSearchParams(location.search);
@@ -54,6 +55,12 @@ window.renderOne = async (opts) => {
   scene.add(gltf.scene);
   const cam = new THREE.PerspectiveCamera(opts.fov ?? 35, W / H, 0.01, 1000);
   if (opts.weights) gltf.scene.traverse((o) => { if (o.morphTargetDictionary) for (const [k, v] of Object.entries(opts.weights)) if (k in o.morphTargetDictionary) o.morphTargetInfluences[o.morphTargetDictionary[k]] = v; });
+  if (opts.animUrl) {
+    const a = await load(opts.animUrl);
+    const mixer = new THREE.AnimationMixer(gltf.scene);
+    mixer.clipAction(a.animations[0]).play();
+    mixer.setTime(opts.time ?? 0);
+  }
   if (opts.clip && gltf.animations.length) {
     const mixer = new THREE.AnimationMixer(gltf.scene);
     const clip = gltf.animations.find((a) => a.name === opts.clip) ?? gltf.animations[0];
@@ -103,6 +110,42 @@ window.renderGrid = async (urls, cols, cell, labels = []) => {
     ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - 2, y - cell / 14 - 1, ctx.measureText(t).width + 4, cell / 14 + 5);
     ctx.fillStyle = failed.some((f) => f.startsWith(urls[i])) ? '#ff6b6b' : '#e8eef7'; ctx.fillText(t, x, y);
   });
+  return { failed, png: out.toDataURL('image/png') };
+};
+// Poses the teacher with many clips at once. items: [{ anim, time?, frac?, label }]
+window.renderPoseGrid = async (model, items, cols, cell, cam = {}) => {
+  const base = await load(model);
+  const rows = Math.ceil(items.length / cols);
+  renderer.setSize(cols * cell, rows * cell);
+  renderer.setScissor(0, 0, cols * cell, rows * cell); renderer.setViewport(0, 0, cols * cell, rows * cell);
+  renderer.setClearColor(0x20242b, 1); renderer.clear();
+  const failed = [];
+  for (let i = 0; i < items.length; i++) {
+    const x = (i % cols) * cell, y = (rows - 1 - Math.floor(i / cols)) * cell;
+    try {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(i % 2 ? '#2b313b' : '#323945');
+      lights(scene);
+      const m = cloneSkinned(base.scene);
+      scene.add(m);
+      const a = await load(items[i].anim);
+      const clip = a.animations[0];
+      const mixer = new THREE.AnimationMixer(m);
+      mixer.clipAction(clip).play();
+      mixer.setTime(items[i].time ?? (items[i].frac ?? 0.5) * clip.duration);
+      m.updateMatrixWorld(true);
+      const c = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+      c.position.set(...(cam.pos ?? [0.9, 1.25, 3.6])); c.lookAt(...(cam.target ?? [0, 0.95, 0]));
+      renderer.setViewport(x, y, cell, cell); renderer.setScissor(x, y, cell, cell);
+      renderer.render(scene, c);
+    } catch (e) { failed.push(items[i].anim + ': ' + e.message); }
+  }
+  const out = document.createElement('canvas');
+  out.width = cols * cell; out.height = rows * cell;
+  const ctx = out.getContext('2d');
+  ctx.drawImage(renderer.domElement, 0, 0);
+  ctx.font = `${Math.max(9, Math.round(cell / 22))}px sans-serif`;
+  items.forEach((it, i) => { const x = (i % cols) * cell + 4, y = Math.floor(i / cols) * cell + 14; const t = it.label ?? ''; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(x - 2, y - 12, ctx.measureText(t).width + 4, 15); ctx.fillStyle = '#e8eef7'; ctx.fillText(t, x, y); });
   return { failed, png: out.toDataURL('image/png') };
 };
 window.viewerReady = true;

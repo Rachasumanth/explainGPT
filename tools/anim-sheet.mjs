@@ -1,0 +1,42 @@
+// Renders the teacher in many body clips at once, one labelled cell per clip.
+//   node tools/anim-sheet.mjs --dir assets-src/anim-preview --out assets-src/sheets/anim --cols 8 --cell 200 [--match=regex] [--frac=0.5] [--per-sheet=40]
+//   node tools/anim-sheet.mjs --manifest web/public/anim/body_manifest.json ...   (uses each clip's strokeTime)
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { repoRoot } from './lib/paths.mjs';
+import { startStaticServer } from './lib/static-server.mjs';
+import { withBrowser } from './screenshot.mjs';
+
+const arg = (name, fb) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=').slice(1).join('=') ?? (process.argv.includes(`--${name}`) ? process.argv[process.argv.indexOf(`--${name}`) + 1] : fb);
+const rel = (f) => '/' + resolve(f).slice(repoRoot.length + 1);
+
+const out = resolve(arg('out', 'assets-src/sheets/anim'));
+const cols = Number(arg('cols', '8')); const cell = Number(arg('cell', '200')); const per = Number(arg('per-sheet', '40'));
+let items;
+if (arg('manifest')) {
+  const man = JSON.parse(readFileSync(arg('manifest'), 'utf8'));
+  const dir = dirname(resolve(arg('manifest')));
+  items = man.map((m) => ({ anim: rel(join(dir, m.file)), time: m.strokeTime, label: `${m.name} ${m.strokeTime}s` }));
+} else {
+  const dir = arg('dir');
+  items = readdirSync(dir).filter((f) => f.endsWith('.glb')).sort().map((f) => ({ anim: rel(join(dir, f)), frac: Number(arg('frac', '0.5')), label: basename(f, '.glb').replace(/^body_/, '') }));
+}
+const match = arg('match'); if (match) items = items.filter((i) => new RegExp(match).test(i.label));
+mkdirSync(dirname(out), { recursive: true });
+const { server, port } = await startStaticServer();
+try {
+  await withBrowser(async (browser) => {
+    const page = await browser.newPage();
+    page.on('pageerror', (e) => console.error('page error:', e.message));
+    await page.goto(`http://127.0.0.1:${port}/tools/render/viewer.html`);
+    await page.waitForFunction('window.viewerReady === true');
+    const written = [];
+    for (let s = 0; s * per < items.length; s++) {
+      const res = await page.evaluate((m, it, c, k) => window.renderPoseGrid(m, it, c, k), rel('web/public/models/teacher/teacher.glb'), items.slice(s * per, (s + 1) * per), cols, cell);
+      const name = items.length <= per ? `${out}.png` : `${out}_${String(s).padStart(2, '0')}.png`;
+      writeFileSync(name, Buffer.from(res.png.split(',')[1], 'base64')); written.push(name);
+      if (res.failed.length) console.error(res.failed.join('\n'));
+    }
+    console.log('wrote', written.join(' '));
+  });
+} finally { server.close(); }

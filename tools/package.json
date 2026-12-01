@@ -11,7 +11,12 @@
     "equipment": "node generate-equipment.mjs",
     "equipment:validate": "node validate-equipment.mjs",
     "equipment:sheet": "node contact-sheet.mjs --dir ../web/public/models/equipment --stride 15 --per-sheet 100 --out ../assets-src/sheets/equipment",
-    "screenshot": "node screenshot.mjs"
+    "screenshot": "node screenshot.mjs",
+    "anim:download": "node download-anim-packs.mjs",
+    "anim:retarget": "node retarget-anim.mjs",
+    "anim:sheet": "node anim-sheet.mjs --manifest ../web/public/anim/body_manifest.json --out ../assets-src/sheets/body --cols 8 --cell 230 --per-sheet 32",
+    "face": "node face/generate.mjs",
+    "assets": "npm run convert:character && npm run convert:classroom && npm run equipment && npm run anim:download && npm run anim:retarget && npm run face"
   },
   "dependencies": {
     "@gltf-transform/core": "^4.5.1",
