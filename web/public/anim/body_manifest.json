@@ -1,0 +1,745 @@
+[
+  {
+    "name": "idle_relaxed",
+    "intent": "idle",
+    "duration": 2.5,
+    "strokeTime": 1.25,
+    "loop": true,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Idle_Loop\"",
+    "license": "CC0-1.0",
+    "file": "body_idle_relaxed.glb"
+  },
+  {
+    "name": "idle_relaxed_mirror",
+    "intent": "idle",
+    "duration": 2.5,
+    "strokeTime": 1.25,
+    "loop": true,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Idle_Loop\", mirrored",
+    "license": "CC0-1.0",
+    "file": "body_idle_relaxed_mirror.glb"
+  },
+  {
+    "name": "idle_arms_folded",
+    "intent": "idle",
+    "duration": 2.5,
+    "strokeTime": 1.25,
+    "loop": true,
+    "source": "Quaternius Universal Animation Library 2 (Quaternius), clip \"Idle_FoldArms_Loop\"",
+    "license": "CC0-1.0",
+    "file": "body_idle_arms_folded.glb"
+  },
+  {
+    "name": "idle_a",
+    "intent": "idle",
+    "duration": 1.07,
+    "strokeTime": 0.53,
+    "loop": true,
+    "source": "KayKit Character Animations (Kay Lousberg), clip \"Idle_A\"",
+    "license": "CC0-1.0",
+    "file": "body_idle_a.glb"
+  },
+  {
+    "name": "idle_b",
+    "intent": "idle",
+    "duration": 2.13,
+    "strokeTime": 1.07,
+    "loop": true,
+    "source": "KayKit Character Animations (Kay Lousberg), clip \"Idle_B\"",
+    "license": "CC0-1.0",
+    "file": "body_idle_b.glb"
+  },
+  {
+    "name": "idle_b_mirror",
+    "intent": "idle",
+    "duration": 2.13,
+    "strokeTime": 1.07,
+    "loop": true,
+    "source": "KayKit Character Animations (Kay Lousberg), clip \"Idle_B\", mirrored",
+    "license": "CC0-1.0",
+    "file": "body_idle_b_mirror.glb"
+  },
+  {
+    "name": "open_wave",
+    "intent": "open",
+    "duration": 2.13,
+    "strokeTime": 0.53,
+    "loop": false,
+    "source": "KayKit Character Animations (Kay Lousberg), clip \"Waving\"",
+    "license": "CC0-1.0",
+    "file": "body_open_wave.glb"
+  },
+  {
+    "name": "open_wave_left",
+    "intent": "open",
+    "duration": 2.13,
+    "strokeTime": 0.53,
+    "loop": false,
+    "source": "KayKit Character Animations (Kay Lousberg), clip \"Waving\", mirrored",
+    "license": "CC0-1.0",
+    "file": "body_open_wave_left.glb"
+  },
+  {
+    "name": "open_call",
+    "intent": "open",
+    "duration": 2.5,
+    "strokeTime": 1.47,
+    "loop": false,
+    "source": "Quaternius Universal Animation Library 2 (Quaternius), clip \"Idle_Rail_Call\"",
+    "license": "CC0-1.0",
+    "file": "body_open_call.glb"
+  },
+  {
+    "name": "emphasize_talk",
+    "intent": "emphasize",
+    "duration": 2.93,
+    "strokeTime": 2.47,
+    "loop": true,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Idle_Talking_Loop\"",
+    "license": "CC0-1.0",
+    "file": "body_emphasize_talk.glb"
+  },
+  {
+    "name": "emphasize_talk_a",
+    "intent": "emphasize",
+    "duration": 1.5,
+    "strokeTime": 1.17,
+    "loop": false,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Idle_Talking_Loop\" 0-1.5s",
+    "license": "CC0-1.0",
+    "file": "body_emphasize_talk_a.glb"
+  },
+  {
+    "name": "emphasize_talk_b",
+    "intent": "emphasize",
+    "duration": 1.5,
+    "strokeTime": 1.5,
+    "loop": false,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Idle_Talking_Loop\" 1-2.5s",
+    "license": "CC0-1.0",
+    "file": "body_emphasize_talk_b.glb"
+  },
+  {
+    "name": "emphasize_talk_c",
+    "intent": "emphasize",
+    "duration": 1.5,
+    "strokeTime": 1.17,
+    "loop": false,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Idle_Talking_Loop\" 1.4-2.9s",
+    "license": "CC0-1.0",
+    "file": "body_emphasize_talk_c.glb"
+  },
+  {
+    "name": "emphasize_talk_a_mirror",
+    "intent": "emphasize",
+    "duration": 1.5,
+    "strokeTime": 1.17,
+    "loop": false,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Idle_Talking_Loop\" 0-1.5s, mirrored",
+    "license": "CC0-1.0",
+    "file": "body_emphasize_talk_a_mirror.glb"
+  },
+  {
+    "name": "emphasize_talk_b_mirror",
+    "intent": "emphasize",
+    "duration": 1.5,
+    "strokeTime": 1.5,
+    "loop": false,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Idle_Talking_Loop\" 1-2.5s, mirrored",
+    "license": "CC0-1.0",
+    "file": "body_emphasize_talk_b_mirror.glb"
+  },
+  {
+    "name": "emphasize_talk_c_mirror",
+    "intent": "emphasize",
+    "duration": 1.5,
+    "strokeTime": 1.17,
+    "loop": false,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Idle_Talking_Loop\" 1.4-2.9s, mirrored",
+    "license": "CC0-1.0",
+    "file": "body_emphasize_talk_c_mirror.glb"
+  },
+  {
+    "name": "emphasize_interact",
+    "intent": "emphasize",
+    "duration": 2,
+    "strokeTime": 0.67,
+    "loop": false,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Interact\"",
+    "license": "CC0-1.0",
+    "file": "body_emphasize_interact.glb"
+  },
+  {
+    "name": "emphasize_use_item",
+    "intent": "emphasize",
+    "duration": 1.6,
+    "strokeTime": 0.67,
+    "loop": false,
+    "source": "KayKit Character Animations (Kay Lousberg), clip \"Use_Item\"",
+    "license": "CC0-1.0",
+    "file": "body_emphasize_use_item.glb"
+  },
+  {
+    "name": "affirm_yes",
+    "intent": "affirm",
+    "duration": 2.5,
+    "strokeTime": 0.43,
+    "loop": false,
+    "source": "Quaternius Universal Animation Library 2 (Quaternius), clip \"Yes\"",
+    "license": "CC0-1.0",
+    "file": "body_affirm_yes.glb"
+  },
+  {
+    "name": "affirm_cheer",
+    "intent": "affirm",
+    "duration": 1.67,
+    "strokeTime": 1.17,
+    "loop": false,
+    "source": "KayKit Character Animations (Kay Lousberg), clip \"Cheering\"",
+    "license": "CC0-1.0",
+    "file": "body_affirm_cheer.glb"
+  },
+  {
+    "name": "walk_formal",
+    "intent": "walk",
+    "duration": 1.33,
+    "strokeTime": 0.67,
+    "loop": true,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Walk_Formal_Loop\"",
+    "license": "CC0-1.0",
+    "file": "body_walk_formal.glb",
+    "speed": 1.17
+  },
+  {
+    "name": "walk_formal_slow",
+    "intent": "walk",
+    "duration": 1.78,
+    "strokeTime": 0.89,
+    "loop": true,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Walk_Formal_Loop\", x0.75 speed",
+    "license": "CC0-1.0",
+    "file": "body_walk_formal_slow.glb",
+    "speed": 0.88
+  },
+  {
+    "name": "walk_casual",
+    "intent": "walk",
+    "duration": 1.33,
+    "strokeTime": 0.67,
+    "loop": true,
+    "source": "Quaternius Universal Animation Library (Quaternius), clip \"Walk_Loop\"",
+    "license": "CC0-1.0",
+    "file": "body_walk_casual.glb",
+    "speed": 1.17
+  },
+  {
+    "name": "walk_a",
+    "intent": "walk",
+    "duration": 1.07,
+    "strokeTime": 0.53,
+    "loop": true,
+    "source": "KayKit Character Animations (Kay Lousberg), clip \"Walking_A\"",
+    "license": "CC0-1.0",
+    "file": "body_walk_a.glb"
+  },
+  {
+    "name": "walk_b",
+    "intent": "walk",
+    "duration": 1.07,
+    "strokeTime": 0.53,
+    "loop": true,
+    "source": "KayKit Character Animations (Kay Lousberg), clip \"Walking_B\"",
+    "license": "CC0-1.0",
+    "file": "body_walk_b.glb"
+  },
+  {
+    "name": "walk_c",
+    "intent": "walk",
+    "duration": 1.6,
+    "strokeTime": 0.8,
+    "loop": true,
+    "source": "KayKit Character Animations (Kay Lousberg), clip \"Walking_C\"",
+    "license": "CC0-1.0",
+    "file": "body_walk_c.glb"
+  },
+  {
+    "name": "walk_backwards",
+    "intent": "walk",
+    "duration": 1.07,
+    "strokeTime": 0.53,
+    "loop": true,
+    "source": "KayKit Character Animations (Kay Lousberg), clip \"Walking_Backwards\"",
+    "license": "CC0-1.0",
+    "file": "body_walk_backwards.glb"
+  },
+  {
+    "name": "trace_point_forward_r",
+    "intent": "trace",
+    "duration": 2.6,
+    "strokeTime": 1.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_trace_point_forward_r.glb"
+  },
+  {
+    "name": "trace_point_up_r",
+    "intent": "trace",
+    "duration": 2.6,
+    "strokeTime": 1.27,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_trace_point_up_r.glb"
+  },
+  {
+    "name": "trace_point_side_r",
+    "intent": "trace",
+    "duration": 2.6,
+    "strokeTime": 1.23,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_trace_point_side_r.glb"
+  },
+  {
+    "name": "trace_underline_r",
+    "intent": "trace",
+    "duration": 3,
+    "strokeTime": 2.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_trace_underline_r.glb"
+  },
+  {
+    "name": "trace_circle_r",
+    "intent": "trace",
+    "duration": 3.2,
+    "strokeTime": 1.1,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_trace_circle_r.glb"
+  },
+  {
+    "name": "trace_present_both",
+    "intent": "trace",
+    "duration": 3,
+    "strokeTime": 1.23,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_trace_present_both.glb"
+  },
+  {
+    "name": "contrast_left_right",
+    "intent": "contrast",
+    "duration": 4,
+    "strokeTime": 1.23,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_contrast_left_right.glb"
+  },
+  {
+    "name": "contrast_balance",
+    "intent": "contrast",
+    "duration": 3.6,
+    "strokeTime": 2.8,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_contrast_balance.glb"
+  },
+  {
+    "name": "contrast_split",
+    "intent": "contrast",
+    "duration": 3,
+    "strokeTime": 0.5,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_contrast_split.glb"
+  },
+  {
+    "name": "contrast_one_hand_r",
+    "intent": "contrast",
+    "duration": 2.8,
+    "strokeTime": 1.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_contrast_one_hand_r.glb"
+  },
+  {
+    "name": "question_shrug",
+    "intent": "question",
+    "duration": 2.6,
+    "strokeTime": 1.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_question_shrug.glb"
+  },
+  {
+    "name": "question_tilt",
+    "intent": "question",
+    "duration": 3,
+    "strokeTime": 1.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_question_tilt.glb"
+  },
+  {
+    "name": "question_ask_class_r",
+    "intent": "question",
+    "duration": 2.8,
+    "strokeTime": 0.6,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_question_ask_class_r.glb"
+  },
+  {
+    "name": "question_wonder",
+    "intent": "question",
+    "duration": 3,
+    "strokeTime": 1.27,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_question_wonder.glb"
+  },
+  {
+    "name": "expand_wide",
+    "intent": "expand",
+    "duration": 3,
+    "strokeTime": 2.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_expand_wide.glb"
+  },
+  {
+    "name": "expand_up",
+    "intent": "expand",
+    "duration": 3,
+    "strokeTime": 1.23,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_expand_up.glb"
+  },
+  {
+    "name": "expand_open_palms",
+    "intent": "expand",
+    "duration": 3,
+    "strokeTime": 1.27,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_expand_open_palms.glb"
+  },
+  {
+    "name": "expand_grow",
+    "intent": "expand",
+    "duration": 3.4,
+    "strokeTime": 0.6,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_expand_grow.glb"
+  },
+  {
+    "name": "expand_circle",
+    "intent": "expand",
+    "duration": 3.2,
+    "strokeTime": 1.27,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_expand_circle.glb"
+  },
+  {
+    "name": "expand_sweep_r",
+    "intent": "expand",
+    "duration": 3,
+    "strokeTime": 0.6,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_expand_sweep_r.glb"
+  },
+  {
+    "name": "reassure_palms_down",
+    "intent": "reassure",
+    "duration": 3,
+    "strokeTime": 2.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_reassure_palms_down.glb"
+  },
+  {
+    "name": "reassure_press",
+    "intent": "reassure",
+    "duration": 3.2,
+    "strokeTime": 1.6,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_reassure_press.glb"
+  },
+  {
+    "name": "reassure_nod",
+    "intent": "reassure",
+    "duration": 3.2,
+    "strokeTime": 1.97,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_reassure_nod.glb"
+  },
+  {
+    "name": "reassure_hand_chest",
+    "intent": "reassure",
+    "duration": 3,
+    "strokeTime": 1.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_reassure_hand_chest.glb"
+  },
+  {
+    "name": "reassure_open_hands",
+    "intent": "reassure",
+    "duration": 3,
+    "strokeTime": 1.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_reassure_open_hands.glb"
+  },
+  {
+    "name": "think_chin_r",
+    "intent": "think",
+    "duration": 3.2,
+    "strokeTime": 1.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_think_chin_r.glb"
+  },
+  {
+    "name": "think_look_up",
+    "intent": "think",
+    "duration": 3,
+    "strokeTime": 1.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_think_look_up.glb"
+  },
+  {
+    "name": "affirm_nod",
+    "intent": "affirm",
+    "duration": 1.8,
+    "strokeTime": 0.73,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_affirm_nod.glb"
+  },
+  {
+    "name": "affirm_nod_big",
+    "intent": "affirm",
+    "duration": 2.4,
+    "strokeTime": 0.3,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_affirm_nod_big.glb"
+  },
+  {
+    "name": "affirm_thumbs_up_r",
+    "intent": "affirm",
+    "duration": 2.6,
+    "strokeTime": 1.27,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_affirm_thumbs_up_r.glb"
+  },
+  {
+    "name": "emphasize_chop_r",
+    "intent": "emphasize",
+    "duration": 2.4,
+    "strokeTime": 1,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_emphasize_chop_r.glb"
+  },
+  {
+    "name": "emphasize_beat_both",
+    "intent": "emphasize",
+    "duration": 2.6,
+    "strokeTime": 1,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_emphasize_beat_both.glb"
+  },
+  {
+    "name": "emphasize_beat_r",
+    "intent": "emphasize",
+    "duration": 2.6,
+    "strokeTime": 1,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_emphasize_beat_r.glb"
+  },
+  {
+    "name": "open_arms_welcome",
+    "intent": "open",
+    "duration": 3,
+    "strokeTime": 1.27,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_open_arms_welcome.glb"
+  },
+  {
+    "name": "open_wave_small",
+    "intent": "open",
+    "duration": 2.4,
+    "strokeTime": 1.1,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_open_wave_small.glb"
+  },
+  {
+    "name": "think_fold_tilt",
+    "intent": "think",
+    "duration": 2.5,
+    "strokeTime": 0.6,
+    "loop": true,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library 2 \"Idle_FoldArms_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_think_fold_tilt.glb"
+  },
+  {
+    "name": "walk_turn_left",
+    "intent": "walk",
+    "duration": 1.4,
+    "strokeTime": 0.7,
+    "loop": true,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Walk_Formal_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_walk_turn_left.glb"
+  },
+  {
+    "name": "walk_turn_right",
+    "intent": "walk",
+    "duration": 1.4,
+    "strokeTime": 0.7,
+    "loop": true,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Walk_Formal_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_walk_turn_right.glb"
+  },
+  {
+    "name": "walk_stop",
+    "intent": "walk",
+    "duration": 1.2,
+    "strokeTime": 0.6,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Walk_Formal_Loop\"",
+    "license": "own work (explainGPT)",
+    "file": "body_walk_stop.glb"
+  },
+  {
+    "name": "trace_point_forward_l",
+    "intent": "trace",
+    "duration": 2.6,
+    "strokeTime": 1.27,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\", mirrored",
+    "license": "own work (explainGPT)",
+    "file": "body_trace_point_forward_l.glb"
+  },
+  {
+    "name": "trace_point_side_l",
+    "intent": "trace",
+    "duration": 2.6,
+    "strokeTime": 1.23,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\", mirrored",
+    "license": "own work (explainGPT)",
+    "file": "body_trace_point_side_l.glb"
+  },
+  {
+    "name": "trace_underline_l",
+    "intent": "trace",
+    "duration": 3,
+    "strokeTime": 2.2,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\", mirrored",
+    "license": "own work (explainGPT)",
+    "file": "body_trace_underline_l.glb"
+  },
+  {
+    "name": "contrast_right_left",
+    "intent": "contrast",
+    "duration": 4,
+    "strokeTime": 1.27,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\", mirrored",
+    "license": "own work (explainGPT)",
+    "file": "body_contrast_right_left.glb"
+  },
+  {
+    "name": "question_ask_class_l",
+    "intent": "question",
+    "duration": 2.8,
+    "strokeTime": 0.6,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\", mirrored",
+    "license": "own work (explainGPT)",
+    "file": "body_question_ask_class_l.glb"
+  },
+  {
+    "name": "think_chin_l",
+    "intent": "think",
+    "duration": 3.2,
+    "strokeTime": 1.27,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\", mirrored",
+    "license": "own work (explainGPT)",
+    "file": "body_think_chin_l.glb"
+  },
+  {
+    "name": "affirm_thumbs_up_l",
+    "intent": "affirm",
+    "duration": 2.6,
+    "strokeTime": 1.27,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\", mirrored",
+    "license": "own work (explainGPT)",
+    "file": "body_affirm_thumbs_up_l.glb"
+  },
+  {
+    "name": "emphasize_beat_l",
+    "intent": "emphasize",
+    "duration": 2.6,
+    "strokeTime": 1,
+    "loop": false,
+    "source": "authored for explainGPT on top of Quaternius Universal Animation Library \"Idle_Loop\", mirrored",
+    "license": "own work (explainGPT)",
+    "file": "body_emphasize_beat_l.glb"
+  }
+]
