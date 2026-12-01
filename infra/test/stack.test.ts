@@ -1,0 +1,160 @@
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { App } from 'aws-cdk-lib';
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { ExplainGptStack } from '../lib/stack';
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
+let template: Template;
+let json: Record<string, any>;
+
+beforeAll(() => {
+  // An empty list skips esbuild bundling, which `npm run synth` already exercises.
+  const app = new App({ context: { 'aws:cdk:bundling-stacks': [] } });
+  template = Template.fromStack(new ExplainGptStack(app, 'Test', { repoRoot }));
+  json = template.toJSON();
+});
+
+const resources = (type: string) => Object.values(json.Resources as Record<string, any>).filter((r) => r.Type === type);
+
+describe('api routes', () => {
+  const routes = () => resources('AWS::ApiGatewayV2::Route').map((r) => r.Properties);
+
+  it('exposes every route from the spec, with a guest twin for each API route', () => {
+    const keys = routes().map((r) => r.RouteKey).sort();
+    expect(keys).toEqual(
+      [
+        'GET /health',
+        'POST /api/lesson', 'POST /api/doubt', 'GET /api/media', 'GET /api/sessions/{id}', 'PUT /api/sessions/{id}',
+        'POST /guest/api/lesson', 'POST /guest/api/doubt', 'GET /guest/api/media', 'GET /guest/api/sessions/{id}', 'PUT /guest/api/sessions/{id}',
+      ].sort(),
+    );
+  });
+
+  it('leaves only GET /health without authorization', () => {
+    const open = routes().filter((r) => r.AuthorizationType === 'NONE').map((r) => r.RouteKey);
+    expect(open).toEqual(['GET /health']);
+  });
+
+  it('uses the JWT authorizer on /api and IAM on /guest/api', () => {
+    for (const r of routes()) {
+      if (r.RouteKey.includes(' /guest/api/')) expect(r.AuthorizationType).toBe('AWS_IAM');
+      else if (r.RouteKey.includes(' /api/')) expect(r.AuthorizationType).toBe('JWT');
+    }
+  });
+
+  it('allows only the CloudFront site and the local dev origin for CORS', () => {
+    const [api] = resources('AWS::ApiGatewayV2::Api');
+    const origins = api.Properties.CorsConfiguration.AllowOrigins as unknown[];
+    expect(origins).toHaveLength(2);
+    expect(origins).toContain('http://localhost:5173');
+    expect(JSON.stringify(origins)).toContain('DomainName');
+    expect(origins).not.toContain('*');
+  });
+
+  it('throttles the default stage and each guest route harder than its user twin', () => {
+    const [stage] = resources('AWS::ApiGatewayV2::Stage');
+    expect(stage.Properties.DefaultRouteSettings.ThrottlingRateLimit).toBeGreaterThan(0);
+    const settings = stage.Properties.RouteSettings as Record<string, { ThrottlingRateLimit: number }>;
+    for (const path of ['/api/lesson', '/api/doubt', '/api/media']) {
+      const method = path.endsWith('media') ? 'GET' : 'POST';
+      expect(settings[`${method} /guest${path}`]!.ThrottlingRateLimit).toBeLessThan(settings[`${method} ${path}`]!.ThrottlingRateLimit);
+    }
+  });
+
+  it('writes access logs without headers or bodies', () => {
+    const [stage] = resources('AWS::ApiGatewayV2::Stage');
+    const format = stage.Properties.AccessLogSettings.Format as string;
+    expect(format).not.toMatch(/header|body|querystring|Authorization/i);
+  });
+});
+
+describe('data and secrets', () => {
+  it('creates sessions and ratelimit tables with TTL', () => {
+    template.hasResourceProperties('AWS::DynamoDB::Table', {
+      KeySchema: [{ AttributeName: 'userId', KeyType: 'HASH' }, { AttributeName: 'sessionId', KeyType: 'RANGE' }],
+      TimeToLiveSpecification: { AttributeName: 'ttl', Enabled: true },
+    });
+    template.hasResourceProperties('AWS::DynamoDB::Table', {
+      KeySchema: [{ AttributeName: 'pk', KeyType: 'HASH' }],
+      TimeToLiveSpecification: { AttributeName: 'ttl', Enabled: true },
+    });
+  });
+
+  it('keeps the sessions table when the stack is deleted', () => {
+    const sessions = resources('AWS::DynamoDB::Table').find((t) => t.Properties.KeySchema.length === 2);
+    expect(sessions.DeletionPolicy).toBe('Retain');
+  });
+
+  it('creates the providers secret by name, with no key values in the template', () => {
+    template.hasResourceProperties('AWS::SecretsManager::Secret', { Name: 'explaingpt/providers' });
+    const text = JSON.stringify(json);
+    for (const re of [/gsk_[A-Za-z0-9]{20,}/, /nvapi-/, /sk-or-v1/, /AKIA[0-9A-Z]{16}/, /cfut_/, /mstrl_/]) expect(text).not.toMatch(re);
+  });
+});
+
+describe('iam', () => {
+  const lambdaRoles = () => resources('AWS::IAM::Policy');
+  const statements = () => lambdaRoles().flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
+
+  it('has one execution role per function', () => {
+    const fns = resources('AWS::Lambda::Function').filter((f) => f.Properties.Handler === 'index.handler');
+    expect(fns).toHaveLength(4);
+    const roles = new Set(fns.map((f) => JSON.stringify(f.Properties.Role)));
+    expect(roles.size).toBe(4);
+  });
+
+  it('never grants a wildcard resource or wildcard action to a function', () => {
+    for (const s of statements()) {
+      const actions = ([] as string[]).concat(s.Action);
+      expect(actions.some((a) => a === '*' || a.endsWith(':*'))).toBe(false);
+      expect(JSON.stringify(s.Resource)).not.toBe('"*"');
+    }
+  });
+
+  it('limits the sessions function to GetItem and PutItem on the sessions table', () => {
+    const putters = statements().filter((s) => ([] as string[]).concat(s.Action).includes('dynamodb:PutItem'));
+    expect(putters).toHaveLength(1);
+    expect(([] as string[]).concat(putters[0].Action).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
+  });
+
+  it('lets only the ai function read the secret', () => {
+    const readers = statements().filter((s) => ([] as string[]).concat(s.Action).includes('secretsmanager:GetSecretValue'));
+    expect(readers).toHaveLength(1);
+  });
+
+  it('lets guests invoke only guest routes', () => {
+    const invoke = statements().filter((s) => s.Action === 'execute-api:Invoke');
+    expect(invoke).toHaveLength(1);
+    expect(JSON.stringify(invoke[0].Resource)).toContain('/guest/api/*');
+  });
+
+  it('enables guest identities and keeps classic flow off', () => {
+    template.hasResourceProperties('AWS::Cognito::IdentityPool', { AllowUnauthenticatedIdentities: true, AllowClassicFlow: false });
+  });
+});
+
+describe('logging and hosting', () => {
+  it('keeps every log group for 14 days', () => {
+    const groups = resources('AWS::Logs::LogGroup');
+    expect(groups.length).toBeGreaterThanOrEqual(5);
+    for (const g of groups) expect(g.Properties.RetentionInDays).toBe(14);
+  });
+
+  it('serves a private bucket through CloudFront over https only', () => {
+    template.hasResourceProperties('AWS::S3::Bucket', {
+      PublicAccessBlockConfiguration: { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true },
+    });
+    template.hasResourceProperties('AWS::CloudFront::Distribution', {
+      DistributionConfig: Match.objectLike({ DefaultCacheBehavior: Match.objectLike({ ViewerProtocolPolicy: 'redirect-to-https' }) }),
+    });
+  });
+
+  it('exports only public identifiers', () => {
+    expect(Object.keys(json.Outputs).sort()).toEqual(
+      ['ApiUrl', 'DistributionId', 'IdentityPoolId', 'ProvidersSecretName', 'SiteBucket', 'SiteUrl', 'UserPoolClientId', 'UserPoolId'],
+    );
+  });
+});
