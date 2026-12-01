@@ -1,0 +1,32 @@
+import type { StatusInfo } from '../lesson/status';
+
+/** Parts of the status strip, in display order. Each is plain text, the DOM layer sets it with textContent. */
+export function formatStatus(info: StatusInfo): string[] {
+  switch (info.kind) {
+    case 'none':
+      return ['no lesson yet'];
+    case 'pending':
+      return [info.what === 'lesson' ? 'asking the AI for a lesson' : 'asking the AI'];
+    case 'ai': {
+      const parts = [info.provider, info.model, `${info.latencyMs} ms`];
+      if (info.totalTokens !== undefined) parts.push(`${info.totalTokens.toLocaleString('en-US')} tokens`);
+      parts.push(
+        info.fallbackFrom.length
+          ? `fallback from ${info.fallbackFrom.map((f) => `${f.provider} (${f.reason})`).join(', ')}`
+          : 'no fallback',
+      );
+      return parts;
+    }
+    case 'offline': {
+      const parts: string[] = [info.label, info.reason];
+      if (info.fallbackFrom.length) parts.push(`tried ${info.fallbackFrom.map((f) => `${f.provider} (${f.reason})`).join(', ')}`);
+      return parts;
+    }
+  }
+}
+
+export function statusTone(info: StatusInfo): 'ok' | 'warn' | 'idle' {
+  if (info.kind === 'offline') return 'warn';
+  if (info.kind === 'ai') return info.fallbackFrom.length ? 'warn' : 'ok';
+  return 'idle';
+}
