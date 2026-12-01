@@ -1,0 +1,12 @@
+{
+  "name": "explaingpt",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["web", "backend", "infra", "tools"],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "scan": "node tools/scan-secrets.mjs"
+  },
+  "engines": { "node": ">=20" }
+}
