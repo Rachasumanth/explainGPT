@@ -244,7 +244,10 @@ export const UsageSchema = z.object({
 export const ResponseMetaSchema = z.object({
   provider: z.string(),
   model: z.string(),
+  // Time spent by the provider that answered, including its repair retry.
   latencyMs: z.number().int().nonnegative(),
+  // Wall clock since the cascade started, including failed attempts.
+  totalMs: z.number().int().nonnegative(),
   usage: UsageSchema,
   fallbackFrom: z.array(z.object({ provider: z.string(), reason: z.string() })),
 });

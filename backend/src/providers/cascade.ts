@@ -1,0 +1,192 @@
+import { KeyPool, COOLDOWN_AUTH_MS, COOLDOWN_TRANSIENT_MS, parseKeyList } from './key-pool';
+import { ADAPTERS, DEFAULT_ORDER } from './adapters';
+import {
+  ProviderHttpError,
+  type ChatMessage,
+  type ChatRequest,
+  type FetchFn,
+  type ProviderAdapter,
+  type ProviderName,
+} from './types';
+import type { ResponseMeta, Usage } from '../lib/schema';
+
+export const ATTEMPT_TIMEOUT_MS = 12_000;
+// API Gateway cuts HTTP APIs off at 30 s, so the whole cascade has to answer or give up before that.
+export const DEFAULT_DEADLINE_MS = 26_000;
+const MAX_KEYS_PER_PROVIDER = 2;
+
+export interface CascadeConfig {
+  env: Record<string, string | undefined>;
+  fetch?: FetchFn;
+  now?: () => number;
+  attemptTimeoutMs?: number;
+  deadlineMs?: number;
+}
+
+export interface CascadeResult<T> {
+  value: T;
+  meta: ResponseMeta;
+}
+
+export class AllProvidersFailedError extends Error {
+  constructor(readonly fallbackFrom: ResponseMeta['fallbackFrom']) {
+    super('all providers failed');
+    this.name = 'AllProvidersFailedError';
+  }
+}
+
+interface Entry {
+  adapter: ProviderAdapter;
+  pool: KeyPool;
+  model: string;
+}
+
+export interface Cascade {
+  providers(): { provider: ProviderName; model: string; keys: number; available: number }[];
+  run<T>(req: ChatRequest, parse: (text: string) => T): Promise<CascadeResult<T>>;
+}
+
+export function parseOrder(raw: string | undefined): ProviderName[] {
+  const names = (raw ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const valid = names.filter((n): n is ProviderName => n in ADAPTERS);
+  const unique = [...new Set(valid)];
+  return unique.length ? unique : DEFAULT_ORDER;
+}
+
+export function createCascade(config: CascadeConfig): Cascade {
+  const { env } = config;
+  const doFetch: FetchFn = config.fetch ?? fetch;
+  const now = config.now ?? Date.now;
+  const attemptTimeout = config.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
+  const deadlineMs = config.deadlineMs ?? DEFAULT_DEADLINE_MS;
+
+  const entries: Entry[] = [];
+  for (const name of parseOrder(env.PROVIDER_ORDER)) {
+    const adapter = ADAPTERS[name];
+    const keys = parseKeyList(env[adapter.envKeys]);
+    if (!keys.length) continue;
+    if (adapter.isConfigured && !adapter.isConfigured(env)) continue;
+    entries.push({ adapter, pool: new KeyPool(keys, now), model: env[adapter.modelEnv]?.trim() || adapter.defaultModel });
+  }
+
+  // One attempt against one key: abort at the timeout and map any failure to a status.
+  async function attempt(entry: Entry, apiKey: string, req: ChatRequest, remainingMs: number) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(1, Math.min(attemptTimeout, remainingMs)));
+    try {
+      return await entry.adapter.call(req, {
+        fetch: doFetch,
+        signal: controller.signal,
+        apiKey,
+        model: entry.model,
+        accountId: env.CLOUDFLARE_ACCOUNT_ID?.trim(),
+      });
+    } catch (err) {
+      if (err instanceof ProviderHttpError) throw err;
+      if (controller.signal.aborted) throw new ProviderHttpError(0, 'timeout');
+      throw new ProviderHttpError(0, 'network error');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  function addUsage(a: Usage, b: Usage): Usage {
+    const sum = (x?: number, y?: number) => (x === undefined && y === undefined ? undefined : (x ?? 0) + (y ?? 0));
+    return {
+      inputTokens: sum(a.inputTokens, b.inputTokens),
+      outputTokens: sum(a.outputTokens, b.outputTokens),
+      totalTokens: sum(a.totalTokens, b.totalTokens),
+    };
+  }
+
+  function repairMessages(req: ChatRequest, badOutput: string, error: string): ChatMessage[] {
+    return [
+      ...req.messages,
+      { role: 'assistant', content: badOutput.slice(0, 6000) },
+      {
+        role: 'user',
+        content: `That output could not be used: ${error.slice(0, 600)}\nReturn the corrected JSON object only, with no other text.`,
+      },
+    ];
+  }
+
+  return {
+    providers: () =>
+      entries.map((e) => ({ provider: e.adapter.name, model: e.model, keys: e.pool.size, available: e.pool.available() })),
+
+    async run<T>(req: ChatRequest, parse: (text: string) => T): Promise<CascadeResult<T>> {
+      const started = now();
+      const failures: ResponseMeta['fallbackFrom'] = [];
+      const fail = (provider: string, reason: string) => failures.push({ provider, reason });
+
+      for (const entry of entries) {
+        const name = entry.adapter.name;
+        const tried = new Set<number>();
+
+        for (let k = 0; k < MAX_KEYS_PER_PROVIDER; k++) {
+          const remaining = deadlineMs - (now() - started);
+          if (remaining <= 250) throw new AllProvidersFailedError(failures);
+
+          const picked = entry.pool.next(tried);
+          if (!picked) {
+            if (k === 0) fail(name, 'cooling down');
+            break;
+          }
+          tried.add(picked.index);
+
+          const t0 = now();
+          try {
+            let result = await attempt(entry, picked.key.value, req, remaining);
+            let usage = result.usage;
+            let value: T;
+            try {
+              value = parse(result.text);
+            } catch (parseErr) {
+              // One retry on the same provider with the parse error attached, as the design asks.
+              const left = deadlineMs - (now() - started);
+              if (left <= 1000) throw new ProviderHttpError(0, 'invalid output');
+              const retry = await attempt(entry, picked.key.value, { ...req, messages: repairMessages(req, result.text, (parseErr as Error).message) }, left);
+              usage = addUsage(usage, retry.usage);
+              result = retry;
+              try {
+                value = parse(retry.text);
+              } catch {
+                throw new ProviderHttpError(0, 'invalid output');
+              }
+            }
+            return {
+              value,
+              meta: {
+                provider: name,
+                model: result.model,
+                latencyMs: Math.max(0, now() - t0),
+                totalMs: Math.max(0, now() - started),
+                usage,
+                fallbackFrom: failures,
+              },
+            };
+          } catch (err) {
+            const e = err instanceof ProviderHttpError ? err : new ProviderHttpError(0, 'unexpected error');
+            fail(name, e.reason);
+            if (e.status === 401 || e.status === 403) {
+              entry.pool.cool(picked.index, COOLDOWN_AUTH_MS);
+              continue; // another key on the same provider may still work
+            }
+            if (e.status === 429) {
+              entry.pool.cool(picked.index, COOLDOWN_TRANSIENT_MS);
+              continue;
+            }
+            if (e.status >= 500 || e.status === 0 || e.status === 404) {
+              // Provider-wide trouble, so cool this key and move to the next provider instead of
+              // spending another 12 s on a sibling key.
+              if (e.reason !== 'invalid output') entry.pool.cool(picked.index, COOLDOWN_TRANSIENT_MS);
+              break;
+            }
+            break; // other 4xx: the request itself is the likely cause, try the next provider
+          }
+        }
+      }
+      throw new AllProvidersFailedError(failures);
+    },
+  };
+}
