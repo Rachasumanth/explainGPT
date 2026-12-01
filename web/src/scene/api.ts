@@ -1,0 +1,168 @@
+// Contract between the 3D scene (web/src/scene) and the rest of the app
+// (lesson director, teacher controller, ui). Types only, so importing it is free.
+import type { AnimationClip, Camera, Object3D, Scene, Vector3, WebGLRenderer } from 'three';
+import type { EffectId, Emotion, Slide, Zone } from '../lib/schema';
+
+export type { EffectId, Emotion, Slide, Zone };
+
+export type CameraPreset = 'wide' | 'board' | 'table' | 'teacher_close' | 'student_pov';
+export type SlotName = 'primary' | 'secondary';
+
+/** Where the teacher stands for a schema zone. `yaw` is the heading (radians, about +Y) that faces the class. */
+export interface StageSpot {
+  position: Vector3;
+  yaw: number;
+}
+
+/** Named positions from classroom.layout.json, in world space (metres, Y up). */
+export interface SceneAnchors {
+  smartboard: { position: Vector3; size: [number, number] };
+  demoTable: Vector3;
+  slots: Record<SlotName, Vector3>;
+  teacher: Vector3;
+  student: Vector3;
+  window: Vector3;
+}
+
+export interface BodyClipMeta {
+  name: string;
+  intent: string;
+  duration: number;
+  strokeTime: number;
+  loop: boolean;
+  source: string;
+  license: string;
+  file: string;
+  /** Ground speed in m/s, walk clips only. */
+  speed?: number;
+}
+
+export interface LoadedBodyClip {
+  meta: BodyClipMeta;
+  clip: AnimationClip;
+}
+
+export interface TeacherHandle {
+  /** The skinned character. Add mixers and look-at logic against this. Its position is set through `moveTo` or directly. */
+  root: Object3D;
+  /** Body clips by manifest name. Filled in the background after the first frame, idle clips first. */
+  clips: ReadonlyMap<string, LoadedBodyClip>;
+  /** Resolves when every clip in body_manifest.json is loaded. Never rejects, failed files are skipped and listed in `failedClips`. */
+  clipsReady: Promise<void>;
+  failedClips: readonly string[];
+  /** Until the teacher controller calls this, the scene plays a plain idle loop so the character does not stand in a T-pose. */
+  releaseDefaultIdle(): void;
+  /** Snap to a spot (no animation). The controller owns walking. */
+  place(spot: StageSpot): void;
+}
+
+export interface BoardShowOptions {
+  /** `wipe` slides the new slide over the old one, `fade` cross-fades, `none` swaps instantly. Default `wipe`. */
+  transition?: 'wipe' | 'fade' | 'none';
+  durationMs?: number;
+}
+
+export interface BoardApi {
+  /** Resolves when the transition has finished. A newer call cancels the one in flight and resolves the old promise. */
+  show(slide: Slide, opts?: BoardShowOptions): Promise<void>;
+  /** Highlight one row/node/column/bar (Slide.highlightIndex semantics), animated. `undefined` clears it. */
+  highlight(index: number | undefined): void;
+  clear(): void;
+  /** Image slides need a url. The backend media proxy owns host allow-listing, this only fetches what it is given. */
+  setImage(url: string | undefined): void;
+  /** World position of the board centre, for look-at and pointing. */
+  readonly center: Vector3;
+}
+
+export interface CatalogEntry {
+  id: string;
+  name: string;
+  family: string;
+  tags: string[];
+  subjects: string[];
+  gradeBand: string;
+  nodes: string[];
+  effects: EffectId[];
+}
+
+export interface ShownEquipment {
+  slot: SlotName;
+  entry: CatalogEntry;
+}
+
+export interface EquipmentApi {
+  /** Best catalog match for a keyword query, without loading it. `null` when nothing scores. */
+  search(query: string, limit?: number): CatalogEntry[];
+  /** Resolve the query, load the glb, put it in the slot (replacing what is there). `null` if no match or the load failed. */
+  show(query: string, slot?: SlotName): Promise<ShownEquipment | null>;
+  showById(id: string, slot?: SlotName): Promise<ShownEquipment | null>;
+  /** `node` is a `part_*` name from the entry, or omitted for the whole item. */
+  highlight(on: boolean, opts?: { slot?: SlotName; node?: string }): void;
+  rotate(on: boolean, opts?: { slot?: SlotName; speed?: number }): void;
+  /** 0 = assembled, 1 = fully exploded. Animated. */
+  explode(amount: number, opts?: { slot?: SlotName }): void;
+  /** Start or stop an effect. Returns false when the id is unknown or the item has no matching node. */
+  effect(id: EffectId, opts?: { slot?: SlotName; node?: string; on?: boolean }): boolean;
+  /** Remove the item in the slot (or both) and stop all its effects. */
+  reset(slot?: SlotName): void;
+  current(slot?: SlotName): ShownEquipment | null;
+  /** World position of an item or one of its nodes, for pointing and camera targets. */
+  worldPosition(opts?: { slot?: SlotName; node?: string }): Vector3 | null;
+  /** The water cycle diorama buttons (Sun / Rain / All / Reset) from water_cycle.controls.json. */
+  waterCycle(mode: 'sun' | 'rain' | 'all' | 'reset'): void;
+}
+
+export interface CameraApi {
+  readonly preset: CameraPreset;
+  /** Eased move. Resolves when it arrives. A new call replaces the one in flight. */
+  go(preset: CameraPreset, opts?: { durationMs?: number }): Promise<void>;
+  /** Allow a small clamped orbit around the current preset. The lesson turns this on while paused. */
+  setOrbit(enabled: boolean): void;
+}
+
+export interface PickEvent {
+  /** Node the student clicked: the nearest `part_*` ancestor, else the item name. */
+  nodeName: string;
+  equipmentId: string;
+  slot: SlotName;
+  point: Vector3;
+}
+
+export interface FrameInfo {
+  /** Seconds since last frame, clamped to 0.1. */
+  dt: number;
+  /** Seconds since the scene started. */
+  time: number;
+}
+
+export interface ClassroomScene {
+  renderer: WebGLRenderer;
+  scene: Scene;
+  camera: Camera;
+  teacher: TeacherHandle;
+  anchors: SceneAnchors;
+  /** Schema zone name to stage spot, from classroom.layout.json. */
+  zones: Readonly<Record<Zone, StageSpot>>;
+  board: BoardApi;
+  equipment: EquipmentApi;
+  cameraDirector: CameraApi;
+  /** Subtle light colour/intensity shift for the teacher's emotion. */
+  setMood(emotion: Emotion): void;
+  /** Called every frame before render. Returns an unsubscribe function. */
+  onFrame(cb: (f: FrameInfo) => void): () => void;
+  /** Called when the student clicks equipment. Returns an unsubscribe function. */
+  onPick(cb: (e: PickEvent) => void): () => void;
+  /** Current quality scale (renderer pixel ratio). Exposed for the status strip. */
+  readonly stats: { fps: number; pixelRatio: number };
+  dispose(): void;
+}
+
+export interface CreateSceneOptions {
+  /** Element that receives the canvas. The canvas fills it and follows its size. */
+  container: HTMLElement;
+  /** Base URL of the model folder, default `/models`. */
+  modelsUrl?: string;
+  /** Base URL of the animation folder, default `/anim`. */
+  animUrl?: string;
+  onProgress?(loaded: number, total: number): void;
+}
