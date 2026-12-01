@@ -1,0 +1,110 @@
+{
+  "id": "water_cycle-showcase",
+  "buttons": [
+    "Sun",
+    "Rain",
+    "All",
+    "Reset"
+  ],
+  "modes": {
+    "sun": {
+      "show": [
+        "part_sun",
+        "part_sun_rays",
+        "part_evaporation",
+        "part_ocean"
+      ],
+      "dim": [
+        "part_rain",
+        "part_cloud_rain"
+      ],
+      "effects": [
+        {
+          "node": "part_sun",
+          "effect": "glow_pulse"
+        },
+        {
+          "node": "part_evaporation",
+          "effect": "vapor_plume"
+        },
+        {
+          "node": "part_ocean",
+          "effect": "liquid_wave"
+        }
+      ],
+      "camera": "table",
+      "caption": "Sunlight heats the ocean and water evaporates."
+    },
+    "rain": {
+      "show": [
+        "part_cloud_0",
+        "part_cloud_1",
+        "part_cloud_rain",
+        "part_rain",
+        "part_river"
+      ],
+      "dim": [
+        "part_evaporation"
+      ],
+      "effects": [
+        {
+          "node": "part_rain",
+          "effect": "rain_streaks"
+        },
+        {
+          "node": "part_river",
+          "effect": "wave_ripple"
+        }
+      ],
+      "camera": "table",
+      "caption": "Vapour condenses into clouds and falls as rain, then runs back to the sea."
+    },
+    "all": {
+      "show": [
+        "part_sun",
+        "part_sun_rays",
+        "part_evaporation",
+        "part_cloud_0",
+        "part_cloud_1",
+        "part_cloud_rain",
+        "part_rain",
+        "part_river",
+        "part_ocean"
+      ],
+      "dim": [],
+      "effects": [
+        {
+          "node": "part_sun",
+          "effect": "glow_pulse"
+        },
+        {
+          "node": "part_evaporation",
+          "effect": "vapor_plume"
+        },
+        {
+          "node": "part_rain",
+          "effect": "rain_streaks"
+        },
+        {
+          "node": "part_ocean",
+          "effect": "liquid_wave"
+        }
+      ],
+      "camera": "table",
+      "caption": "The full cycle: evaporation, condensation, precipitation, collection."
+    },
+    "reset": {
+      "show": [],
+      "dim": [],
+      "effects": [],
+      "camera": "table",
+      "caption": ""
+    }
+  },
+  "stageLabels": [
+    "part_label_evaporation",
+    "part_label_condensation",
+    "part_label_precipitation",
+    "part_label_collection"
+  ]
+}
