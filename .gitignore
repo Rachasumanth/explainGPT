@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+cdk.out/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.vscode/
+coverage/
+# large source art stays out of git; see docs/assets.md for how to regenerate
+assets-src/
+web/public/models/classroom/*.fbx
+*.unitypackage

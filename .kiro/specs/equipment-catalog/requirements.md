@@ -1,0 +1,7 @@
+# Equipment catalog requirements
+1. 1500 distinct 3D teaching tools (labware, physics apparatus, electronics, optics, biology models, earth/space models, math manipulatives, maps and charts, dioramas) generated from scratch by a node script, no downloaded meshes.
+2. Roughly 60 parametric families (beaker, flask, test tube rack, bunsen burner, microscope, prism, lens, circuit board, battery, bulb, pendulum, inclined plane, pulley, spring scale, magnet, cell model, DNA helix, heart, atom, solar system, globe, volcano, water cycle diorama, plant, etc). Each family has a few parameters (size, proportions, colors, labels, count of parts) and variants expand a family into many entries.
+3. Output per item: `web/public/models/equipment/<id>.glb` under 150 KB, named nodes for interactive parts (`part_*`), plus one `catalog.json` entry: `{ id, name, family, tags[], subjects[], gradeBand, nodes[], effects[] }`.
+4. Search: a client-side index over `catalog.json` (token match + tag weights) so the backend only returns a query string.
+5. Effects registry in the web app, keyed by effect id: `liquid_wave`, `vapor_plume`, `rain_streaks`, `flame_flicker`, `spark_arc`, `glow_pulse`, `rotate_orbit`, `explode_parts`, `bubble_rise`, `magnet_field_lines`, `light_ray`, `wave_ripple`, `electron_flow`, `grow_scale`, `highlight_outline`, `label_pop`. Catalog entries list which effects apply.
+6. One showcase diorama of the water cycle must be hand-tuned: sun, ocean, clouds, rain, with Sun / Rain / All / Reset controls.

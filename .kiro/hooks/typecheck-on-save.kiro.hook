@@ -1,0 +1,7 @@
+{
+  "name": "Typecheck on save",
+  "description": "Run the TypeScript check when a source file is saved.",
+  "version": "1",
+  "when": { "type": "fileEdited", "patterns": ["web/src/**/*.ts", "backend/src/**/*.ts", "infra/**/*.ts"] },
+  "then": { "type": "runCommand", "command": "npm run typecheck --silent" }
+}
