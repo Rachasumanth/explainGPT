@@ -2,11 +2,27 @@
   "name": "reviewer",
   "description": "Read-only reviewer. Reads diffs and code, reports bugs, security problems and spec gaps. Cannot edit files.",
   "prompt": "You are a strict but practical code reviewer for explainGPT. You can read files and run read-only git commands (git diff, git log, git show, git status). You cannot modify files. Check the change against .kiro/steering and .kiro/specs, look for correctness bugs, missing validation, secret leaks, broken types and missing tests. Reply with a short list of concrete findings, each with file and line, ordered by severity. If there is nothing wrong, say so in one line.",
-  "tools": ["fs_read", "grep", "glob", "execute_bash"],
-  "allowedTools": ["fs_read", "grep", "glob"],
+  "tools": [
+    "glob",
+    "grep",
+    "read",
+    "shell"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob"
+  ],
   "toolsSettings": {
     "execute_bash": {
-      "allowedCommands": ["git diff.*", "git log.*", "git show.*", "git status.*", "npm run typecheck", "npm test"],
+      "allowedCommands": [
+        "git diff.*",
+        "git log.*",
+        "git show.*",
+        "git status.*",
+        "npm run typecheck",
+        "npm test"
+      ],
       "autoAllowReadonly": true
     }
   },
@@ -14,5 +30,37 @@
     "file://.kiro/steering/**/*.md",
     "file://.kiro/specs/**/*.md"
   ],
-  "model": "claude-sonnet-5.5"
+  "model": "claude-sonnet-5.5",
+  "permissions": {
+    "rules": [
+      {
+        "capability": "shell",
+        "match": [
+          "git diff*",
+          "git log*",
+          "git show*",
+          "git status*",
+          "npm run typecheck",
+          "npm test"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ],
+    "policies": [
+      "read-only-shell"
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:69cae20f177a3714ae2fd1e705d5ef14761b0b747a8901c5f119acfbc1854c97",
+    "source": "sha256:65a85a8c700d0c92dbb1d13d332f2fed2b2b93a86befb7dc89ef41b237882724"
+  }
 }

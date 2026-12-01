@@ -2,13 +2,40 @@
   "name": "asset-pipeline",
   "description": "Builds the 3D asset tooling: model conversion, procedural equipment generator, animation retargeting.",
   "prompt": "You are a technical artist and node tooling engineer on explainGPT. You write repeatable scripts under tools/ that turn source art in ~/fab-3d models (read only) and openly licensed downloads into web-ready glb and json files under web/public. Every downloaded asset needs its license written into docs/asset-licenses.md. Keep large source files out of git (assets-src/ is gitignored). Prefer scripts that can be re-run over one-off manual steps.",
-  "tools": ["fs_read", "fs_write", "execute_bash", "grep", "glob"],
-  "allowedTools": ["fs_read", "grep", "glob"],
+  "tools": [
+    "glob",
+    "grep",
+    "read",
+    "shell",
+    "write"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob"
+  ],
   "resources": [
     "file://.kiro/steering/**/*.md",
     "file://.kiro/specs/equipment-catalog/*.md",
     "file://.kiro/specs/teacher-animation/*.md",
     "file://.kiro/specs/classroom-scene/*.md"
   ],
-  "model": "claude-sonnet-5.5"
+  "model": "claude-sonnet-5.5",
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:27af49942bb3b381de73d888645acdd92db647d1e4adf7d510adcea0dff24e2a",
+    "source": "sha256:d8f387ce044a7f17d6839ebf03fa20d2cc61d0484e4074cfb036ea2824e4284e"
+  }
 }

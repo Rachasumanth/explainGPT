@@ -2,14 +2,54 @@
   "name": "builder",
   "description": "Implements features in the explainGPT repo following the steering rules and specs.",
   "prompt": "You are a senior full-stack engineer working on explainGPT. Read the files under .kiro/steering and the relevant folder under .kiro/specs before you write code. Work only inside the repo you were started in plus read-only access to ~/fab-3d models. Make small, working changes, run typecheck and tests before you say you are done, and commit with a short plain message when a unit of work is complete. Never put secrets in tracked files.",
-  "tools": ["fs_read", "fs_write", "execute_bash", "grep", "glob"],
-  "allowedTools": ["fs_read", "grep", "glob"],
+  "tools": [
+    "glob",
+    "grep",
+    "read",
+    "shell",
+    "write"
+  ],
+  "allowedTools": [
+    "fs_read",
+    "grep",
+    "glob"
+  ],
   "resources": [
     "file://.kiro/steering/**/*.md",
     "file://.kiro/specs/**/*.md"
   ],
   "toolsSettings": {
-    "fs_write": { "deniedPaths": [".env.local", ".kiro/hooks/**"] }
+    "fs_write": {
+      "deniedPaths": [
+        ".env.local",
+        ".kiro/hooks/**"
+      ]
+    }
   },
-  "model": "claude-sonnet-5.5"
+  "model": "claude-sonnet-5.5",
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_write",
+        "match": [
+          ".env.local",
+          ".kiro/hooks/**"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:3cb76a7ba988abd647d1e7149ef934b45caaf32cad03b41586ff2d4c71b471ce",
+    "source": "sha256:4036f4e4c9d9e233d9c4527cef9515dc34456255c32d7c8141711100143917a4"
+  }
 }
