@@ -91,7 +91,7 @@ export interface ShownEquipment {
 }
 
 export interface EquipmentApi {
-  /** Best catalog match for a keyword query, without loading it. `null` when nothing scores. */
+  /** Catalog matches for a keyword query, best first, without loading anything. Empty until catalog.json has loaded (`show` waits for it). */
   search(query: string, limit?: number): CatalogEntry[];
   /** Resolve the query, load the glb, put it in the slot (replacing what is there). `null` if no match or the load failed. */
   show(query: string, slot?: SlotName): Promise<ShownEquipment | null>;
@@ -101,7 +101,7 @@ export interface EquipmentApi {
   rotate(on: boolean, opts?: { slot?: SlotName; speed?: number }): void;
   /** 0 = assembled, 1 = fully exploded. Animated. */
   explode(amount: number, opts?: { slot?: SlotName }): void;
-  /** Start or stop an effect. Returns false when the id is unknown or the item has no matching node. */
+  /** Start or stop an effect. Without `node` it picks the part the effect suits, or the whole item. Returns false when nothing is shown, the named node does not exist, or the id is unknown. */
   effect(id: EffectId, opts?: { slot?: SlotName; node?: string; on?: boolean }): boolean;
   /** Remove the item in the slot (or both) and stop all its effects. */
   reset(slot?: SlotName): void;
