@@ -253,7 +253,7 @@ export const lightRay: EffectDef = {
     const c = box.getCenter(new Vector3());
     const s = S(ctx);
     const group = new Object3D();
-    const r = s * 0.012;
+    const r = s * 0.007;
     const reach = s * 0.9;
     const meshes: Mesh[] = [];
     const add = (a: Vector3, b: Vector3, color: string, o: number) => { const m = beam(a, b, r, color, o); meshes.push(m); group.add(m); };
@@ -261,9 +261,9 @@ export const lightRay: EffectDef = {
     const family = item.entry.family;
     if (family === 'prism') {
       const hit = new Vector3(c.x - s * 0.1, c.y, c.z);
-      add(entry, hit, '#ffffff', 0.8);
+      add(entry, hit, '#ffffff', 0.5);
       ['#ff3b30', '#ff9f0a', '#ffe14d', '#34c759', '#3b82f6', '#8b5cf6'].forEach((col, i) => {
-        add(hit, new Vector3(box.max.x + reach, c.y - s * 0.28 + i * s * 0.07, c.z), col, 0.75);
+        add(hit, new Vector3(box.max.x + reach, c.y - s * 0.28 + i * s * 0.07, c.z), col, 0.5);
       });
     } else if (family === 'lens' || family === 'microscope' || family === 'eye_model') {
       const focus = new Vector3(box.max.x + reach * 0.8, c.y, c.z);
@@ -281,7 +281,7 @@ export const lightRay: EffectDef = {
     }
     item.model.add(group);
     return {
-      update(_dt, t) { meshes.forEach((m, i) => { (m.material as MeshBasicMaterial).opacity = 0.55 + 0.25 * Math.sin(t * 5 + i); }); },
+      update(_dt, t) { meshes.forEach((m, i) => { (m.material as MeshBasicMaterial).opacity = 0.32 + 0.14 * Math.sin(t * 5 + i); }); },
       dispose() { group.removeFromParent(); for (const m of meshes) { m.geometry.dispose(); (m.material as MeshBasicMaterial).dispose(); } },
     };
   },
@@ -320,25 +320,18 @@ export const waveRipple: EffectDef = {
 };
 
 export const electronFlow: EffectDef = {
-  pattern: /wire|lead|coil|terminal/,
   create(ctx) {
-    const { item, box } = ctx;
+    const { item } = ctx;
     const s = S(ctx);
-    const c = item.bounds.getCenter(new Vector3());
-    let loop: Vector3[];
-    if (ctx.targets.length >= 3) {
-      loop = ctx.targets.map((t) => boxOf(item, t).getCenter(new Vector3()));
-      loop.sort((p, q) => Math.atan2(p.z - c.z, p.x - c.x) - Math.atan2(q.z - c.z, q.x - c.x));
-    } else {
-      const inx = (box.max.x - box.min.x) * 0.14;
-      const inz = (box.max.z - box.min.z) * 0.14;
-      const y = box.min.y + (box.max.y - box.min.y) * 0.25;
-      loop = [
-        new Vector3(box.min.x + inx, y, box.min.z + inz), new Vector3(box.max.x - inx, y, box.min.z + inz),
-        new Vector3(box.max.x - inx, y, box.max.z - inz), new Vector3(box.min.x + inx, y, box.max.z - inz),
-      ];
-    }
-    loop.forEach((p) => { p.y = Math.max(p.y, item.bounds.min.y + s * 0.03) + s * 0.01; });
+    // The wires on the generated boards run around the edge of the base, so a loop just inside the footprint follows them.
+    const base = item.partBounds.get('part_board') ?? item.partBounds.get('part_base') ?? item.bounds;
+    const inx = (base.max.x - base.min.x) * 0.08;
+    const inz = (base.max.z - base.min.z) * 0.1;
+    const y = base.max.y + s * 0.012;
+    const loop = [
+      new Vector3(base.min.x + inx, y, base.min.z + inz), new Vector3(base.max.x - inx, y, base.min.z + inz),
+      new Vector3(base.max.x - inx, y, base.max.z - inz), new Vector3(base.min.x + inx, y, base.max.z - inz),
+    ];
     const segLen = loop.map((p, i) => p.distanceTo(loop[(i + 1) % loop.length] as Vector3));
     const total = segLen.reduce((a, b) => a + b, 0) || 1;
     const N = 26;
@@ -352,7 +345,7 @@ export const electronFlow: EffectDef = {
       update(_dt, t) {
         const attr = geo.getAttribute('position');
         for (let i = 0; i < N; i++) {
-          let d = (((t * 0.22 + i / N) % 1) + 1) % 1 * total;
+          let d = ((((t * 0.22 + i / N) % 1) + 1) % 1) * total;
           let k = 0;
           while (k < loop.length - 1 && d > (segLen[k] as number)) { d -= segLen[k] as number; k++; }
           const a = loop[k] as Vector3;
