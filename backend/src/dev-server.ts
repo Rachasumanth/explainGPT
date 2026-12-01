@@ -1,0 +1,101 @@
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { findEnvFile, loadEnvFile } from './lib/dotenv';
+
+// Local development only. The Lambda handlers have no auth bypass, so this file builds the
+// authorizer context that API Gateway would otherwise provide.
+process.env.NODE_ENV ??= 'development';
+if (process.env.NODE_ENV !== 'development') {
+  console.error('dev-server only runs with NODE_ENV=development.');
+  process.exit(1);
+}
+
+const envFile = findEnvFile(process.cwd());
+if (envFile) loadEnvFile(envFile);
+
+// Imports that read process.env at call time are loaded after the file is applied.
+const { createDeps } = await import('./lib/deps');
+const { loadProviderEnv } = await import('./lib/env');
+const { createCascade } = await import('./providers/cascade');
+const { dispatch } = await import('./routes');
+const { MAX_BODY_BYTES } = await import('./lib/http');
+type ApiEvent = import('./lib/http').ApiEvent;
+
+const PORT = Number(process.env.PORT ?? 8787);
+const ALLOWED_ORIGINS = new Set(['http://localhost:5173']);
+const deps = createDeps(process.env);
+
+function corsHeaders(origin: string | undefined): Record<string, string> {
+  if (!origin || !ALLOWED_ORIGINS.has(origin)) return {};
+  return {
+    'access-control-allow-origin': origin,
+    'access-control-allow-methods': 'GET,POST,PUT,OPTIONS',
+    'access-control-allow-headers': 'content-type,authorization',
+    'access-control-max-age': '600',
+    vary: 'origin',
+  };
+}
+
+async function readBody(req: IncomingMessage): Promise<{ body?: string; tooLarge: boolean }> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY_BYTES) return { tooLarge: true };
+    chunks.push(chunk as Buffer);
+  }
+  return { body: size ? Buffer.concat(chunks).toString('utf8') : undefined, tooLarge: false };
+}
+
+function toEvent(req: IncomingMessage, url: URL, body: string | undefined): ApiEvent {
+  const guest = req.headers['x-dev-guest'] === '1';
+  const authorizer = guest
+    ? { iam: { cognitoIdentity: { identityId: 'local:dev-guest' } } }
+    : { jwt: { claims: { sub: 'dev-user' }, scopes: [] } };
+  const headers: Record<string, string> = {};
+  for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers[k] = v;
+  return {
+    version: '2.0',
+    routeKey: `${req.method} ${url.pathname}`,
+    rawPath: url.pathname,
+    rawQueryString: url.search.slice(1),
+    headers,
+    queryStringParameters: Object.fromEntries(url.searchParams),
+    body,
+    isBase64Encoded: false,
+    requestContext: {
+      http: { method: req.method ?? 'GET', path: url.pathname, sourceIp: req.socket.remoteAddress ?? '127.0.0.1', protocol: 'HTTP/1.1', userAgent: headers['user-agent'] ?? '' },
+      authorizer,
+    },
+  } as unknown as ApiEvent;
+}
+
+function send(res: ServerResponse, status: number, headers: Record<string, string>, body?: string) {
+  res.writeHead(status, headers);
+  res.end(body);
+}
+
+const server = createServer(async (req, res) => {
+  const cors = corsHeaders(req.headers.origin);
+  try {
+    const url = new URL(req.url ?? '/', 'http://localhost');
+    if (req.method === 'OPTIONS') return send(res, Object.keys(cors).length ? 204 : 403, cors);
+
+    const { body, tooLarge } = await readBody(req);
+    if (tooLarge) {
+      return send(res, 413, { ...cors, 'content-type': 'application/json' }, JSON.stringify({ error: 'body_too_large', message: 'Request body is over 64 KB.' }));
+    }
+    const result = await dispatch(() => deps, toEvent(req, url, body));
+    send(res, result.statusCode ?? 200, { ...(result.headers as Record<string, string>), ...cors }, result.body);
+  } catch {
+    send(res, 500, { ...cors, 'content-type': 'application/json' }, JSON.stringify({ error: 'internal_error' }));
+  }
+});
+
+// Show what is configured by name and count only.
+const full = await loadProviderEnv(process.env);
+const providers = createCascade({ env: full }).providers();
+console.log(`env file: ${envFile ?? 'none found'}`);
+console.log(providers.length ? 'providers in order:' : 'no providers configured, lessons will return 502');
+for (const p of providers) console.log(`  ${p.provider.padEnd(11)} ${p.model}  (${p.keys} key${p.keys === 1 ? '' : 's'})`);
+
+server.listen(PORT, '127.0.0.1', () => console.log(`dev server on http://localhost:${PORT} (CORS: ${[...ALLOWED_ORIGINS].join(', ')})`));

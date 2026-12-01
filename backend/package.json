@@ -6,8 +6,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "dev": "tsx src/dev-server.ts",
-    "build": "node scripts/build.mjs"
+    "dev": "tsx src/dev-server.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.700.0",
