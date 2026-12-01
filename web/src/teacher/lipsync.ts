@@ -196,6 +196,8 @@ export interface LipFrame {
 
 export interface LipSyncSession {
   readonly timeline: LipTimeline;
+  /** Set the time the audio began. Until then times are counted from the `startMs` given at creation. */
+  start(nowMs: number): void;
   /** Call when the engine reports a word start. */
   onBoundary(charIndex: number, nowMs: number): void;
   /** Call on every frame while speaking. */
@@ -207,7 +209,8 @@ export interface LipSyncSession {
 
 const LOOKAHEAD_MS = 35;
 
-export function createLipSync(text: string, rate = 1, startMs = 0): LipSyncSession {
+export function createLipSync(text: string, rate = 1, initialStartMs = 0): LipSyncSession {
+  let startMs = initialStartMs;
   const timeline = buildTimeline(text, rate);
   const smoother = createSmoother();
   const observations: Observation[] = [];
@@ -224,6 +227,12 @@ export function createLipSync(text: string, rate = 1, startMs = 0): LipSyncSessi
   return {
     timeline,
     estimatedMs: (nowMs) => toEst(nowMs),
+
+    start(nowMs) {
+      startMs = nowMs;
+      observations.length = 0;
+      lastEst = -1;
+    },
 
     onBoundary(index, nowMs) {
       const i = wordIndexAt(timeline.words, index);

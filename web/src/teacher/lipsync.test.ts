@@ -193,3 +193,12 @@ describe('lip sync session', () => {
     expect(w.jawOpen ?? 0).toBeLessThan(0.01);
   });
 });
+
+describe('lip sync start', () => {
+  it('restarts the clock and forgets old boundaries', () => {
+    const s = createLipSync('The water cycle moves water around.', 1, 0);
+    s.onBoundary(s.timeline.words[2]!.start, 900);
+    s.start(5000);
+    expect(s.estimatedMs(5400)).toBeCloseTo(400);
+  });
+});
