@@ -219,6 +219,50 @@ describe('teacher controller body', () => {
   });
 });
 
+describe('teacher controller crossfades', () => {
+  // The bind pose is the A-pose with flat hands. A crossfade whose weights sum to less than 1 shows it, so every clip here holds
+  // spine_03 away from the bind rotation and the test watches that it never gets back near it.
+  const angle = (quat: Quaternion) => 2 * Math.atan2(quat.x, quat.w);
+  function soak(act: (t: ReturnType<typeof make>, step: (sec: number) => void) => void) {
+    const t = make();
+    for (const [name, c] of t.clips) c.clip = clip(name, 1.2, [['spine_03', q(name.startsWith('emphasize') ? 0.8 : 0.3)]]);
+    t.run(0.3);
+    let min = Infinity;
+    const spine = t.bones.get('spine_03')!;
+    act(t, (sec) => t.run(sec, () => (min = Math.min(min, angle(spine.quaternion)))));
+    return min;
+  }
+
+  it('never dips towards the bind pose when a gesture ends, repeats or is cut', () => {
+    const min = soak((t, step) => {
+      for (let i = 0; i < 6; i++) {
+        t.c.gesture('explain');
+        step(0.1);
+        t.c.gesture('explain');
+        step(3);
+        t.c.settle();
+        step(0.05);
+        void t.c.perform({ intent: 'idle' });
+        step(0.3);
+      }
+      step(20);
+    });
+    expect(min).toBeGreaterThan(0.29);
+  });
+
+  it('never dips towards the bind pose when a walk starts and stops', () => {
+    const min = soak((t, step) => {
+      void t.c.walkTo('board_center');
+      step(4);
+      t.c.gesture('explain');
+      step(2);
+      void t.c.walkTo('home');
+      step(8);
+    });
+    expect(min).toBeGreaterThan(0.29);
+  });
+});
+
 describe('teacher controller perform', () => {
   const lib = (name: string, intent: string, extra: object = {}) => ({
     name, intent, duration: 1.2, strokeTime: 0.5, loop: false, source: 't', license: 't', file: `${name}.glb`,

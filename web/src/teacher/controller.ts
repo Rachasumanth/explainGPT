@@ -24,6 +24,7 @@ import {
 } from './face';
 import { createPicker, EMOTION_REACTIONS, pickExpression, planGesture, type ClipMeta, type Rng } from './intents';
 import { pickBodyClip } from './perform';
+import { createRelaxedHands } from './relaxed-hands';
 import type { LipSyncSession, LipTimeline } from './lipsync';
 
 /** `camera` is the lens of the current shot, for talking to the student in a close-up. */
@@ -76,6 +77,8 @@ export interface TeacherController {
   attachLip(session: LipSyncSession | null): void;
   /** Drop queued gestures and return to idle, for when the line is cancelled. */
   settle(): void;
+  /** Headless check: what the body mixer is playing. `gesture` is true while anything but the idle loop is on screen. */
+  debugState(): { kind: string; gesture: boolean; actions: Array<{ clip: string; weight: number }> };
   /** Plays the best matching clips. Resolves with the body clip name that played, or null if none matched. */
   perform(req: PerformRequest): Promise<string | null>;
   update(frame: Pick<FrameInfo, 'dt'>): void;
@@ -119,6 +122,7 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
   const picker = createPicker(() => Array.from(teacher.clips.values(), (c) => c.meta as ClipMeta), rng);
   const upper = upperBodyBones(root);
   const head = root.getObjectByName('head') ?? null;
+  const hands = createRelaxedHands(root);
 
   const meshes: SkinnedMesh[] = [];
   root.traverse((o) => {
@@ -186,27 +190,51 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
 
   const clipFor = (meta: ClipMeta | undefined) => (meta ? teacher.clips.get(meta.name) : undefined);
 
+  // A clip that is still on screen (playing, or fading out) cannot be started again: reset() drops its weight to 0 and the
+  // fade-in then has nothing under it, so the skeleton falls back to the bind pose, the A-pose with flat hands. A twin
+  // with the same tracks takes over instead.
+  const twins = new Map<AnimationClip, AnimationClip>();
+  const fading: Array<{ clip: AnimationClip; until: number }> = [];
+  function playable(clip: AnimationClip): AnimationClip {
+    const live = (c: AnimationClip) => base.some((a) => a.getClip() === c) || fading.some((f) => f.clip === c && f.until > clock);
+    if (!live(clip)) return clip;
+    let twin = twins.get(clip);
+    if (!twin) {
+      twin = new AnimationClip(clip.name, clip.duration, clip.tracks);
+      twins.set(clip, twin);
+    }
+    return twin;
+  }
+
   function playFull(clip: AnimationClip, loop: boolean, kind: typeof baseKind) {
-    const next = mixer.clipAction(clip);
+    // With nothing playing (the first idle) the new clip starts at full weight, there is nothing to fade from.
+    const fromNothing = base.length === 0 && !walkUpper && !overlay;
+    const next = mixer.clipAction(playable(clip));
     next.reset();
     next.setLoop(loop ? LoopRepeat : LoopOnce, Infinity);
     // Hold the last pose until the crossfade out, otherwise a finished clip snaps to the bind pose.
     next.clampWhenFinished = !loop;
     next.timeScale = 1;
-    next.fadeIn(FADE).play();
+    if (!fromNothing) next.fadeIn(FADE);
+    next.play();
     fadeOutBase(next);
     base = [next];
     baseKind = kind;
   }
 
   function fadeOutBase(except?: AnimationAction) {
-    for (const a of base) if (a !== except) a.fadeOut(FADE);
+    for (const a of base) {
+      if (a === except) continue;
+      a.fadeOut(FADE);
+      fading.push({ clip: a.getClip(), until: clock + FADE });
+    }
     if (walkUpper && walkUpper !== except) walkUpper.fadeOut(FADE);
     walkUpper = null;
     if (overlay) {
       overlay.action.fadeOut(FADE);
       overlay = null;
     }
+    for (let i = fading.length - 1; i >= 0; i--) if (fading[i]!.until <= clock) fading.splice(i, 1);
   }
 
   function goIdle() {
@@ -520,6 +548,10 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
       playRequested(loaded, !!req.hold);
       return meta.name;
     },
+    debugState() {
+      const actions = [...base, ...(walkUpper ? [walkUpper] : []), ...(overlay ? [overlay.action] : [])].map((a) => ({ clip: a.getClip().name, weight: +a.getEffectiveWeight().toFixed(3) }));
+      return { kind: baseKind, gesture: baseKind !== 'idle' || !!overlay || queue.length > 0, actions };
+    },
     settle() {
       queue.length = 0;
       if (baseKind === 'gesture') goIdle();
@@ -536,6 +568,7 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
         updateWalk(dt);
         mixer.update(dt);
         updateOverlay(dt);
+        hands.apply();
       }
       updateFace(dt);
       applyHeadTurn();

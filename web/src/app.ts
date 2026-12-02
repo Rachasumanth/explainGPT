@@ -9,6 +9,7 @@ import { createDirector, type Director } from './lesson/director';
 import { MOOD_PRESET } from './lesson/lighting-moods';
 import type { ClassroomScene } from './scene/api';
 import { createTeacherController, type LookTarget } from './teacher/controller';
+import { measurePose, type PoseMetrics } from './teacher/pose-metrics';
 import { modeForShot, modeForTab, presetFor, type CameraMode } from './ui/camera-mode';
 import { createChatUi } from './ui/chat';
 import { openChats } from './ui/drawers/chats';
@@ -200,7 +201,10 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
   });
 
   // Dev builds only: lets headless checks drive the teacher directly.
-  if (import.meta.env.DEV) (window as unknown as { __teacher?: unknown }).__teacher = teacher;
+  if (import.meta.env.DEV) {
+    (window as unknown as { __teacher?: unknown }).__teacher = teacher;
+    (scene as unknown as { poseMetrics: () => PoseMetrics }).poseMetrics = () => measurePose(scene.teacher.root);
+  }
 
   return {
     director,
