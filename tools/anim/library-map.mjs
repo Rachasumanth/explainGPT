@@ -103,7 +103,7 @@ export const RECIPES = {
   bandai_dataset_1_bye_feminine_001_s1: bn('1/bye_feminine_001'),
   bandai_dataset_2_wave_right_hand_masculine_012_s2: bn('2/wave-right-hand_masculine_012', { at: 'calm' }),
   conv_open_beat_2_scott_0_110_110_no_00: au('open_no'),
-  mgv_017475_p2: au('nods', { base: TALK, mirror: true }),
+  mgv_017475_p2: au('nods_talk', { base: TALK, mirror: true }),
   conv_question_mx_whatever_gesture: ex('contrast_one_hand_r', { mirror: true }),
   conv_question_mx_shrugging: ex('question_shrug', { base: TALK }),
   casual_walk_agreeing: approx(au('nods', { base: BACK })),

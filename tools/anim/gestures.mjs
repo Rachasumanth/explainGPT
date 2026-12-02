@@ -10,7 +10,18 @@ const FLAT_OUT = arm(D(0.6, -0.2, 0.7), D(0.5, 0.3, 0.8), { roll: 70, fingers: '
 const WIDE = arm(D(1, 0.1, 0.2), D(1, 0.25, 0.3), { roll: 80, fingers: 'flat' });
 const DOWN_FLAT = arm(D(0.45, -0.7, 0.35), D(0.2, -0.15, 1), { roll: -80, fingers: 'flat' });
 
+const TALK = { pack: 'ual1', src: 'Idle_Talking_Loop' };
+const TALK_OPEN = arm(D(0.35, -0.5, 0.55), D(0.2, 0.05, 1), { roll: 60, fingers: 'flat' });
+const TALK_OUT = arm(D(0.65, -0.3, 0.6), D(0.6, 0.25, 0.85), { roll: 70, fingers: 'flat' });
+const TALK_APART = arm(D(0.7, -0.4, 0.5), D(0.65, 0.1, 0.8), { roll: 70, fingers: 'flat' });
+const TALK_BEAT = arm(D(0.35, -0.2, 0.8), D(0.15, 0.6, 0.75), { roll: 40, fingers: 'flat' });
+
 const author = [
+  // Conversational talking gestures on the talking idle: open hands that move about 25 to 40 cm, so they read on screen.
+  { name: 'emphasize_talk', intent: 'emphasize', loop: true, duration: 2.93, base: TALK, keys: [{ t: 0 }, { t: 0.35, R: TALK_OPEN }, { t: 0.8, R: TALK_OUT, head: { pitch: 3 } }, { t: 1.2, R: TALK_OPEN }, { t: 1.45 }, { t: 1.75, L: TALK_OPEN }, { t: 2.15, L: TALK_OUT }, { t: 2.5, L: TALK_OPEN }, { t: 2.93 }] },
+  { name: 'emphasize_talk_a', intent: 'emphasize', duration: 1.5, base: TALK, keys: [{ t: 0 }, { t: 0.35, R: TALK_OPEN }, { t: 0.75, R: TALK_OUT, head: { pitch: 3 } }, { t: 1.1, R: TALK_OPEN }, { t: 1.5 }] },
+  { name: 'emphasize_talk_b', intent: 'emphasize', duration: 1.5, base: TALK, keys: [{ t: 0 }, { t: 0.4, ...both(TALK_OPEN) }, { t: 0.8, ...both(TALK_APART) }, { t: 1.1, ...both(TALK_APART) }, { t: 1.5 }] },
+  { name: 'emphasize_talk_c', intent: 'emphasize', duration: 1.5, base: TALK, keys: [{ t: 0 }, { t: 0.3, R: TALK_OPEN }, { t: 0.55, R: TALK_BEAT }, { t: 0.8, R: TALK_OPEN }, { t: 1.05, R: TALK_BEAT }, { t: 1.5 }] },
   { name: 'trace_point_forward_r', intent: 'trace', duration: 2.6, keys: [{ t: 0 }, ...hold(0.55, 1.9, { R: POINT }, { head: { yaw: 8 } }), { t: 2.6 }] },
   { name: 'trace_point_up_r', intent: 'trace', duration: 2.6, keys: [{ t: 0 }, ...hold(0.6, 1.9, { R: arm(D(0.25, 0.5, 0.8), D(0.2, 0.75, 0.6), { fingers: 'point' }) }, { head: { pitch: -8 } }), { t: 2.6 }] },
   { name: 'trace_point_side_r', intent: 'trace', duration: 2.6, keys: [{ t: 0 }, ...hold(0.6, 1.9, { R: arm(D(0.9, 0.05, 0.4), D(1, 0.15, 0.4), { fingers: 'point' }) }, { head: { yaw: 22 } }), { t: 2.6 }] },
@@ -53,7 +64,7 @@ const author = [
 ];
 
 // Left-handed twins of the right-handed gestures.
-const twins = [['trace_point_forward_r', 'trace_point_forward_l'], ['trace_point_side_r', 'trace_point_side_l'], ['trace_underline_r', 'trace_underline_l'], ['contrast_left_right', 'contrast_right_left'], ['question_ask_class_r', 'question_ask_class_l'], ['think_chin_r', 'think_chin_l'], ['affirm_thumbs_up_r', 'affirm_thumbs_up_l'], ['emphasize_beat_r', 'emphasize_beat_l']];
+const twins = [['trace_point_forward_r', 'trace_point_forward_l'], ['trace_point_side_r', 'trace_point_side_l'], ['trace_underline_r', 'trace_underline_l'], ['contrast_left_right', 'contrast_right_left'], ['question_ask_class_r', 'question_ask_class_l'], ['think_chin_r', 'think_chin_l'], ['affirm_thumbs_up_r', 'affirm_thumbs_up_l'], ['emphasize_beat_r', 'emphasize_beat_l'], ['emphasize_talk_a', 'emphasize_talk_a_mirror'], ['emphasize_talk_b', 'emphasize_talk_b_mirror'], ['emphasize_talk_c', 'emphasize_talk_c_mirror']];
 const mirrored = twins.map(([from, name]) => ({ ...author.find((g) => g.name === from), name, mirror: true }));
 
 export const GESTURES = [...author, ...mirrored].map((g) => ({ pack: 'authored', ...g }));

@@ -14,13 +14,6 @@ const sourced = [
   { name: 'open_wave_left', intent: 'open', pack: 'kaykit-sim', src: 'Waving', mirror: true },
   { name: 'open_call', intent: 'open', pack: 'ual2', src: 'Idle_Rail_Call' },
   // emphasize
-  { name: 'emphasize_talk', intent: 'emphasize', pack: 'ual1', src: 'Idle_Talking_Loop', loop: true, neutralLegs: true },
-  { name: 'emphasize_talk_a', intent: 'emphasize', pack: 'ual1', src: 'Idle_Talking_Loop', t0: 0, t1: 1.5, neutralLegs: true },
-  { name: 'emphasize_talk_b', intent: 'emphasize', pack: 'ual1', src: 'Idle_Talking_Loop', t0: 1.0, t1: 2.5, neutralLegs: true },
-  { name: 'emphasize_talk_c', intent: 'emphasize', pack: 'ual1', src: 'Idle_Talking_Loop', t0: 1.4, t1: 2.9, neutralLegs: true },
-  { name: 'emphasize_talk_a_mirror', intent: 'emphasize', pack: 'ual1', src: 'Idle_Talking_Loop', t0: 0, t1: 1.5, mirror: true, neutralLegs: true },
-  { name: 'emphasize_talk_b_mirror', intent: 'emphasize', pack: 'ual1', src: 'Idle_Talking_Loop', t0: 1.0, t1: 2.5, mirror: true, neutralLegs: true },
-  { name: 'emphasize_talk_c_mirror', intent: 'emphasize', pack: 'ual1', src: 'Idle_Talking_Loop', t0: 1.4, t1: 2.9, mirror: true, neutralLegs: true },
   { name: 'emphasize_interact', intent: 'emphasize', pack: 'ual1', src: 'Interact' },
   { name: 'emphasize_use_item', intent: 'emphasize', pack: 'kaykit-general', src: 'Use_Item' },
   // affirm

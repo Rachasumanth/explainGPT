@@ -84,7 +84,7 @@ export const LIB_GESTURES = {
   // Shoulders shaking, head back: laughing.
   laugh: (T) => ({ keys: [ramp(0), ...Array.from({ length: Math.round(T / 0.28) + 1 }, (_, i) => ({ t: (T * i) / Math.round(T / 0.28), shrug: i % 2 ? 0.9 : 0.2, head: { pitch: -8 + (i % 2) * 5, roll: 3 }, ...(i === 0 || i === Math.round(T / 0.28) ? {} : both(arm(D(0.5, -0.65, 0.45), D(0.25, -0.2, 0.9), { roll: 70, fingers: 'flat', w: 0.7 }))) })), ramp(T)] }),
   // Standing happily: relaxed arms a little away from the body, gentle head tilt.
-  happy_stand: (T) => ({ keys: [ramp(0), ...osc(0.1 * T, 0.95 * T, Math.max(2, Math.round(T / 2.5)), { head: { roll: 5, pitch: -3 }, ...both(arm(D(0.5, -0.8, 0.25), D(0.35, -0.5, 0.7), { roll: 70, fingers: 'flat', w: 0.8 })) }, { head: { roll: -4, pitch: -2 }, ...both(arm(D(0.45, -0.85, 0.2), D(0.3, -0.55, 0.7), { roll: 70, fingers: 'flat', w: 0.8 })) }), ramp(T)] }),
+  happy_stand: (T) => ({ keys: [ramp(0), ...osc(0.1 * T, 0.95 * T, Math.max(2, Math.round(T / 2.5)), { head: { roll: 5, pitch: -3 }, ...both(arm(D(0.6, -0.55, 0.35), D(0.5, -0.05, 0.8), { roll: 70, fingers: 'flat', w: 0.85 })) }, { head: { roll: -4, pitch: -2 }, ...both(arm(D(0.45, -0.85, 0.2), D(0.3, -0.55, 0.7), { roll: 70, fingers: 'flat', w: 0.8 })) }), ramp(T)] }),
   // Counting three points with the right hand, one beat each.
   enumerate: (T) => ({ keys: [ramp(0), ...[0.18, 0.45, 0.72].flatMap((f, i) => [{ t: f * T, R: arm(D(0.45, -0.3 - i * 0.05, 0.7), D(0.3, 0.3 + i * 0.1, 0.95), { roll: 50, fingers: 'point' }), head: { pitch: 3 } }, { t: (f + 0.1) * T, R: arm(D(0.45, -0.5, 0.6), D(0.3, 0.05, 1), { roll: 50, fingers: 'flat' }) }]), ramp(T)] }),
   // Head nods while talking.
@@ -101,6 +101,12 @@ export const LIB_GESTURES = {
   door: (T) => ({ keys: [ramp(0), { t: 0.2 * T, R: arm(D(0.25, -0.3, 0.9), D(0.15, -0.2, 1), { fingers: 'flat' }) }, { t: 0.4 * T, R: arm(D(0.25, -0.35, 0.9), D(0.15, -0.25, 1), { fingers: 'fist', roll: -30 }) }, { t: 0.55 * T, R: arm(D(0.25, -0.35, 0.9), D(0.15, -0.25, 1), { fingers: 'fist', roll: 30 }), head: { pitch: 5 } }, { t: 0.8 * T, R: arm(D(0.3, -0.6, 0.5), D(0.1, -0.2, 0.9), { fingers: 'fist' }) }, ramp(T)], lean: -4 }),
   // Hands held up and out in front, helping someone: palms up, leaning in.
   help_hand: (T) => ({ keys: [ramp(0), ...hold(0.2 * T, 0.85 * T, { R: arm(D(0.3, -0.35, 0.85), D(0.2, 0.0, 1), { roll: 80, fingers: 'flat' }), L: arm(D(0.4, -0.45, 0.8), D(0.3, -0.1, 1), { roll: 80, fingers: 'flat' }) }, { head: { pitch: 8 } }), ramp(T)], lean: 8 }),
+  // The right hand opens out to the side while talking, then the head nods twice.
+  nods_talk: (T) => {
+    const open = arm(D(0.35, -0.5, 0.55), D(0.2, 0.05, 1), { roll: 60, fingers: 'flat' });
+    const out = arm(D(0.65, -0.3, 0.6), D(0.6, 0.25, 0.85), { roll: 70, fingers: 'flat' });
+    return { keys: [ramp(0), { t: 0.15 * T, R: open }, { t: 0.32 * T, R: out }, { t: 0.5 * T, R: open }, { t: 0.55 * T }, ...[0.62, 0.8].flatMap((f) => [{ t: f * T, head: { pitch: 10 } }, { t: (f + 0.07) * T, head: { pitch: -1 } }]), ramp(T)] };
+  },
   // Right arm swings forward in a throwing motion.
   throw_over: (T) => ({ keys: [ramp(0), { t: 0.3 * T, R: arm(D(0.5, 0.5, -0.5), D(0.3, 0.85, -0.3), { fingers: 'fist' }), body: { yaw: 14 } }, { t: 0.55 * T, R: arm(D(0.3, 0.3, 0.95), D(0.2, 0.2, 1), { fingers: 'flat' }), body: { yaw: -12 } }, { t: 0.8 * T, R: arm(D(0.3, -0.5, 0.8), D(0.2, -0.4, 0.9), { fingers: 'relaxed' }) }, ramp(T)] }),
   // Holds a stick or rod in both hands in front of the body.
