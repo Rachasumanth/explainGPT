@@ -71,3 +71,30 @@ export function dripKeys(start, end, { every = 0.4, fall = 0.1 } = {}) {
   move.push([end, [0, 0, 0]]);
   return { scale, move };
 }
+
+/** Point at fraction t (0..1) of the way along a polyline. */
+export function along(pts, t) {
+  const lens = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1], p[2] - pts[i][2]));
+  let d = t * lens.reduce((a, c) => a + c, 0);
+  for (let i = 0; i < lens.length; i++) {
+    if (d <= lens[i] || i === lens.length - 1) { const f = Math.min(1, d / lens[i]); return pts[i].map((v, k) => v + (pts[i + 1][k] - v) * f); }
+    d -= lens[i];
+  }
+  return pts.at(-1);
+}
+
+/**
+ * Track for a particle that runs along `pts` once per `dur` seconds, starting `phase` (0..1) of the way round.
+ * The pivot rests at pts[0]. The particle shrinks away near both ends so the wrap-around jump is not seen.
+ */
+export function travelTrack(pv, pts, { phase = 0, dur = 3, steps = 36, fade = 0.06 } = {}) {
+  const move = [];
+  const scale = [];
+  for (let k = 0; k <= steps; k++) {
+    const u = (k / steps + phase) % 1;
+    const t = (k / steps) * dur;
+    move.push([t, along(pts, u).map((v, c) => v - pts[0][c])]);
+    scale.push([t, u < fade || u > 1 - fade ? [0.001, 0.001, 0.001] : [1, 1, 1]]);
+  }
+  return { node: pv, move, scale };
+}

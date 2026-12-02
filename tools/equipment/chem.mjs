@@ -125,3 +125,9 @@ export function neighbourBonds(points, max, order = 1) {
   for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++) if (len(sub(points[i], points[j])) < max) out.push([i, j, typeof order === 'function' ? order(i, j) : order]);
   return out;
 }
+
+/** Arrow along +Y from the origin as one geometry. */
+export function arrowGeo(len, r = 0.004) {
+  const head = Math.min(len * 0.35, r * 6);
+  return G.merge([G.at(G.cyl(r, r, len - head, 8), { p: [0, (len - head) / 2, 0] }), G.at(G.cone(r * 2.2, head, 10), { p: [0, len - head / 2, 0] })]);
+}
