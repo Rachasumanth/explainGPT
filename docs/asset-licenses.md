@@ -69,6 +69,14 @@ Trials used (subject_trial): 01_02 01_04 01_09 01_12 02_06 05_02 05_11 13_09 13_
 
 Mixamo and any other source that needs a login or forbids redistribution (TA-18).
 
+## Lighting environment (HDRI)
+
+| Asset | Author | URL | License | File | SHA-256 |
+| --- | --- | --- | --- | --- | --- |
+| Small Empty Room 1, 1k `.hdr` | Sergej Majboroda | https://polyhaven.com/a/small_empty_room_1 | CC0 1.0 (Poly Haven) | `web/public/env/small_empty_room_1_1k.hdr` (1.5 MB) | `b3e042c4a650370c383699f61f65fcca4f037af32660994dafa61fbb257a4b52` |
+
+Downloaded from `https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/small_empty_room_1_1k.hdr` on 2026-12-02. It is an office with a window and a curtain, so it reads as daylight indoors. The scene rotates it at load so its brightest area sits at the classroom window.
+
 ## Tools used at build time
 
 These are dev dependencies of the scripts, not shipped in the app.
