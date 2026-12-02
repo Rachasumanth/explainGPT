@@ -2,7 +2,7 @@
 // A gesture is a list of keyframes giving arm directions in the character's own frame, applied on top of a retargeted
 // idle or walk, so legs, spine and breathing still come from motion capture.
 import * as THREE from 'three';
-import { retargetClip, closeLoop, desiredWorld } from './retarget.mjs';
+import { retargetClip, closeLoop, desiredWorld, carryArms, plantLegs } from './retarget.mjs';
 import { clipDuration } from './skeleton.mjs';
 import { poseFingers } from './fingers.mjs';
 
@@ -68,11 +68,12 @@ export async function authorClip(spec, env) {
       const k = Math.min(1, Math.max(0, (tOut - spec.blendTo.from) / (spec.blendTo.to - spec.blendTo.from)));
       if (k > 0) {
         const other = desiredWorld(blendCtx, blendAnim, tOut % blendDur).desired;
+        carryArms(blendCtx, other); plantLegs(blendCtx, other);
         for (const [name, q] of other) if (desired.has(name)) desired.set(name, desired.get(name).clone().slerp(q, ease(k)));
       }
     }
     const chestBase = desired.get('spine_05');
-    const chestDelta = chestBase.clone().multiply(rest.get('spine_05').q.clone().invert());
+    const chestDelta = chestBase.clone().multiply(ctx.tgtCanon.get('spine_05').clone().invert());
     for (const s of ['l', 'r']) {
       const b = bones(s); const side = sideOf(s);
       const kk = sampleKeys(tracks[s], tOut, (a, c, k) => ({ w: a.w + (c.w - a.w) * k, u: lerpDir(a.up, c.up, k, side), l: lerpDir(a.lo, c.lo, k, side), roll: a.roll + (c.roll - a.roll) * k, f: k < 0.5 ? a.fingers : c.fingers }));
@@ -103,7 +104,7 @@ export async function authorClip(spec, env) {
     if (spec.lean) { const l = spec.lean * DEG; for (const n of ['spine_03', 'spine_05']) desired.set(n, new THREE.Quaternion().setFromEuler(new THREE.Euler(l, 0, 0)).multiply(desired.get(n))); }
   };
 
-  const clip = retargetClip(ctx, anim, { t0: 0, t1: clipDuration(anim), duration: spec.duration, wrap: true, speed: base.speed ?? 1, relax: spec.relax ?? 8, modify, fps: 30 });
+  const clip = retargetClip(ctx, anim, { t0: 0, t1: clipDuration(anim), duration: spec.duration, wrap: true, speed: base.speed ?? 1, modify, neutralLegs: spec.neutralLegs ?? !/walk/i.test(base.src), fps: 30 });
   if (spec.loop) closeLoop(clip);
   return { clip, source: `authored for explainGPT on top of ${src.label} "${base.src}"${mirror ? ', mirrored' : ''}` };
 }

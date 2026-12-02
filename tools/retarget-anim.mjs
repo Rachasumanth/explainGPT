@@ -2,29 +2,16 @@
 // Usage: node tools/retarget-anim.mjs [--only=name1,name2]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BETWEEN, REFERENCE, SOURCE_MAPS, checkMap } from './anim/bone-map.mjs';
+import { SOURCES, buildContexts, makeDocLoader } from './anim/context.mjs';
 import { CLIPS } from './anim/clips.mjs';
 import { PACKS } from './anim/packs.mjs';
-import { prepareRetarget, retargetClip, closeLoop } from './anim/retarget.mjs';
+import { retargetClip, closeLoop } from './anim/retarget.mjs';
 import { clipDocument } from './anim/write-clip.mjs';
 import { clipDuration, readSkeleton, sampleAnimation, worldPose } from './anim/skeleton.mjs';
 import { strokeTime } from './anim/stroke.mjs';
 import { authorClip } from './anim/author.mjs';
 import { createIO } from './lib/gltf-io.mjs';
 import { animOut, assetsSrc, modelsOut } from './lib/paths.mjs';
-
-const A = join(assetsSrc, 'anim');
-const KK = join(A, 'kaykit', 'KayKit_Character_Animations_1.1', 'Animations', 'gltf', 'Rig_Medium');
-export const SOURCES = {
-  ual1: { rig: 'ual', pack: 'ual1', file: join(A, 'ual1', 'Universal Animation Library[Standard]', 'Unreal-Godot', 'UAL1_Standard.glb'), label: 'Quaternius Universal Animation Library' },
-  'ual1-rm': { rig: 'ual', pack: 'ual1', file: join(A, 'ual1', 'Universal Animation Library[Standard]', 'Unreal-Godot', 'UAL1_Standard_RM.glb'), label: 'Quaternius Universal Animation Library (root motion)' },
-  ual2: { rig: 'ual', pack: 'ual2', file: join(A, 'ual2', 'Universal Animation Library 2[Standard]', 'Unreal-Godot', 'UAL2_Standard.glb'), label: 'Quaternius Universal Animation Library 2' },
-  'kaykit-general': { rig: 'kaykit', pack: 'kaykit', file: join(KK, 'Rig_Medium_General.glb'), label: 'KayKit Character Animations' },
-  'kaykit-sim': { rig: 'kaykit', pack: 'kaykit', file: join(KK, 'Rig_Medium_Simulation.glb'), label: 'KayKit Character Animations' },
-  'kaykit-move': { rig: 'kaykit', pack: 'kaykit', file: join(KK, 'Rig_Medium_MovementBasic.glb'), label: 'KayKit Character Animations' },
-  'kaykit-adv': { rig: 'kaykit', pack: 'kaykit', file: join(KK, 'Rig_Medium_MovementAdvanced.glb'), label: 'KayKit Character Animations' },
-  'kaykit-tools': { rig: 'kaykit', pack: 'kaykit', file: join(KK, 'Rig_Medium_Tools.glb'), label: 'KayKit Character Animations' },
-};
 
 const preview = process.argv.find((a) => a.startsWith('--preview='))?.split('=')[1]?.split(',');
 const only = process.argv.find((a) => a.startsWith('--only='))?.split('=')[1]?.split(',');
@@ -44,19 +31,8 @@ async function measureSpeed(spec, ctx, getDoc) {
 async function main() {
   const tgtDoc = await io.read(join(modelsOut, 'teacher', 'teacher.glb'));
   const tgtSkel = readSkeleton(tgtDoc);
-  const docs = new Map();
-  const getDoc = async (key) => { if (!docs.has(key)) docs.set(key, await io.read(SOURCES[key].file)); return docs.get(key); };
-
-  const ctxs = {};
-  for (const rig of ['ual', 'kaykit']) {
-    const ref = REFERENCE[rig];
-    const refDoc = await getDoc(ref.file === 'ual1' ? 'ual1' : 'kaykit-general');
-    const srcSkel = readSkeleton(refDoc);
-    const errs = checkMap(SOURCE_MAPS[rig], new Set(tgtSkel.bones.keys()), new Set(srcSkel.bones.keys()));
-    if (errs.length) throw new Error(`bone map for ${rig}:\n${errs.join('\n')}`);
-    const refAnim = refDoc.getRoot().listAnimations().find((a) => a.getName() === ref.clip);
-    ctxs[rig] = prepareRetarget({ srcSkel, tgtSkel, srcRefLocals: sampleAnimation(refAnim, 0), map: SOURCE_MAPS[rig], between: BETWEEN[rig] });
-  }
+  const getDoc = makeDocLoader(io);
+  const ctxs = await buildContexts(tgtSkel, getDoc);
 
   const outDir = preview ? join(assetsSrc, 'anim-preview') : animOut;
   mkdirSync(outDir, { recursive: true });
@@ -80,7 +56,7 @@ async function main() {
       const anim = doc.getRoot().listAnimations().find((a) => a.getName() === spec.src);
       if (!anim) throw new Error(`${spec.name}: no clip ${spec.src} in ${spec.pack}`);
       const full = clipDuration(anim);
-      clip = retargetClip(ctxs[src.rig], anim, { t0: spec.t0 ?? 0, t1: spec.t1 ?? full, speed: spec.speed ?? 1, mirror: !!spec.mirror, relax: spec.relax ?? (src.rig === 'kaykit' ? 16 : 6), fps: 30 });
+      clip = retargetClip(ctxs[src.rig], anim, { t0: spec.t0 ?? 0, t1: spec.t1 ?? full, speed: spec.speed ?? 1, mirror: !!spec.mirror, neutralLegs: !!spec.neutralLegs, fps: 30 });
       if (spec.measureSpeed) speedMps = await measureSpeed(spec, ctxs[src.rig], getDoc);
       if (spec.loop) closeLoop(clip);
       const meta = PACKS.find((p) => p.id === src.pack);

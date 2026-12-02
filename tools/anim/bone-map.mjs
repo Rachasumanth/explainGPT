@@ -31,11 +31,8 @@ export const BETWEEN = {
   kaykit: [['spine_01', 'pelvis', 'spine_02', 0.5], ['spine_03', 'spine_02', 'spine_05', 0.33], ['spine_04', 'spine_02', 'spine_05', 0.66], ['neck_01', 'spine_05', 'head', 0.4], ['neck_02', 'spine_05', 'head', 0.75]],
 };
 
-// Source rig -> clip used as the reference pose (arms down, standing). Its first frame is aligned to the teacher's rest pose.
-export const REFERENCE = {
-  ual: { file: 'ual1', clip: 'Idle_Loop' },
-  kaykit: { file: 'kaykit-general', clip: 'Idle_A' },
-};
+// Source rig -> the pack whose skeleton stands for the rig (every pack of a rig shares one skeleton).
+export const REFERENCE = { ual: 'ual1', kaykit: 'kaykit-general' };
 
 export const mirrorName = (n) => (n.endsWith('_l') ? `${n.slice(0, -2)}_r` : n.endsWith('_r') ? `${n.slice(0, -2)}_l` : n);
 

@@ -13,7 +13,7 @@ npm run anim:sheet -w tools        # contact sheet of every body clip at its str
 
 ## Body clips
 
-74 clips across the eleven intents (see `body_manifest.json`). Entry shape:
+73 clips across the eleven intents (see `body_manifest.json`). Entry shape:
 
 ```json
 { "name": "trace_point_forward_r", "intent": "trace", "duration": 2.6, "strokeTime": 1.2, "loop": false,
@@ -26,7 +26,7 @@ Each glb holds flat bone nodes and one animation. Tracks are named after teacher
 
 | Intent | Clips | From packs | Authored |
 | --- | --- | --- | --- |
-| idle | 6 | idle_relaxed (+mirror), idle_arms_folded, idle_a, idle_b (+mirror) | none |
+| idle | 5 | idle_relaxed (+mirror), idle_a, idle_b (+mirror) | none |
 | open | 5 | open_wave, open_wave_left, open_call | open_arms_welcome, open_wave_small |
 | emphasize | 13 | talk (full, three windows, three mirrored), interact, use_item | chop_r, beat_both, beat_r, beat_l |
 | trace | 9 | none | point forward / up / side (both hands), underline, circle, present with both hands |
@@ -42,13 +42,14 @@ The free packs have no pointing, spreading, palms-down or hand-to-chin motion, s
 
 ## How retargeting works
 
-`tools/anim/retarget.mjs`. The two rigs have different bone axes and the source arms start in a different pose, so local rotations cannot be copied. Instead:
+`tools/anim/retarget.mjs`. The two rigs have different bone axes and rest poses (the packs rest in a T-pose, the teacher in an A-pose), so local rotations cannot be copied. Instead:
 
-1. Take the source bone's world rotation at time t.
-2. Multiply by a constant offset per bone: the difference between the source's reference pose (first frame of its idle) and the teacher's rest pose.
-3. Solve local rotations top-down on the teacher skeleton. Bones without a source (extra spine bones, neck_02, twist bones, metacarpals) take a `between` rule or keep their rest rotation. Maps are in `tools/anim/bone-map.mjs`.
-4. Pelvis translation is the source pelvis movement scaled by the hip height ratio.
-5. Upper arms are pulled 6 degrees (UAL) or 16 degrees (KayKit) toward the body, because both rigs idle with arms further out than looks right for a teacher.
+1. Put both skeletons in the same canonical pose (`canonicalPose`). Every mapped bone with a mapped child is turned by the shortest rotation until it points along its canonical direction in the character frame: arms along the shoulder line, spine and neck up, legs down. The roll from the rest pose is kept. Hands, fingers, feet and the head keep their rest orientation relative to the nearest turned ancestor. Feet are left out on purpose, the ankle to toe line is not level on a flat foot and differs per rig.
+2. The offset of a bone is `inv(sourceCanonical) * teacherCanonical`. It depends on the two rest poses only, never on a frame of any animation. (Before this the offset was taken against the first frame of the source idle, so every idle reproduced the teacher's own A-pose. See `.kiro/specs/bugfix-teacher-a-pose/`.)
+3. At time t the teacher bone's world rotation is the source bone's world rotation times its offset. Local rotations are solved top-down on the teacher skeleton. Bones without a source (extra spine bones, neck_02, twist bones, metacarpals) take a `between` rule or keep their rest rotation. Maps are in `tools/anim/bone-map.mjs`.
+4. Pelvis translation is the source pelvis movement from its rest position, scaled by the hip height ratio.
+5. `carryArms`: the pack idles hold the upper arms 25 to 45 degrees away from the body, which still reads as an A-pose on this slim character. The angle from straight down is scaled by 0.35 below 45 degrees and the scale returns to 1 at 95 degrees, so raised arms are untouched. The arm turns rigidly about the shoulder, so the elbow bend and hand pose stay. This replaces the fixed 6 and 16 degree pulls.
+6. `plantLegs` (clip option `neutralLegs`): the UAL idle stands with one foot 40 cm ahead of the other. Standing clips built on it (idle, talk, authored gestures) use the teacher's own standing legs and a fixed pelvis position, hips and spine keep the source motion.
 
 Mirroring reflects the world-space delta across the YZ plane and swaps left and right bones.
 

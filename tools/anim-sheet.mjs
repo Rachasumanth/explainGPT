@@ -32,7 +32,7 @@ try {
     await page.waitForFunction('window.viewerReady === true');
     const written = [];
     for (let s = 0; s * per < items.length; s++) {
-      const res = await page.evaluate((m, it, c, k) => window.renderPoseGrid(m, it, c, k), rel('web/public/models/teacher/teacher.glb'), items.slice(s * per, (s + 1) * per), cols, cell);
+      const res = await page.evaluate((m, it, c, k) => window.renderPoseGrid(m, it, c, k), rel(join(repoRoot, 'web/public/models/teacher/teacher.glb')), items.slice(s * per, (s + 1) * per), cols, cell);
       const name = items.length <= per ? `${out}.png` : `${out}_${String(s).padStart(2, '0')}.png`;
       writeFileSync(name, Buffer.from(res.png.split(',')[1], 'base64')); written.push(name);
       if (res.failed.length) console.error(res.failed.join('\n'));

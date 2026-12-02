@@ -1,12 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Document } from '@gltf-transform/core';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BETWEEN, SOURCE_MAPS, checkMap, mirrorName } from '../anim/bone-map.mjs';
 import { INTENTS, manifestSchema } from '../anim/manifest-schema.mjs';
-import { closeLoop, prepareRetarget, simplifyTrack, solveLocals } from '../anim/retarget.mjs';
-import { readSkeleton } from '../anim/skeleton.mjs';
+import { SOURCES, buildContexts, makeDocLoader } from '../anim/context.mjs';
+import { carriedAngle, closeLoop, prepareRetarget, retargetClip, simplifyTrack, solveLocals } from '../anim/retarget.mjs';
+import { readSkeleton, sampleAnimation, worldPose } from '../anim/skeleton.mjs';
+import { createIO } from '../lib/gltf-io.mjs';
 import { animOut, modelsOut } from '../lib/paths.mjs';
 
 describe('bone maps', () => {
@@ -34,34 +36,65 @@ describe('bone maps', () => {
   });
 });
 
-// A two-bone chain: source rest has the arm along +X (T pose), the target rest has it tilted down (A pose).
+// A two-bone arm: the source rests in a T-pose (arm along +X), the target rests in an A-pose (arm tilted down).
 function chain(rotZ) {
   const doc = new Document();
   const scene = doc.createScene('s');
   const root = doc.createNode('root'); const hip = doc.createNode('pelvis').setTranslation([0, 1, 0]);
   const arm = doc.createNode('upperarm_l').setTranslation([0.1, 0.4, 0]).setRotation(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rotZ).toArray());
-  scene.addChild(root); root.addChild(hip); hip.addChild(arm);
+  const fore = doc.createNode('lowerarm_l').setTranslation([0.3, 0, 0]);
+  scene.addChild(root); root.addChild(hip); hip.addChild(arm); arm.addChild(fore);
   return readSkeleton(doc);
 }
 
 describe('retarget math', () => {
   const src = chain(0); const tgt = chain(-0.6);
-  const map = { pelvis: 'pelvis', upperarm_l: 'upperarm_l' };
-  const ctx = prepareRetarget({ srcSkel: src, tgtSkel: tgt, srcRefLocals: new Map(), map, between: [] });
+  const map = { pelvis: 'pelvis', upperarm_l: 'upperarm_l', lowerarm_l: 'lowerarm_l' };
+  const ctx = prepareRetarget({ srcSkel: src, tgtSkel: tgt, map, between: [] });
+  const armDir = (q) => new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+  const solved = (srcWorld) => {
+    const desired = new Map(Object.entries(map).map(([s, t]) => [t, ctx.H.clone().multiply(srcWorld.get(s)).multiply(ctx.offsets.get(s))]));
+    return worldPose(tgt, solveLocals(ctx, desired, null).locals);
+  };
+  const dirOf = (w) => w.get('lowerarm_l').p.clone().sub(w.get('upperarm_l').p).normalize();
 
-  it('reproduces the teacher rest pose when the source is in its reference pose', () => {
-    const desired = new Map([['pelvis', ctx.srcRef.get('pelvis').q.clone().multiply(ctx.offsets.get('pelvis'))], ['upperarm_l', ctx.srcRef.get('upperarm_l').q.clone().multiply(ctx.offsets.get('upperarm_l'))]]);
-    const { locals } = solveLocals(ctx, desired, null);
-    const rest = tgt.bones.get('upperarm_l').rest.q;
-    expect(locals.get('upperarm_l').q.angleTo(rest)).toBeLessThan(1e-5);
+  it('has the teacher arm start in an A-pose, so the test below is not trivial', () => {
+    expect(dirOf(ctx.tgtRest).angleTo(new THREE.Vector3(1, 0, 0)) * (180 / Math.PI)).toBeGreaterThan(30);
+  });
+
+  it('turns the source rest pose into the canonical T-pose on the teacher, not into the teacher rest pose', () => {
+    const w = solved(new Map(Object.keys(map).map((k) => [k, ctx.srcCanon.get(k)])));
+    expect(dirOf(w).angleTo(new THREE.Vector3(1, 0, 0))).toBeLessThan(1e-4);
   });
 
   it('carries a world-space rotation of the source arm onto the teacher arm', () => {
-    const lift = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.5);
-    const srcW = lift.clone().multiply(ctx.srcRef.get('upperarm_l').q);
-    const wq = srcW.clone().multiply(ctx.offsets.get('upperarm_l'));
-    const expected = lift.clone().multiply(ctx.tgtRest.get('upperarm_l').q);
-    expect(wq.angleTo(expected)).toBeLessThan(1e-5);
+    const lift = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.5);
+    const w = solved(new Map(Object.keys(map).map((k) => [k, lift.clone().multiply(ctx.srcCanon.get(k))])));
+    expect(dirOf(w).angleTo(armDir(lift))).toBeLessThan(1e-4);
+  });
+
+  it('computes offsets from the two rest poses only', () => {
+    expect(ctx.srcRef).toBeUndefined();
+    const again = prepareRetarget({ srcSkel: chain(0), tgtSkel: chain(-0.6), map, between: [] });
+    expect(again.offsets.get('upperarm_l').angleTo(ctx.offsets.get('upperarm_l'))).toBeLessThan(1e-9);
+  });
+});
+
+describe('arm carriage', () => {
+  it('leaves a hanging arm hanging, pulls a low arm in and leaves a raised arm alone', () => {
+    expect(carriedAngle(0)).toBe(0);
+    expect(carriedAngle(45)).toBeCloseTo(15.75, 2);
+    expect(carriedAngle(95)).toBeCloseTo(95, 5);
+    expect(carriedAngle(150)).toBeCloseTo(150, 5);
+  });
+  it('never turns an arm further out and keeps the order of arm heights', () => {
+    let prev = -1;
+    for (let d = 0; d <= 180; d += 1) {
+      const v = carriedAngle(d);
+      expect(v).toBeLessThanOrEqual(d + 1e-9);
+      expect(v).toBeGreaterThan(prev - 1e-9);
+      prev = v;
+    }
   });
 });
 
@@ -99,4 +132,66 @@ describe.skipIf(!existsSync(manifestPath))('body_manifest.json', () => {
     for (const c of manifest) { expect(existsSync(join(animOut, c.file)), c.file).toBe(true); expect(['CC0-1.0', 'own work (explainGPT)']).toContain(c.license); }
   });
   it('does not point at a teacher model that is missing', () => expect(existsSync(join(modelsOut, 'teacher', 'teacher.glb'))).toBe(true));
+});
+
+// The regression for .kiro/specs/bugfix-teacher-a-pose: offsets were taken against the first idle frame, so an idle
+// reproduced the teacher's A-pose. Needs the downloaded packs (npm run anim:download) and the converted teacher.
+const teacherGlb = join(modelsOut, 'teacher', 'teacher.glb');
+const havePacks = existsSync(teacherGlb) && ['ual1', 'kaykit-general'].every((k) => existsSync(SOURCES[k].file));
+describe.skipIf(!havePacks)('retargeted idle pose (A-pose bugfix)', () => {
+  const IDLES = [['ual1', 'Idle_Loop'], ['kaykit-general', 'Idle_A'], ['kaykit-general', 'Idle_B']];
+  const deg = (r) => (r * 180) / Math.PI;
+  let tgtSkel; let ctxs; let getDoc;
+  beforeAll(async () => {
+    const io = createIO();
+    tgtSkel = readSkeleton(await io.read(teacherGlb));
+    getDoc = makeDocLoader(io);
+    ctxs = await buildContexts(tgtSkel, getDoc);
+  });
+
+  async function firstFrame(pack, name, mirror) {
+    const anim = (await getDoc(pack)).getRoot().listAnimations().find((a) => a.getName() === name);
+    const clip = retargetClip(ctxs[SOURCES[pack].rig], anim, { t0: 0, t1: 0.2, fps: 30, mirror });
+    const locals = new Map();
+    for (const [bone, arr] of clip.rot) locals.set(bone, { q: new THREE.Quaternion().fromArray(arr, 0) });
+    locals.set('pelvis', { ...locals.get('pelvis'), t: new THREE.Vector3().fromArray(clip.pos, 0) });
+    return worldPose(tgtSkel, locals);
+  }
+
+  for (const [pack, name] of IDLES) for (const mirror of [false, true]) {
+    it(`${pack} ${name}${mirror ? ' mirrored' : ''}: upper arms hang within 20 degrees of down, hands beside the hips`, async () => {
+      if (!existsSync(SOURCES[pack].file)) return;
+      const w = await firstFrame(pack, name, mirror);
+      for (const side of ['l', 'r']) {
+        const dir = w.get(`lowerarm_${side}`).p.clone().sub(w.get(`upperarm_${side}`).p).normalize();
+        expect(deg(dir.angleTo(new THREE.Vector3(0, -1, 0))), `upperarm_${side}`).toBeLessThan(20);
+        expect(w.get(`hand_${side}`).p.y, `hand_${side}`).toBeLessThan(w.get('pelvis').p.y + 0.15);
+      }
+    });
+  }
+
+  it('the offsets do not depend on any animation frame', () => {
+    for (const ctx of Object.values(ctxs)) expect(ctx.srcRef).toBeUndefined();
+  });
+});
+
+describe.skipIf(!havePacks || !existsSync(manifestPath))('regenerated clips start and end with the arms down (A-pose bugfix)', () => {
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  // think_fold_tilt keeps its arms folded on purpose.
+  const own = manifest.filter((c) => c.intent === 'idle' || (c.license === 'own work (explainGPT)' && c.intent !== 'walk' && !/fold/.test(c.name)));
+  const hanging = async (tgtSkel, io, c, which) => {
+    const anim = (await io.read(join(animOut, c.file))).getRoot().listAnimations()[0];
+    const w = worldPose(tgtSkel, sampleAnimation(anim, which === 'start' ? 0 : c.duration));
+    return ['l', 'r'].map((s) => w.get(`lowerarm_${s}`).p.clone().sub(w.get(`upperarm_${s}`).p).normalize().angleTo(new THREE.Vector3(0, -1, 0)) * (180 / Math.PI));
+  };
+  it('idle and authored gesture clips begin and end within 20 degrees of hanging', async () => {
+    const io = createIO();
+    const tgtSkel = readSkeleton(await io.read(teacherGlb));
+    const bad = [];
+    for (const c of own) for (const which of ['start', 'end']) {
+      const a = await hanging(tgtSkel, io, c, which);
+      if (c.intent === 'idle' ? Math.max(...a) >= 20 : Math.max(...a) >= 25) bad.push(`${c.name} ${which} ${a.map((x) => x.toFixed(0))}`);
+    }
+    expect(bad).toEqual([]);
+  });
 });
