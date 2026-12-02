@@ -19,19 +19,19 @@ export async function build(b) {
   b.add(post, G.rbox(0.03, 0.03, 0.03, 0.006), 'iron', { p: [-0.1, TOP - 0.005 + 0.016, 0] });
   b.add(post, G.cyl(0.006, 0.006, 0.19, 12), 'steel', { p: [-0.1 + 0.095, TOP + 0.016, 0], r: [0, 0, Math.PI / 2] });
 
-  const prot = b.part('protractor', root, { label: 'Protractor', info: 'A half circle marked in degrees, so the swing angle can be read. A small swing keeps the period almost the same.', fixed: true });
+  const prot = b.part('protractor', root, { label: 'Protractor', info: 'A thin half circle with tick marks every 10 degrees, so the swing angle can be read. A small swing keeps the period almost the same.', fixed: true });
   const py = TOP + 0.016 - 0.006;
-  b.add(prot, G.at(G.profile([[0.0, 0], [L + 0.045, 0]], { seg: 40, phiStart: -Math.PI / 2, phiLen: Math.PI }), { r: [Math.PI / 2, 0, 0], p: [PX, py, -0.012] }), b.std('#f4f1ea', { rough: 0.6, double: true, name: 'card' }));
+  b.add(prot, G.at(G.torus(L + 0.04, 0.0014, 6, 64, Math.PI), { p: [PX, py, -0.0125], r: [0, 0, Math.PI] }), b.std('#e6edf5', { rough: 0.5, name: 'arc' }));
   const ticks = [];
   for (let a = -90; a <= 90; a += 10) {
     const t = (a * Math.PI) / 180;
     const len = a % 30 === 0 ? 0.02 : 0.01;
     ticks.push(G.at(G.box(0.0012, len, 0.0006), { p: [PX + Math.sin(t) * (L + 0.035 - len / 2), py - Math.cos(t) * (L + 0.035 - len / 2), -0.0115], r: [0, 0, -t] }));
   }
-  b.add(prot, G.merge(ticks), 'black');
+  b.add(prot, G.merge(ticks), b.std('#e6edf5', { rough: 0.5, name: 'tick' }));
   for (const a of [-60, -30, 0, 30, 60]) {
     const t = (a * Math.PI) / 180;
-    b.add(prot, G.text(String(Math.abs(a)), { size: 0.011, depth: 0.0006, weight: 0.0015 }), 'black', { p: [PX + Math.sin(t) * (L + 0.0), py - Math.cos(t) * (L + 0.0) - 0.004, -0.0115] });
+    b.add(prot, G.text(String(Math.abs(a)), { size: 0.011, depth: 0.0006, weight: 0.0015 }), b.std('#e6edf5', { rough: 0.5, name: 'tick' }), { p: [PX + Math.sin(t) * (L + 0.0), py - Math.cos(t) * (L + 0.0) - 0.004, -0.0115] });
   }
 
   const clamp = b.part('clamp', root, { label: 'Pivot clamp', info: 'A small clamp the thread passes through. The thread swings about the point where it leaves the clamp.', fixed: true });
