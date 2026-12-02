@@ -209,6 +209,8 @@ export interface ClassroomScene {
   board: BoardApi;
   equipment: EquipmentApi;
   cameraDirector: CameraApi;
+  /** Headless check: how much of the object on the table is in the current frame and whether the teacher hides its centre. Null with nothing on the table. */
+  objectFrame(): { inFrame: number; occluded: boolean } | null;
   /** Subtle light colour/intensity shift for the teacher's emotion. */
   setMood(emotion: Emotion): void;
   /** Switches the lighting rig to a preset from `LIGHTING_PRESETS` and blends over one second. Unknown names are ignored. */

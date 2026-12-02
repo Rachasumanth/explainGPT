@@ -1,11 +1,11 @@
 import {
-  NeutralToneMapping, Clock, Color, Fog, type Mesh, Object3D, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  Box3, NeutralToneMapping, Clock, Color, Fog, type Mesh, Object3D, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { ClassroomScene, CreateSceneOptions, FrameInfo, PickEvent } from './api';
 import { createBoard } from './board/board';
-import { createCameraDirector } from './camera';
+import { createCameraDirector, objectFrame } from './camera';
 import { buildAnchors, buildZones, type ClassroomLayout } from './config';
 import { createEquipment } from './equipment/manager';
 import { createContactShadows } from './contact-shadows';
@@ -252,6 +252,11 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
     board,
     equipment,
     cameraDirector: director,
+    objectFrame: () => {
+      const box = new Box3();
+      for (const c of equipment.group.children) if (c.visible) box.expandByObject(c);
+      return box.isEmpty() ? null : objectFrame(camera, box, teacher.root.position);
+    },
     setMood: (e) => lights.setMood(e),
     setLighting: (p) => { if (isLightingPreset(p)) lights.setPreset(p); },
     onFrame(cb) { frameCbs.add(cb); return () => { frameCbs.delete(cb); }; },

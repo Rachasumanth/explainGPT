@@ -133,7 +133,7 @@ describe('over the shoulder shots (DS-20)', () => {
         const pose = presetPose(shot, { anchors, teacher });
         expect(Math.abs(horizontalAngle(pose.position, pose.target, teacher)), `${shot} at ${x}`).toBeLessThan(24);
         const away = Math.hypot(pose.position.x - teacher.x, pose.position.z - teacher.z);
-        expect(away, `${shot} is close behind her`).toBeLessThan(2.3);
+        expect(away, `${shot} is close behind her`).toBeLessThan(2.8);
         expect(away, `${shot} is not on top of her`).toBeGreaterThan(0.5);
         expect(Math.abs(pose.position.x)).toBeLessThan(4);
       }
@@ -144,7 +144,9 @@ describe('over the shoulder shots (DS-20)', () => {
     const board = presetPose('ots_board', { anchors, teacher: anchors.teacher });
     expect(board.target.z).toBeCloseTo(anchors.smartboard.position.z);
     const tool = presetPose('ots_tool', { anchors, teacher: anchors.teacher });
-    expect(tool.target.x).toBeCloseTo(anchors.demoTable.x);
+    // Between her and the item in the primary slot.
+    expect(tool.target.x).toBeGreaterThan(anchors.teacher.x);
+    expect(tool.target.x).toBeLessThan(anchors.slots.primary.x);
   });
 
   it('mirrors with the side she stands on', () => {

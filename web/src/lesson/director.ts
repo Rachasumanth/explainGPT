@@ -13,7 +13,7 @@ import {
   planFromBeat,
   type PlannedBeat,
 } from '../director/plan';
-import { createPerformer, type Performer, type PerformerScene } from '../director/performer';
+import { createPerformer, speaksWhileWalking, WALK_WAIT_MAX_MS, type Performer, type PerformerScene } from '../director/performer';
 import { buildLine, type TimedLine } from '../director/timeline';
 import type { DirectorMeta, DoubtDirection } from '../ai/direction-api';
 import type { Line, Outline, Shot } from '../lib/direction';
@@ -262,12 +262,21 @@ export function createDirector(deps: DirectorDeps): Director {
   }
 
   /** A directed line: the performer runs its cues on the speech clock while the voice speaks it. */
-  function sayLine(line: Line, index: number, rate: number, cut: boolean, firstWord = false): Promise<'ended' | 'cancelled'> {
+  async function sayLine(line: Line, index: number, rate: number, cut: boolean, firstWord = false): Promise<'ended' | 'cancelled'> {
     // The lip sync estimate and the voice both run at the rate the student sees in Settings.
     const effective = rate * (deps.speechRate?.() ?? 1);
     const timed: TimedLine = buildLine(line, index, effective);
     const lip = createLipSync(timed.text, effective);
     const handle = performer.beginLine(timed, { clock: () => lip.estimatedMs(clock()), cut, intensity: 0.6 });
+    if (handle.walk && !speaksWhileWalking(timed.text)) {
+      // She walks in a pause and explains standing still.
+      const mine = run;
+      await Promise.race([handle.walk, new Promise((r) => setTimeout(r, WALK_WAIT_MAX_MS))]);
+      if (mine !== run) {
+        handle.stop();
+        return 'cancelled';
+      }
+    }
     return speak(timed.text, effective, line.emotion, lip, handle, firstWord);
   }
 

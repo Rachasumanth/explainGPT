@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BeatDirection, Line } from '../lib/direction';
 import { createCameraOperator } from './camera-operator';
-import { createPerformer, creditLine, type PerformerScene, type PerformerTeacher } from './performer';
+import { createPerformer, speaksWhileWalking, creditLine, type PerformerScene, type PerformerTeacher } from './performer';
 import { CLOUD_IMAGE, WATER_BEATS } from './fixtures';
 import { buildLine } from './timeline';
 
@@ -176,7 +176,8 @@ describe('performer: lines', () => {
     (t.scene.equipment.showById as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise((r) => { finish = () => r(null); }));
     t.performer.beginBeat({ direction: WATER_BEATS[1]! }, { first: false });
     t.performer.beginLine(buildLine(line({ shot: 'object_closeup', look: 'equipment', equipment: [{ action: 'highlight', part: 'ocean' }] }), 0), { clock: () => 0, cut: true });
-    expect(t.shots[0]).toBe('object_closeup');
+    // She walks to the table on this line, so the bench holds the shot until she arrives.
+    expect(t.shots[0]).toBe('lab_bench');
     expect(t.teacher.lookAt).toHaveBeenLastCalledWith('equipment');
     expect(t.teacher.walkTo).toHaveBeenCalledWith('table_center');
     finish();
@@ -233,6 +234,44 @@ describe('performer: lines', () => {
     expect(t.shots).toEqual(['wide']);
     t.performer.beginLine(buildLine(line({ zone: 'board_left' }), 1), { clock: () => 0, cut: false });
     expect(t.teacher.walkTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the bench while she walks to the table, then moves to the requested shot on arrival', async () => {
+    const t = setup();
+    const handle = t.performer.beginLine(
+      buildLine(line({ zone: 'table_center', shot: 'ots_tool', look: 'equipment', equipment: [{ action: 'highlight' }] }), 0),
+      { clock: () => 0, cut: true },
+    );
+    expect(t.shots).toEqual(['lab_bench']);
+    expect(handle.walk).toBeDefined();
+    t.setT(4000);
+    await handle.walk;
+    expect(t.shots).toEqual(['lab_bench', 'ots_tool']);
+  });
+
+  it('keeps the bench for the next line while she is still on her way, and moves on when she arrives', async () => {
+    const t = setup();
+    let arrive!: () => void;
+    (t.teacher.walkTo as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise<boolean>((r) => { arrive = () => r(true); }));
+    const first = t.performer.beginLine(buildLine(line({ zone: 'table_center', shot: 'ots_tool', equipment: [{ action: 'highlight' }] }), 0), { clock: () => 0, cut: true });
+    t.setT(4000);
+    t.performer.beginLine(buildLine(line({ shot: 'ots_tool', equipment: [{ action: 'highlight' }] }), 1), { clock: () => 0, cut: false });
+    expect(t.shots).toEqual(['lab_bench']);
+    t.setT(8000);
+    arrive();
+    await first.walk;
+    expect(t.shots).toEqual(['lab_bench', 'ots_tool']);
+  });
+
+  it('frames the object for a line she aims at it, even without an equipment cue', () => {
+    const t = setup();
+    t.performer.beginLine(buildLine(line({ look: 'equipment' }), 0), { clock: () => 0, cut: true });
+    expect(t.shots).toEqual(['ots_tool']);
+  });
+
+  it('speaks only a short line while walking', () => {
+    expect(speaksWhileWalking('Come, let us look at this.')).toBe(true);
+    expect(speaksWhileWalking('x'.repeat(200))).toBe(false);
   });
 
   it('turns to the lens when she talks to the student in a close shot (DS-14)', () => {

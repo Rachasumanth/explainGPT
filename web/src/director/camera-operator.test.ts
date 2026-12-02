@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Shot } from '../lib/direction';
 import {
-  candidates, createCameraOperator, hasDrift, MIN_HOLD_MS, moveMs, planHold, pushInMs, PUSH_IN_MAX_MS, PUSH_IN_MIN_MS, shotDistance, subjectOf, travelMs,
+  candidates, createCameraOperator, hasDrift, MIN_HOLD_MS, moveMs, planHold, pushInMs, PUSH_IN_MAX_MS, PUSH_IN_MIN_MS, shotDistance, subjectOf, travelMs, whileWalking,
   type LineShotContext,
 } from './camera-operator';
 
@@ -301,5 +301,56 @@ describe('cuts on a sentence start (DS-19)', () => {
     expect(moves).toHaveLength(1);
     op.update(9000, true);
     expect(moves).toHaveLength(2);
+  });
+});
+
+describe('walking to the table (object in frame)', () => {
+  const lean = { partCue: true, complex: false, leans: true };
+
+  it('keeps a shoulder or close shot of the object off while she walks, and shows the bench', () => {
+    expect(candidates(ctx({ walking: true, equipment: lean }))).toEqual(['lab_bench']);
+    expect(candidates(ctx({ walking: true, equipment: { partCue: false, complex: false } }))).toEqual(['lab_bench']);
+    expect(candidates(ctx({ walking: false, equipment: lean }))[0]).toBe('ots_tool');
+  });
+  it('uses the square-on board instead of the shoulder while she walks', () => {
+    expect(candidates(ctx({ walking: true, pointsAtBoard: true, turnsToBoard: true }))).toEqual(['board_focus']);
+    expect(whileWalking('ots_board')).toBe('board_focus');
+    expect(whileWalking('front')).toBe('front');
+  });
+  it('holds the bench for a shot the beat asked for until she arrives, then cuts to it', () => {
+    const { op, moves } = setup();
+    op.line(ctx({ cut: true, explicit: 'ots_tool', equipment: lean, walking: true }), 0);
+    expect(moves.map((m) => m.shot)).toEqual(['lab_bench']);
+    op.update(1000);
+    expect(moves).toHaveLength(1);
+    op.arrived(3000);
+    expect(moves.map((m) => m.shot)).toEqual(['lab_bench', 'ots_tool']);
+    op.arrived(9000);
+    expect(moves).toHaveLength(2);
+  });
+  it('moves to the shot the rules give for the line once she has arrived', () => {
+    const { op, moves } = setup();
+    op.line(ctx({ cut: true, equipment: lean, walking: true }), 0);
+    op.arrived(4000);
+    expect(moves.map((m) => m.shot)).toEqual(['lab_bench', 'ots_tool']);
+  });
+  it('keeps holding the bench for a later line that begins before she has arrived', () => {
+    const { op, moves } = setup();
+    op.line(ctx({ cut: true, equipment: lean, walking: true }), 0);
+    op.line(ctx({ equipment: lean }), 3000);
+    expect(moves.map((m) => m.shot)).toEqual(['lab_bench']);
+    op.arrived(4000);
+    expect(moves.map((m) => m.shot)).toEqual(['lab_bench', 'ots_tool']);
+    op.line(ctx({ cut: true, equipment: lean }), 9000);
+    expect(moves).toHaveLength(2);
+  });
+  it('does nothing on arrival when the line was not walking, or the camera is on manual', () => {
+    const a = setup();
+    a.op.line(ctx({ cut: true, equipment: lean }), 0);
+    a.op.arrived(4000);
+    expect(a.moves.map((m) => m.shot)).toEqual(['ots_tool']);
+    const b = setup({ auto: false });
+    b.op.arrived(4000);
+    expect(b.moves).toHaveLength(0);
   });
 });

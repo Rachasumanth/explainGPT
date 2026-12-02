@@ -138,8 +138,23 @@ export interface LineShotContext {
   walking: boolean;
 }
 
+/**
+ * The shot that stands in for `shot` while she is still walking. A shoulder or object shot is built on where she stands, so
+ * it swings and crops her mid-stride. The bench and the square-on board see the subject wherever she is. Other shots stay.
+ */
+export function whileWalking(shot: Shot): Shot {
+  if (shot === 'ots_tool' || shot === 'object_closeup') return 'lab_bench';
+  if (shot === 'ots_board') return 'board_focus';
+  return shot;
+}
+
 /** The shots the rules allow for a line, best first. Information beats mood: a demonstration is never framed on her face. */
 export function candidates(ctx: LineShotContext): Shot[] {
+  const list = ruleShots(ctx);
+  return ctx.walking ? [...new Set(list.map(whileWalking))] : list;
+}
+
+function ruleShots(ctx: LineShotContext): Shot[] {
   if (ctx.first) return ['two_shot', 'front'];
   if (ctx.equipment) {
     // Over her shoulder only while she leans toward the table. Facing the class she is not in the picture.
@@ -169,6 +184,8 @@ export interface CameraOperator {
    * sentence of the running line begins now. The camera only moves then, never in the middle of a word. Default true.
    */
   update(nowMs: number, sentenceStart?: boolean): void;
+  /** She has reached her zone: the shot held back while she walked is applied now. */
+  arrived(nowMs: number): void;
   /** Auto was chosen again or Reframe was pressed: move to the shot the last line calls for. */
   reframe(nowMs: number): void;
   current(): Shot | undefined;
@@ -202,6 +219,8 @@ export function createCameraOperator(deps: CameraOperatorDeps): CameraOperator {
   let plan: HoldPlan = { holdMs: MIN_HOLD_MS, holdLines: 1 };
   let pending: Shot | undefined;
   let lastCtx: LineShotContext | undefined;
+  // She started a walk and has not arrived. Lines that begin on the way count as walking too.
+  let walkOn = false;
 
   function move(shot: Shot, nowMs: number, cut: boolean) {
     // A cut is for a change of subject on a beat change. The same subject moves in, whatever the beat does.
@@ -249,11 +268,13 @@ export function createCameraOperator(deps: CameraOperatorDeps): CameraOperator {
   }
 
   return {
-    line(ctx, nowMs) {
+    line(given, nowMs) {
+      if (given.walking) walkOn = true;
+      const ctx = walkOn && !given.walking ? { ...given, walking: true } : given;
       lastCtx = ctx;
       if (!deps.auto()) return;
       if (ctx.explicit) {
-        apply(ctx.explicit, nowMs, ctx.cut);
+        apply(ctx.walking ? whileWalking(ctx.explicit) : ctx.explicit, nowMs, ctx.cut);
         return;
       }
       const list = candidates(ctx);
@@ -294,6 +315,13 @@ export function createCameraOperator(deps: CameraOperatorDeps): CameraOperator {
       }
     },
 
+    arrived(nowMs) {
+      walkOn = false;
+      if (!deps.auto() || !lastCtx?.walking) return;
+      lastCtx = { ...lastCtx, walking: false };
+      apply(lastCtx.explicit ?? candidates(lastCtx)[0]!, nowMs, false);
+    },
+
     reframe(nowMs) {
       if (!deps.auto()) return;
       const ctx = lastCtx;
@@ -308,6 +336,7 @@ export function createCameraOperator(deps: CameraOperatorDeps): CameraOperator {
       previous = undefined;
       pending = undefined;
       lastCtx = undefined;
+      walkOn = false;
     },
   };
 }

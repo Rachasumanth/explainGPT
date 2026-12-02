@@ -30,6 +30,8 @@ export interface PerformerDeps {
 }
 
 export interface LineHandle {
+  /** Set when the line starts a walk. Resolves when she has arrived (or the walk was replaced or failed). */
+  walk?: Promise<void>;
   /** The voice (or the timer fallback) began. Cues on the speech clock start counting from here. */
   started(): void;
   stop(): void;
@@ -52,6 +54,13 @@ const OBJECT_SHOTS: ReadonlySet<Shot> = new Set(['table', 'lab_bench', 'ots_tool
 const COMMON_ACTIONS: ReadonlySet<string> = new Set(['highlight', 'isolate', 'explode', 'assemble', 'rotate', 'reset', 'label']);
 const COMPLEX_PARTS = 6;
 const DEFAULT_TICK_MS = 50;
+/** A line up to this long is a bridging line she may speak while walking. A longer one waits for her to arrive. */
+export const WALK_AND_TALK_CHARS = 70;
+/** How long a line waits for a walk that does not finish. */
+export const WALK_WAIT_MAX_MS = 6000;
+
+/** She stands still for an explanation: only a short line is spoken on the move. */
+export const speaksWhileWalking = (text: string): boolean => text.length <= WALK_AND_TALK_CHARS;
 
 export interface Performer {
   beginBeat(plan: PlannedBeat, opts: BeatStart): void;
@@ -218,11 +227,23 @@ export function createPerformer(deps: PerformerDeps): Performer {
       scene.setMood(onset.emotion);
 
       let walking = false;
+      let walk: Promise<void> | undefined;
       const toZone = onset.zone ?? (line.index === 0 && objectId && objectOn ? 'table_center' : undefined);
       if (toZone && toZone !== zone) {
         zone = toZone;
         walking = true;
-        guard(() => teacher.walkTo(toZone));
+        walk = new Promise<void>((resolve) => {
+          const done = (arrived: unknown) => {
+            // A walk that was replaced by a new one resolves false. The camera waits for the walk that finishes.
+            if (arrived !== false) camera.arrived(deps.now());
+            resolve();
+          };
+          try {
+            void Promise.resolve(teacher.walkTo(toZone)).then(done, () => resolve());
+          } catch {
+            resolve();
+          }
+        });
       }
 
       // A shot of an empty table is never what the beat director meant. A 360 orbit is the student's tab, not a shot.
@@ -240,7 +261,8 @@ export function createPerformer(deps: PerformerDeps): Performer {
           emotion: onset.emotion,
           pointsAtBoard: turnsToBoard || hasHighlight,
           turnsToBoard,
-          equipment: wantsEquipment && objectOn
+          // A line she aims at the object ("look at this") is about it even when it carries no cue.
+          equipment: (wantsEquipment || leans) && objectOn
             ? { partCue: cues.some((c) => c.action.kind === 'equipment' && !!c.action.cue.part), complex: partCount() >= COMPLEX_PARTS, leans }
             : undefined,
           walking,
@@ -274,6 +296,7 @@ export function createPerformer(deps: PerformerDeps): Performer {
       stopLine = stop;
 
       return {
+        walk,
         started() {
           // A second start means the real audio replaced the timer fallback. The clock restarts, cues already fired stay fired.
           begun = true;
