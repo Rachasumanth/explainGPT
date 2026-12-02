@@ -6,7 +6,9 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "scan": "node tools/scan-secrets.mjs"
+    "scan": "node tools/scan-secrets.mjs",
+    "voice": "bash voice/start.sh",
+    "voice:test": "cd voice && .venv/bin/python -m unittest discover -s tests -t ."
   },
   "engines": { "node": ">=20" }
 }

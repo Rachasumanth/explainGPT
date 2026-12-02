@@ -1,0 +1,5 @@
+# piper-tts is GPL-3.0. It runs only inside this local process, see docs/voice.md.
+piper-tts>=1.8,<2
+# Piper needs onnx to expose phoneme alignments, which give us real word times.
+onnx>=1.16
+numpy>=1.26
