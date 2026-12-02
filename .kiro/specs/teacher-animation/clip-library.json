@@ -1,0 +1,3247 @@
+{
+ "version": 1,
+ "body": [
+  {
+   "name": "stand",
+   "description": "Stands calmly with his arms behind his back",
+   "category": "idle_posture",
+   "intent": "idle",
+   "duration": 1.7,
+   "strokeTime": 0.765,
+   "keywords": "idle stands calmly with poised stand calm poised idle attentive relaxed stand",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "walk",
+   "description": "Walk",
+   "category": "locomotion",
+   "intent": "walk",
+   "duration": 1.0,
+   "strokeTime": 0.45,
+   "keywords": "walk 02 walk stride approach walk",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "explain",
+   "description": "Gesture Emphasize Beat Left",
+   "category": "core_teacher",
+   "intent": "emphasize",
+   "duration": 1.35,
+   "strokeTime": 0.608,
+   "keywords": "gesture emphasize beat left explain teach emphasize lecture beat explain",
+   "sourcing": "authored"
+  },
+  {
+   "name": "emphasis",
+   "description": "Gesture Emphasize Beat Left",
+   "category": "core_teacher",
+   "intent": "emphasize",
+   "duration": 1.35,
+   "strokeTime": 0.608,
+   "keywords": "gesture emphasize beat left explain teach emphasize lecture beat emphasis",
+   "sourcing": "authored"
+  },
+  {
+   "name": "clarify",
+   "description": "Gesture Emphasize Chop Right",
+   "category": "core_teacher",
+   "intent": "emphasize",
+   "duration": 1.25,
+   "strokeTime": 0.562,
+   "keywords": "gesture emphasize chop right explain teach emphasize lecture beat clarify",
+   "sourcing": "authored"
+  },
+  {
+   "name": "affirm",
+   "description": "Engages in conversation occasionally nodding and gesturing",
+   "category": "core_teacher",
+   "intent": "affirm",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "gesture gesturing poised agree nod affirm question shrug affirm",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "stand_listen_attentive",
+   "description": "Stands still with neutral expression occasionally shifting his",
+   "category": "idle_posture",
+   "intent": "idle",
+   "duration": 1.5,
+   "strokeTime": 0.675,
+   "keywords": "idle shifting poised 03 stand calm poised idle attentive relaxed stand listen attentive",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "stand_think_reflective",
+   "description": "Thinking While Standing",
+   "category": "idle_posture",
+   "intent": "idle",
+   "duration": 4.233,
+   "strokeTime": 1.905,
+   "keywords": "thinking thinking while standing think ponder inspect read book look stand think reflective",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "stand_relax_settled",
+   "description": "Stands still subtly adjusting their posture and clothing",
+   "category": "idle_posture",
+   "intent": "idle",
+   "duration": 0.967,
+   "strokeTime": 0.435,
+   "keywords": "idle stands still subtly poised stand calm poised idle attentive relaxed stand relax settled",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "gesture_open_welcome",
+   "description": "Wave Right Hand Confident",
+   "category": "core_teacher",
+   "intent": "open",
+   "duration": 2.667,
+   "strokeTime": 1.2,
+   "keywords": "wave right hand confident greet welcome wave hello farewell gesture open welcome",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "gesture_trace_arc_left",
+   "description": "Speech Trace This Poised",
+   "category": "core_teacher",
+   "intent": "trace",
+   "duration": 2.4,
+   "strokeTime": 1.08,
+   "keywords": "speech trace this poised point board guide direct trace inspect gesture trace arc left",
+   "sourcing": "authored"
+  },
+  {
+   "name": "gesture_small_pinch_right",
+   "description": "Gesture Guide Invite",
+   "category": "core_teacher",
+   "intent": "trace",
+   "duration": 4.767,
+   "strokeTime": 2.145,
+   "keywords": "gesture guide invite 03 point board guide direct trace inspect gesture small pinch right",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "gesture_expand_width",
+   "description": "Gesture Guide Invite",
+   "category": "core_teacher",
+   "intent": "expand",
+   "duration": 3.467,
+   "strokeTime": 1.56,
+   "keywords": "gesture guide invite 08 point board guide direct trace inspect gesture expand width",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "gesture_small_frame",
+   "description": "Speech Open No Wide Open",
+   "category": "core_teacher",
+   "intent": "expand",
+   "duration": 2.6,
+   "strokeTime": 1.17,
+   "keywords": "speech open no wide open agree nod affirm question shrug gesture small frame",
+   "sourcing": "authored"
+  },
+  {
+   "name": "gesture_contrast_weigh",
+   "description": "Whatever Gesture",
+   "category": "core_teacher",
+   "intent": "contrast",
+   "duration": 1.4,
+   "strokeTime": 0.63,
+   "keywords": "agreeing whatever gesture agree nod affirm question shrug gesture contrast weigh",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "gesture_question_tilt",
+   "description": "Shoulder Shrug",
+   "category": "core_teacher",
+   "intent": "question",
+   "duration": 2.0,
+   "strokeTime": 0.9,
+   "keywords": "agreeing shoulder shrug agree nod affirm question shrug gesture question tilt",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "gesture_enumerate_three_points",
+   "description": "Engages in conversation occasionally nodding and gesturing",
+   "category": "core_teacher",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "gesture gesturing poised agree nod affirm question shrug gesture enumerate three points",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "gesture_reassure_settle",
+   "description": "Stands still then raises one arm with bent",
+   "category": "core_teacher",
+   "intent": "reassure",
+   "duration": 1.8,
+   "strokeTime": 0.81,
+   "keywords": "greet raises poised stand calm poised idle attentive relaxed gesture reassure settle",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_013854",
+   "description": "Stands calmly with his arms behind his back",
+   "category": "idle_posture",
+   "intent": "idle",
+   "duration": 1.7,
+   "strokeTime": 0.765,
+   "keywords": "idle stands calmly with poised stand calm poised idle attentive relaxed",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_015299",
+   "description": "Stands still with neutral expression occasionally shifting his",
+   "category": "idle_posture",
+   "intent": "idle",
+   "duration": 1.5,
+   "strokeTime": 0.675,
+   "keywords": "idle shifting poised 03 stand calm poised idle attentive relaxed",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_004806",
+   "description": "Stands still then raises one arm with bent",
+   "category": "greeting",
+   "intent": "reassure",
+   "duration": 1.8,
+   "strokeTime": 0.81,
+   "keywords": "greet raises poised stand calm poised idle attentive relaxed",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_001674",
+   "description": "Stands still subtly adjusting their posture and clothing",
+   "category": "idle_posture",
+   "intent": "idle",
+   "duration": 0.967,
+   "strokeTime": 0.435,
+   "keywords": "idle stands still subtly poised stand calm poised idle attentive relaxed",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_005845_p2",
+   "description": "Is addressing audience standing still and gesturing occas",
+   "category": "idle_posture",
+   "intent": "idle",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "idle gesturing poised stand calm poised idle attentive relaxed",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "bandai_dataset_1_walk_normal_002",
+   "description": "Walk",
+   "category": "locomotion",
+   "intent": "walk",
+   "duration": 1.0,
+   "strokeTime": 0.45,
+   "keywords": "walk 02 walk stride approach",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "bandai_dataset_1_walk_left_not_confident_001_s2",
+   "description": "Walk Left Not Confident",
+   "category": "locomotion",
+   "intent": "walk",
+   "duration": 3.233,
+   "strokeTime": 1.455,
+   "keywords": "walk left not confident walk stride approach",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "bandai_dataset_1_walk_right_not_confident_001_s2",
+   "description": "Walk Right Not Confident",
+   "category": "locomotion",
+   "intent": "walk",
+   "duration": 3.233,
+   "strokeTime": 1.455,
+   "keywords": "walk right not confident walk stride approach",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "bandai_dataset_1_run_musical_001",
+   "description": "Run Musical",
+   "category": "locomotion",
+   "intent": "walk",
+   "duration": 2.367,
+   "strokeTime": 1.065,
+   "keywords": "run musical run sprint jog",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "mgv_001647",
+   "description": "He lifts his legs as he jumps maintaining",
+   "category": "reaction",
+   "intent": "expand",
+   "duration": 0.967,
+   "strokeTime": 0.435,
+   "keywords": "react lifts balance poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_012567",
+   "description": "Leaps energetically jumping with both legs and arms",
+   "category": "reaction",
+   "intent": "expand",
+   "duration": 1.433,
+   "strokeTime": 0.645,
+   "keywords": "react leaps energetically jumping poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_004090",
+   "description": "Executes precise jump over object showcasing his agility",
+   "category": "reaction",
+   "intent": "expand",
+   "duration": 1.033,
+   "strokeTime": 0.465,
+   "keywords": "react jump poised 02",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_010466_p2",
+   "description": "Is seated stretching her arm upwards while crouched",
+   "category": "seated",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "pose stretching poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_014316",
+   "description": "Crouches low extending his right arm forward as",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 1.133,
+   "strokeTime": 0.51,
+   "keywords": "action extending wide open",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_018416",
+   "description": "Is in low squat position with her feet",
+   "category": "seated",
+   "intent": "emphasize",
+   "duration": 1.933,
+   "strokeTime": 0.87,
+   "keywords": "pose low squat position poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_020048",
+   "description": "Crouches low arms outstretched hands open in focused",
+   "category": "seated",
+   "intent": "emphasize",
+   "duration": 1.067,
+   "strokeTime": 0.48,
+   "keywords": "pose crouches low arms poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_012163",
+   "description": "Climbs rope in smooth determined manner",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 1.6,
+   "strokeTime": 0.72,
+   "keywords": "action climbs rope smooth poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_006399",
+   "description": "Is climbing vertical pole with fluid motion alternating",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 1.633,
+   "strokeTime": 0.735,
+   "keywords": "idle climbing vertical pole poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_022917",
+   "description": "Is climbing rope pulling himself up with his",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 1.433,
+   "strokeTime": 0.645,
+   "keywords": "idle climbing rope pulling poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_walk_running_up_stairs",
+   "description": "Running Up Stairs",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 0.6,
+   "strokeTime": 0.27,
+   "keywords": "climbing running up stairs",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_relax_mx_hanging_idle",
+   "description": "Hanging From A Ledge Idle",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 4.7,
+   "strokeTime": 2.115,
+   "keywords": "climbing hanging from a ledge idle",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_005553",
+   "description": "Is poised for swim standing steady with his",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 1.4,
+   "strokeTime": 0.63,
+   "keywords": "gesture poised for swim poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_swimming",
+   "description": "Swimming Underwater",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 4.533,
+   "strokeTime": 2.04,
+   "keywords": "swimming swimming underwater",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_012981_p1",
+   "description": "Is doing side step exercise shifting his weight",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "walk step shifting poised 02",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_015849_p2",
+   "description": "Performs side step exercise alternating her legs and",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "walk step poised 04",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_019899_p1",
+   "description": "In athletic gear performs side step shifting weight",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "walk step shifting poised 03",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_012563_p1",
+   "description": "Is doing side step exercise with energy",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "walk step poised 05",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_004726",
+   "description": "Performs intense workout routine starting with side step",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 1.833,
+   "strokeTime": 0.825,
+   "keywords": "walk step poised 08",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "bandai_dataset_2_walk_turn_right_exhausted_009",
+   "description": "Walk Turn Right Exhausted",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 3.8,
+   "strokeTime": 1.71,
+   "keywords": "walk turn right exhausted",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "bandai_dataset_2_walk_turn_left_exhausted_029",
+   "description": "Walk Turn Left Exhausted",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 4.467,
+   "strokeTime": 2.01,
+   "keywords": "walk turn left exhausted",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "mgv_021314",
+   "description": "Performs routine by pivoting on her right foot",
+   "category": "dance",
+   "intent": "expand",
+   "duration": 1.033,
+   "strokeTime": 0.465,
+   "keywords": "dance performs routine pivoting poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_007383_p1",
+   "description": "Is performing dynamic stretch balancing on one leg",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "idle stretch poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_014838_p1",
+   "description": "In yellow top stretches their calf by balancing",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "action stretches forward present",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_004491",
+   "description": "Is doing dynamic exercise balancing on one leg",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 1.533,
+   "strokeTime": 0.69,
+   "keywords": "idle doing dynamic exercise poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_012589_p2",
+   "description": "Performs core exercise balancing on her upper body",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "idle performs core exercise poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_014071_p1",
+   "description": "Is seated in yoga position with her arms",
+   "category": "greeting",
+   "intent": "reassure",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "greet seated yoga position poised sit seated desk",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_016537_p2",
+   "description": "Sits cross legged her palms open and her",
+   "category": "seated",
+   "intent": "idle",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "pose sits cross legged poised sit seated desk",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_000030_p2",
+   "description": "Is expressing herself while seated using animated gestures",
+   "category": "seated",
+   "intent": "idle",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "pose gestures poised sit seated desk",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_011169_p2",
+   "description": "Sits grabbing can and opening it with ease",
+   "category": "seated",
+   "intent": "idle",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "pose sits grabbing can poised sit seated desk",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_011482_p2",
+   "description": "Performs yoga exercise beginning by lying flat then",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "idle lifting forward present",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_001399_p1",
+   "description": "Performs sit ups on mat starting by lying",
+   "category": "seated",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "pose lifting forward present",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_004773_p2",
+   "description": "Is deeply engaged in yoga practice lying on",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "idle deeply engaged yoga poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_002302_p1",
+   "description": "Performs stretching exercise she begins by lying on",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "walk stretching wide open",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_015931_p1",
+   "description": "Performs controlled stretch lying on her stomach and",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "action stretch poised 03",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "bandai_dataset_1_bow_masculinity_001",
+   "description": "Bow Masculinity",
+   "category": "greeting",
+   "intent": "reassure",
+   "duration": 2.3,
+   "strokeTime": 1.035,
+   "keywords": "bow masculinity",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "bandai_dataset_1_bow_proud_001",
+   "description": "Bow Proud",
+   "category": "greeting",
+   "intent": "reassure",
+   "duration": 4.533,
+   "strokeTime": 2.04,
+   "keywords": "bow proud",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "bandai_dataset_1_bow_childish_001",
+   "description": "Bow Playful",
+   "category": "greeting",
+   "intent": "reassure",
+   "duration": 3.233,
+   "strokeTime": 1.455,
+   "keywords": "bow playful",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "bandai_dataset_1_bow_not_confident_001",
+   "description": "Bow Not Confident",
+   "category": "greeting",
+   "intent": "reassure",
+   "duration": 4.767,
+   "strokeTime": 2.145,
+   "keywords": "bow not confident",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "mgv_012098_p1",
+   "description": "Sits in prayer beginning with his hands raised",
+   "category": "seated",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "pose sits prayer beginning poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_014732",
+   "description": "Older stands next to board leaning slightly forward",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 1.067,
+   "strokeTime": 0.48,
+   "keywords": "gesture older stands next poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_007590",
+   "description": "Stands still leaning forward slightly with his hands",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 1.333,
+   "strokeTime": 0.6,
+   "keywords": "gesture stands still leaning poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_003746",
+   "description": "Tall walks slowly with slight lean forward taking",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 1.833,
+   "strokeTime": 0.825,
+   "keywords": "walk walks lean poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_022123_p1",
+   "description": "Stands upright hands on hips stretches one leg",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "gesture stretches poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_015961",
+   "description": "Is meditating with calm posture stretching their hands",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 1.233,
+   "strokeTime": 0.555,
+   "keywords": "gesture stretching poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_020171_p2",
+   "description": "Begins warm up by lifting their arms to",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "idle lifting poised",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "gesture_emphasize_beat_left",
+   "description": "Gesture Emphasize Beat Left",
+   "category": "conversational",
+   "intent": "question",
+   "duration": 1.35,
+   "strokeTime": 0.608,
+   "keywords": "gesture emphasize beat left explain teach emphasize lecture beat",
+   "sourcing": "authored"
+  },
+  {
+   "name": "gesture_emphasize_chop_right",
+   "description": "Gesture Emphasize Chop Right",
+   "category": "conversational",
+   "intent": "emphasize",
+   "duration": 1.25,
+   "strokeTime": 0.562,
+   "keywords": "gesture emphasize chop right explain teach emphasize lecture beat",
+   "sourcing": "authored"
+  },
+  {
+   "name": "bandai_dataset_1_bye_feminine_001_s1",
+   "description": "Greet Farewell Wave",
+   "category": "conversational",
+   "intent": "expand",
+   "duration": 4.767,
+   "strokeTime": 2.145,
+   "keywords": "greet farewell wave 04 greet welcome wave hello farewell",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "bandai_dataset_2_wave_right_hand_masculine_012_s2",
+   "description": "Wave Right Hand Confident",
+   "category": "conversational",
+   "intent": "open",
+   "duration": 2.667,
+   "strokeTime": 1.2,
+   "keywords": "wave right hand confident greet welcome wave hello farewell",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "conv_open_beat_2_scott_0_110_110_no_00",
+   "description": "Speech Open No Wide Open",
+   "category": "conversational",
+   "intent": "open",
+   "duration": 2.6,
+   "strokeTime": 1.17,
+   "keywords": "speech open no wide open agree nod affirm question shrug",
+   "sourcing": "authored"
+  },
+  {
+   "name": "mgv_017475_p2",
+   "description": "Engages in conversation occasionally nodding and gesturing",
+   "category": "conversational",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "gesture gesturing poised agree nod affirm question shrug",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "conv_question_mx_whatever_gesture",
+   "description": "Whatever Gesture",
+   "category": "conversational",
+   "intent": "question",
+   "duration": 1.4,
+   "strokeTime": 0.63,
+   "keywords": "agreeing whatever gesture agree nod affirm question shrug",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "conv_question_mx_shrugging",
+   "description": "Shoulder Shrug",
+   "category": "conversational",
+   "intent": "question",
+   "duration": 2.0,
+   "strokeTime": 0.9,
+   "keywords": "agreeing shoulder shrug agree nod affirm question shrug",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_walk_agreeing",
+   "description": "Step Back Cautiously Agreeing",
+   "category": "conversational",
+   "intent": "emphasize",
+   "duration": 4.7,
+   "strokeTime": 2.115,
+   "keywords": "agreeing step back cautiously agreeing agree nod affirm question shrug",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "bandai_dataset_1_guide_masculinity_001",
+   "description": "Gesture Guide Invite",
+   "category": "conversational",
+   "intent": "expand",
+   "duration": 4.767,
+   "strokeTime": 2.145,
+   "keywords": "gesture guide invite 03 point board guide direct trace inspect",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "conv_trace_beat_19_jaime_0_11_11_this_01",
+   "description": "Speech Trace This Poised",
+   "category": "conversational",
+   "intent": "trace",
+   "duration": 2.4,
+   "strokeTime": 1.08,
+   "keywords": "speech trace this poised point board guide direct trace inspect",
+   "sourcing": "authored"
+  },
+  {
+   "name": "bandai_dataset_1_guide_not_confident_001",
+   "description": "Gesture Guide Invite",
+   "category": "conversational",
+   "intent": "trace",
+   "duration": 4.767,
+   "strokeTime": 2.145,
+   "keywords": "gesture guide invite 06 point board guide direct trace inspect",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "bandai_dataset_1_guide_happy_001",
+   "description": "Gesture Guide Invite",
+   "category": "conversational",
+   "intent": "expand",
+   "duration": 3.467,
+   "strokeTime": 1.56,
+   "keywords": "gesture guide invite 08 point board guide direct trace inspect",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "mgv_000587_p2",
+   "description": "Stands confidently his hand on his chin and",
+   "category": "conversational",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "gesture stands confidently his poised think ponder inspect read book look",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_listen_mx_looking_behind",
+   "description": "Standing Idle Looking Behind Over Right Side",
+   "category": "conversational",
+   "intent": "question",
+   "duration": 4.033,
+   "strokeTime": 1.815,
+   "keywords": "thinking standing idle looking behind over right side think ponder inspect read book look",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_listen_mx_looking",
+   "description": "Looking At Something And Shading Eyes",
+   "category": "conversational",
+   "intent": "emphasize",
+   "duration": 4.867,
+   "strokeTime": 2.19,
+   "keywords": "thinking looking at something and shading eyes think ponder inspect read book look",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_think_mx_thinking",
+   "description": "Thinking While Standing",
+   "category": "conversational",
+   "intent": "expand",
+   "duration": 4.233,
+   "strokeTime": 1.905,
+   "keywords": "thinking thinking while standing think ponder inspect read book look",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_listen_mx_looking_around",
+   "description": "Idle Stand Looking Around",
+   "category": "conversational",
+   "intent": "open",
+   "duration": 6.333,
+   "strokeTime": 2.85,
+   "keywords": "thinking idle stand looking around think ponder inspect read book look",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_004333",
+   "description": "They perform lively clap while walking sideways stepping",
+   "category": "conversational",
+   "intent": "trace",
+   "duration": 1.2,
+   "strokeTime": 0.54,
+   "keywords": "walk clap walking poised celebrate cheer clap enthusiasm",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_012963",
+   "description": "In pink sweater claps her hands with playful",
+   "category": "conversational",
+   "intent": "expand",
+   "duration": 1.5,
+   "strokeTime": 0.675,
+   "keywords": "react claps poised 05 celebrate cheer clap enthusiasm",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_003935",
+   "description": "Claps hands energetically while standing moving arms out",
+   "category": "conversational",
+   "intent": "expand",
+   "duration": 1.567,
+   "strokeTime": 0.705,
+   "keywords": "react claps wide open celebrate cheer clap enthusiasm",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_010146",
+   "description": "Enthusiastically celebrates after successful play with fluid dy",
+   "category": "conversational",
+   "intent": "expand",
+   "duration": 1.3,
+   "strokeTime": 0.585,
+   "keywords": "react enthusiastically celebrates after poised celebrate cheer clap enthusiasm",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "bandai_dataset_1_bye_angry_001",
+   "description": "Greet Farewell Wave",
+   "category": "conversational",
+   "intent": "emphasize",
+   "duration": 3.633,
+   "strokeTime": 1.635,
+   "keywords": "greet farewell wave contrast express react",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "conv_trace_mx_angry_point",
+   "description": "Quickly Pointing Angrily Forward",
+   "category": "conversational",
+   "intent": "trace",
+   "duration": 2.433,
+   "strokeTime": 1.095,
+   "keywords": "frustration quickly pointing angrily forward contrast express react",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_walk_yelling_out",
+   "description": "Stepping Forward And Yelling Out",
+   "category": "conversational",
+   "intent": "open",
+   "duration": 4.3,
+   "strokeTime": 1.935,
+   "keywords": "frustration stepping forward and yelling out contrast express react",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_shake_fist",
+   "description": "Vexed Shaking Of The Fist",
+   "category": "conversational",
+   "intent": "trace",
+   "duration": 2.433,
+   "strokeTime": 1.095,
+   "keywords": "frustration vexed shaking of the fist contrast express react",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_yelling",
+   "description": "Yelling In Anger",
+   "category": "conversational",
+   "intent": "reassure",
+   "duration": 7.833,
+   "strokeTime": 3.525,
+   "keywords": "frustration yelling in anger contrast express react",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_stomping",
+   "description": "Stomping Foot On Ground",
+   "category": "conversational",
+   "intent": "contrast",
+   "duration": 1.8,
+   "strokeTime": 0.81,
+   "keywords": "frustration stomping foot on ground contrast express react",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_stomp",
+   "description": "Hard Floor Stomp",
+   "category": "conversational",
+   "intent": "question",
+   "duration": 1.867,
+   "strokeTime": 0.84,
+   "keywords": "frustration hard floor stomp contrast express react",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "bandai_dataset_1_walk_back_sad_001_s3",
+   "description": "Walk Back Sad",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 3.433,
+   "strokeTime": 1.545,
+   "keywords": "walk back sad",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "bandai_dataset_1_walk_right_sad_001_s1",
+   "description": "Walk Right Sad",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 4.767,
+   "strokeTime": 2.145,
+   "keywords": "walk right sad",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "posture_listen_mx_reacting",
+   "description": "Being Surprised And Looking Right",
+   "category": "conversational",
+   "intent": "open",
+   "duration": 3.667,
+   "strokeTime": 1.65,
+   "keywords": "fear being surprised and looking right react startle contrast",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_listen_mx_look_over_shoulder",
+   "description": "Quick Nervous Look Over Right Shoulder",
+   "category": "conversational",
+   "intent": "trace",
+   "duration": 3.767,
+   "strokeTime": 1.695,
+   "keywords": "fear quick nervous look over right shoulder react startle contrast",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_listen_mx_look_around",
+   "description": "Look Around Nervously",
+   "category": "conversational",
+   "intent": "reassure",
+   "duration": 4.467,
+   "strokeTime": 2.01,
+   "keywords": "fear look around nervously react startle contrast",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_walk_walk_backwards",
+   "description": "Slowly Backing Away In Fear",
+   "category": "conversational",
+   "intent": "contrast",
+   "duration": 3.867,
+   "strokeTime": 1.74,
+   "keywords": "fear slowly backing away in fear react startle contrast",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_002578",
+   "description": "Dances with smile her arms moving in circular",
+   "category": "conversational",
+   "intent": "expand",
+   "duration": 1.0,
+   "strokeTime": 0.45,
+   "keywords": "dance dances poised laugh smile warm happy",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_009404_p1",
+   "description": "Dances cheerfully with uplifted arms then waves them",
+   "category": "conversational",
+   "intent": "open",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "greet dances waves poised laugh smile warm happy",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_023346",
+   "description": "Stands confidently with bow in her hair exuding",
+   "category": "conversational",
+   "intent": "reassure",
+   "duration": 1.667,
+   "strokeTime": 0.75,
+   "keywords": "greet bow poised laugh smile warm happy",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_005037_p1",
+   "description": "In orange sweater dances with glee waving her",
+   "category": "conversational",
+   "intent": "expand",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "dance dances waving poised laugh smile warm happy",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "conv_emphasize_mx_talking_5",
+   "description": "Talking Finding Something Funny",
+   "category": "conversational",
+   "intent": "emphasize",
+   "duration": 5.933,
+   "strokeTime": 2.67,
+   "keywords": "laughing talking finding something funny laugh smile warm happy",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "conv_expand_mx_happy",
+   "description": "Standing Happily",
+   "category": "conversational",
+   "intent": "expand",
+   "duration": 10.0,
+   "strokeTime": 4.5,
+   "keywords": "laughing standing happily laugh smile warm happy",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "conv_expand_mx_laughing",
+   "description": "Laughing Standing",
+   "category": "conversational",
+   "intent": "expand",
+   "duration": 9.767,
+   "strokeTime": 4.395,
+   "keywords": "laughing laughing standing laugh smile warm happy",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_002222_p2",
+   "description": "Is about to hit ping pong ball first bending",
+   "category": "idle_posture",
+   "intent": "contrast",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "picking about hit ping pong ball reach pick demonstrate",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_003029_p2",
+   "description": "Is lifting object starting from crouched position and straig",
+   "category": "seated",
+   "intent": "contrast",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "picking lifting object starting from crouched reach pick demonstrate",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_003029_p1",
+   "description": "Is lifting object starting from crouched position and straig",
+   "category": "seated",
+   "intent": "contrast",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "picking lifting object starting from crouched 02 reach pick demonstrate",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_020995",
+   "description": "Sits carefully lifting briefcase op",
+   "category": "seated",
+   "intent": "reassure",
+   "duration": 1.8,
+   "strokeTime": 0.81,
+   "keywords": "carrying sits carefully lifting briefcase hold carry steady",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_021761",
+   "description": "Proceeds forward while carrying item drops it suddenly picks",
+   "category": "locomotion",
+   "intent": "reassure",
+   "duration": 1.433,
+   "strokeTime": 0.645,
+   "keywords": "carrying proceeds forward while carrying item hold carry steady",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_024824_p1",
+   "description": "Executes fluid side step rowing motion shifting her weight",
+   "category": "locomotion",
+   "intent": "contrast",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "pushing executes fluid side step rowing push pull demonstrate",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_012414",
+   "description": "Executes throwing motion with precision and power",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 1.6,
+   "strokeTime": 0.72,
+   "keywords": "throwing executes throwing motion with precision",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_023423_p1",
+   "description": "Goalkeeper prepares to catch ball by extending his arms",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "throwing goalkeeper prepares catch ball extendin",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_018374",
+   "description": "Demonstrates throwing motion showcasing focused and confident",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 1.8,
+   "strokeTime": 0.81,
+   "keywords": "throwing demonstrates throwing motion showcasing",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_018892",
+   "description": "Prepares to catch ball by raising his arms and",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 1.433,
+   "strokeTime": 0.645,
+   "keywords": "throwing prepares catch ball raising his",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_008205",
+   "description": "Goalkeeper readies himself to throw soccer ball executing s",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 1.733,
+   "strokeTime": 0.78,
+   "keywords": "throwing goalkeeper readies himself throw soccer",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_button_pushing",
+   "description": "Pushing A Button With The Right Hand",
+   "category": "daily",
+   "intent": "trace",
+   "duration": 3.233,
+   "strokeTime": 1.455,
+   "keywords": "pressing pushing a button with the laptop computer desk type operate button",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_pulling_lever",
+   "description": "Pulling A Lever Down",
+   "category": "daily",
+   "intent": "trace",
+   "duration": 6.267,
+   "strokeTime": 2.82,
+   "keywords": "pressing pulling a lever down laptop computer desk type operate button",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_cards_2",
+   "description": "Dealing Cards",
+   "category": "daily",
+   "intent": "trace",
+   "duration": 9.0,
+   "strokeTime": 4.05,
+   "keywords": "pressing dealing cards laptop computer desk type operate button",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_relax_mx_standing_using_touchscreen_tablet",
+   "description": "Using Touchscreen Tablet",
+   "category": "idle_posture",
+   "intent": "trace",
+   "duration": 33.1,
+   "strokeTime": 14.895,
+   "keywords": "pressing using touchscreen tablet laptop computer desk type operate button",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_024554_p2",
+   "description": "Takes sip from water bottle carefully tilting it with",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "eating takes sip from water bottle",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_010186_p1",
+   "description": "Confidently presents while standing before whiteboard using ges",
+   "category": "talk_gesture",
+   "intent": "trace",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "writing confidently presents while standing befo read book write study notepad desk",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_024526",
+   "description": "Stands beside board writing with marker in smooth st",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 1.233,
+   "strokeTime": 0.555,
+   "keywords": "writing stands beside board writing with read book write study notepad desk",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_005469",
+   "description": "Hurries along speaking animatedly on phone and gesturing with",
+   "category": "idle_posture",
+   "intent": "question",
+   "duration": 1.467,
+   "strokeTime": 0.66,
+   "keywords": "phone hurries along speaking animatedly phone device inspect look",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_020233_p1",
+   "description": "Is teaching standing still while using his phone gesturing",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "phone teaching standing still while using device inspect look",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_002848",
+   "description": "Is posing for selfie carefully positioning himself at",
+   "category": "seated",
+   "intent": "question",
+   "duration": 1.3,
+   "strokeTime": 0.585,
+   "keywords": "phone posing for selfie carefully positioning device inspect look",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_023900_p1",
+   "description": "Muscular scrubs his hands vigorously alternating palms and finger",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "cooking muscular scrubs his hands vigorously",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_harvesting",
+   "description": "Harvesting With A Sythe",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 2.4,
+   "strokeTime": 1.08,
+   "keywords": "crafting harvesting with a sythe",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_digging",
+   "description": "Digging Hole With Shovel",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 4.833,
+   "strokeTime": 2.175,
+   "keywords": "crafting digging hole with shovel",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_dig_and_plant_seeds",
+   "description": "Kneeling Digging And Planting Seeds",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 5.5,
+   "strokeTime": 2.475,
+   "keywords": "crafting kneeling digging and planting seeds",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_unarmed_equip_torch_01",
+   "description": "Equipping Torch",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 1.833,
+   "strokeTime": 0.825,
+   "keywords": "crafting equipping torch",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_relax_mx_standing_torch_light_torch_from_fire",
+   "description": "Lighting Torch From Ground",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 4.433,
+   "strokeTime": 1.995,
+   "keywords": "crafting lighting torch from ground",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_pull_plant_2",
+   "description": "Kneeling Pulling Up A Plant",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 4.733,
+   "strokeTime": 2.13,
+   "keywords": "crafting kneeling pulling up a plant",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_closing_a_lid",
+   "description": "Closing The Lid On A Chest Or Box",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 10.967,
+   "strokeTime": 4.935,
+   "keywords": "crafting closing the lid on a",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "bandai_dataset_1_punch_normal_001_s2",
+   "description": "Punch",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 2.633,
+   "strokeTime": 1.185,
+   "keywords": "unarmed punch",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "mgv_005578",
+   "description": "Demonstrates grappling technique by shifting his weight to",
+   "category": "seated",
+   "intent": "emphasize",
+   "duration": 1.267,
+   "strokeTime": 0.57,
+   "keywords": "unarmed demonstrates grappling technique shiftin",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_021078_p1",
+   "description": "Performs knee strike exercise starting with her feet apart",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "unarmed performs knee strike exercise starting",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "bandai_dataset_1_punch_normal_002_s1",
+   "description": "Punch",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 4.767,
+   "strokeTime": 2.145,
+   "keywords": "unarmed punch 02",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "bandai_dataset_1_kick_normal_001_s2",
+   "description": "Kick",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 4.767,
+   "strokeTime": 2.145,
+   "keywords": "unarmed kick 02",
+   "sourcing": "bandai-namco-motion-dataset"
+  },
+  {
+   "name": "casual_daily_blocking",
+   "description": "Blocking Outward",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 1.333,
+   "strokeTime": 0.6,
+   "keywords": "unarmed blocking outward",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_outward_block",
+   "description": "Blocking With Arm",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 2.533,
+   "strokeTime": 1.14,
+   "keywords": "unarmed blocking with arm",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_003655_p2",
+   "description": "Calmly holds stick with both hands occasionally gesturing with",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "melee calmly holds stick with both",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "conv_reassure_mx_standing_idle_02_looking",
+   "description": "Looking Around With Bow",
+   "category": "greeting",
+   "intent": "reassure",
+   "duration": 3.2,
+   "strokeTime": 1.44,
+   "keywords": "ranged looking around with bow",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "conv_reassure_mx_standing_disarm_bow",
+   "description": "Disarming Bow",
+   "category": "greeting",
+   "intent": "reassure",
+   "duration": 1.1,
+   "strokeTime": 0.495,
+   "keywords": "ranged disarming bow",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_walk_standing_walk_back_3",
+   "description": "Walking Backwards With Bow",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 1.467,
+   "strokeTime": 0.66,
+   "keywords": "ranged walking backwards with bow",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_walk_standing_walk_forward_2",
+   "description": "Walking Forward With Bow",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 1.2,
+   "strokeTime": 0.54,
+   "keywords": "ranged walking forward with bow",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "conv_reassure_mx_standing_dodge_forward",
+   "description": "Dodge Forward With Bow",
+   "category": "greeting",
+   "intent": "reassure",
+   "duration": 1.0,
+   "strokeTime": 0.45,
+   "keywords": "ranged dodge forward with bow",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_walk_standing_walk_left",
+   "description": "Walking Left With Bow",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 1.2,
+   "strokeTime": 0.54,
+   "keywords": "ranged walking left with bow",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_walk_standing_walk_right_2",
+   "description": "Walking Right With Bow",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 1.2,
+   "strokeTime": 0.54,
+   "keywords": "ranged walking right with bow",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "conv_reassure_mx_standing_aim_overdraw",
+   "description": "Charging Bow For Powershot",
+   "category": "greeting",
+   "intent": "reassure",
+   "duration": 3.767,
+   "strokeTime": 1.695,
+   "keywords": "ranged charging bow for powershot",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "conv_reassure_mx_standing_run_forward_2",
+   "description": "Running Forward With Bow",
+   "category": "greeting",
+   "intent": "reassure",
+   "duration": 0.867,
+   "strokeTime": 0.39,
+   "keywords": "ranged running forward with bow",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_sit_struck_in_head",
+   "description": "Struck In Head While Sitting",
+   "category": "seated",
+   "intent": "emphasize",
+   "duration": 5.967,
+   "strokeTime": 2.685,
+   "keywords": "taking struck in head while sitting",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_taken_hostage_victim",
+   "description": "Hostage From Behind By Armed Villain",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 2.167,
+   "strokeTime": 0.975,
+   "keywords": "taking hostage from behind by armed",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_taken_hostage_villain",
+   "description": "Armed Villain Taking A Hostage From Behind",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 2.167,
+   "strokeTime": 0.975,
+   "keywords": "taking armed villain taking a hostage",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_relax_mx_standing_block_react_large_2",
+   "description": "Block Reaction",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 1.333,
+   "strokeTime": 0.6,
+   "keywords": "taking block reaction",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_getting_bit",
+   "description": "Getting Bit On Arm",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 4.067,
+   "strokeTime": 1.83,
+   "keywords": "taking getting bit on arm",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_spat_in_face",
+   "description": "Painfully Getting Spat On In The Face",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 2.533,
+   "strokeTime": 1.14,
+   "keywords": "taking painfully getting spat on in",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_005926",
+   "description": "Collapses on mat losing balance as they fall with",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 1.3,
+   "strokeTime": 0.585,
+   "keywords": "knockdown collapses mat losing balance they",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_tonic_seizure",
+   "description": "Laying Having A Seizure",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 8.033,
+   "strokeTime": 3.615,
+   "keywords": "knockdown laying having a seizure",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_stumble_backwards",
+   "description": "Slip And Fall Backwards",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 3.333,
+   "strokeTime": 1.5,
+   "keywords": "knockdown slip and fall backwards",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_relax_mx_stand_up_2",
+   "description": "Standing Up From Back",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 8.267,
+   "strokeTime": 3.72,
+   "keywords": "knockdown standing up from back",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_008529",
+   "description": "In flowing outfit performs Tai Chi starting with firm",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 1.933,
+   "strokeTime": 0.87,
+   "keywords": "martial flowing outfit performs tai chi",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_013050",
+   "description": "Performs handstand yoga pose by bending her arms supporting",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 1.233,
+   "strokeTime": 0.555,
+   "keywords": "acrobatic performs handstand yoga pose bending",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_008261",
+   "description": "Performs handstand balancing on one hand and raising oth",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 1.833,
+   "strokeTime": 0.825,
+   "keywords": "acrobatic performs handstand balancing one hand",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_run_to_flip",
+   "description": "Running To Flip Off Wall",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 2.233,
+   "strokeTime": 1.005,
+   "keywords": "acrobatic running to flip off wall",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_cartwheel",
+   "description": "Doing A Cartwheel",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 3.533,
+   "strokeTime": 1.59,
+   "keywords": "acrobatic doing a cartwheel",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_dance_breakdance_freeze_var_2",
+   "description": "Breakdance Single Handstand Freeze Var 2",
+   "category": "dance",
+   "intent": "emphasize",
+   "duration": 4.867,
+   "strokeTime": 2.19,
+   "keywords": "acrobatic breakdance single handstand freeze var",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_big_jump",
+   "description": "Big Jump To Roll",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 2.367,
+   "strokeTime": 1.065,
+   "keywords": "acrobatic big jump to roll",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_dance_front_twist_flip",
+   "description": "Run To Twist Flip To Run",
+   "category": "dance",
+   "intent": "emphasize",
+   "duration": 2.2,
+   "strokeTime": 0.99,
+   "keywords": "acrobatic run to twist flip to",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_007150",
+   "description": "In bright shirt confidently performs on stage intensely singing",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 1.5,
+   "strokeTime": 0.675,
+   "keywords": "playing bright shirt confidently performs stage",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_guitar_playing_2",
+   "description": "Playing A Guitar",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 4.767,
+   "strokeTime": 2.145,
+   "keywords": "playing playing a guitar",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_guitar_playing",
+   "description": "Playing The Bass Guitar",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 6.233,
+   "strokeTime": 2.805,
+   "keywords": "playing playing the bass guitar",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_playing_drums",
+   "description": "Basic Rock Beat",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 4.7,
+   "strokeTime": 2.115,
+   "keywords": "playing basic rock beat",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_walk_singing",
+   "description": "Singing While Walking On Stage",
+   "category": "locomotion",
+   "intent": "emphasize",
+   "duration": 13.967,
+   "strokeTime": 6.285,
+   "keywords": "playing singing while walking on stage",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_pilot_flips_switches",
+   "description": "Pilot Flips High Switches In A Helicopter",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 5.033,
+   "strokeTime": 2.265,
+   "keywords": "driving pilot flips high switches in",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_pilot_flips_switches_2",
+   "description": "Pilot Flips Low Switches In A Helicopter",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 5.0,
+   "strokeTime": 2.25,
+   "keywords": "driving pilot flips low switches in",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_driving",
+   "description": "Driving A Car",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 5.0,
+   "strokeTime": 2.25,
+   "keywords": "driving driving a car",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_sit_jostled_passenger",
+   "description": "Passenger Jostled While Sitting In A Vehicle",
+   "category": "seated",
+   "intent": "emphasize",
+   "duration": 2.667,
+   "strokeTime": 1.2,
+   "keywords": "driving passenger jostled while sitting in",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_000050",
+   "description": "Bursts through door using his left arm for momentum",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 1.767,
+   "strokeTime": 0.795,
+   "keywords": "entering bursts through door using his",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_helping_out",
+   "description": "Helping Someone Into A Vehicle",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 7.467,
+   "strokeTime": 3.36,
+   "keywords": "entering helping someone into a vehicle",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_entering_car",
+   "description": "Entering Into The Driverside Of A Car",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 5.467,
+   "strokeTime": 2.46,
+   "keywords": "entering entering into the driverside of",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_opening_2",
+   "description": "Attempting To Open A Door",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 5.233,
+   "strokeTime": 2.355,
+   "keywords": "entering attempting to open a door",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "casual_daily_flying_shoulder_throw",
+   "description": "Lucha Libre Style Aerial Shoulder Throw",
+   "category": "daily",
+   "intent": "emphasize",
+   "duration": 3.7,
+   "strokeTime": 1.665,
+   "keywords": "launching lucha libre style aerial shoulder",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "mgv_005894",
+   "description": "Freezes raising her arms in welc",
+   "category": "talk_gesture",
+   "intent": "emphasize",
+   "duration": 1.733,
+   "strokeTime": 0.78,
+   "keywords": "magic freezes raising her arms welc",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_relax_mx_flying",
+   "description": "Flying Idle",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 2.633,
+   "strokeTime": 1.185,
+   "keywords": "magic flying idle",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "posture_relax_mx_standing_torch_light_torch_from_wall",
+   "description": "Lighting Torch From Wall",
+   "category": "idle_posture",
+   "intent": "emphasize",
+   "duration": 4.433,
+   "strokeTime": 1.995,
+   "keywords": "magic lighting torch from wall",
+   "sourcing": "open-mocap-or-authored"
+  },
+  {
+   "name": "conv_open_mx_standing_torch_burn_webs",
+   "description": "Waving Torch Back And Forth",
+   "category": "greeting",
+   "intent": "open",
+   "duration": 5.567,
+   "strokeTime": 2.505,
+   "keywords": "magic waving torch back and forth",
+   "sourcing": "open-mocap-or-authored"
+  }
+ ],
+ "face": [
+  {
+   "name": "face_calm_keyframeface_kf_k1_subject_10_s1029_calm",
+   "description": "Honest, calm \u2014 phase 1 (subject_10)",
+   "emotion": "calm",
+   "teacherEmotion": "neutral",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Honest, calm \u2014 phase 1 (subject 10)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k1_subject_18_s1895_calm",
+   "description": "Reflective, calm \u2014 phase 1 (subject_18)",
+   "emotion": "calm",
+   "teacherEmotion": "neutral",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Reflective, calm \u2014 phase 1 (subject 18)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_smile_keyframeface_kf_k1_subject_01_s0113_smile",
+   "description": "Earnest Delight \u2014 phase 1 (subject_01)",
+   "emotion": "smile",
+   "teacherEmotion": "happy",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Earnest Delight \u2014 phase 1 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_smile_keyframeface_kf_full_subject_13_s1317_smile",
+   "description": "Happy yet measured (subject_13)",
+   "emotion": "smile",
+   "teacherEmotion": "happy",
+   "kind": "expression",
+   "duration": 4.867,
+   "keywords": "Happy yet measured (subject 13)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_smile_keyframeface_kf_k3_subject_05_s0552_smile",
+   "description": "Gentle smile of reminiscence \u2014 phase 3 (subject_05)",
+   "emotion": "smile",
+   "teacherEmotion": "happy",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Gentle smile of reminiscence \u2014 phase 3 (subject 05)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_laugh_emotalk_emotalk_rav_happy_01_01_03_02_02_01_13_hold",
+   "description": "Laugh hold (etf_rav_13)",
+   "emotion": "laugh",
+   "teacherEmotion": "enthusiastic",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Laugh hold (etf rav 13)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_laugh_ravdess_mp_rav_happy_high_01_01_03_02_02_01_03",
+   "description": "Laugh (ravdess_mp, rav_03)",
+   "emotion": "laugh",
+   "teacherEmotion": "enthusiastic",
+   "kind": "emotional_speech",
+   "duration": 4.104,
+   "keywords": "Laugh (ravdess mp, rav 03)",
+   "sourcing": "video-derived-or-procedural"
+  },
+  {
+   "name": "face_laugh_ravdess_mp_rav_happy_normal_01_01_03_01_01_01_21",
+   "description": "Laugh (ravdess_mp, rav_21)",
+   "emotion": "laugh",
+   "teacherEmotion": "enthusiastic",
+   "kind": "emotional_speech",
+   "duration": 3.804,
+   "keywords": "Laugh (ravdess mp, rav 21)",
+   "sourcing": "video-derived-or-procedural"
+  },
+  {
+   "name": "face_laugh_enterface_mp_enterface_subject_31_happy_s31_ha_4",
+   "description": "Laugh (enterface_mp, ent_subject 31)",
+   "emotion": "laugh",
+   "teacherEmotion": "enthusiastic",
+   "kind": "emotional_speech",
+   "duration": 2.92,
+   "keywords": "Laugh (enterface mp, ent subject 31)",
+   "sourcing": "video-derived-or-procedural"
+  },
+  {
+   "name": "face_laugh_enterface_mp_enterface_subject_38_happy_s38_ha_1",
+   "description": "Laugh (enterface_mp, ent_subject 38)",
+   "emotion": "laugh",
+   "teacherEmotion": "enthusiastic",
+   "kind": "emotional_speech",
+   "duration": 2.84,
+   "keywords": "Laugh (enterface mp, ent subject 38)",
+   "sourcing": "video-derived-or-procedural"
+  },
+  {
+   "name": "face_surprised_keyframeface_kf_k1_subject_00_s0019_surprised",
+   "description": "Surprise and Anticipation \u2014 phase 1 (subject_00)",
+   "emotion": "surprised",
+   "teacherEmotion": "enthusiastic",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Surprise and Anticipation \u2014 phase 1 (subject 00)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_surprised_keyframeface_kf_k1_subject_08_s0894_surprised",
+   "description": "Relief After Surprise \u2014 phase 1 (subject_08)",
+   "emotion": "surprised",
+   "teacherEmotion": "enthusiastic",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Relief After Surprise \u2014 phase 1 (subject 08)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_surprised_emotalk_emotalk_rav_surprised_01_01_08_02_02_02_24_hold",
+   "description": "Surprised hold (etf_rav_24)",
+   "emotion": "surprised",
+   "teacherEmotion": "enthusiastic",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Surprised hold (etf rav 24)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_smile_keyframeface_kf_full_subject_12_s1219_smile",
+   "description": "Agreeing, decisive (subject_12)",
+   "emotion": "smile",
+   "teacherEmotion": "enthusiastic",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Agreeing, decisive (subject 12)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_smile_keyframeface_kf_full_subject_15_s1592_smile",
+   "description": "Satisfied, reserved (subject_15)",
+   "emotion": "smile",
+   "teacherEmotion": "enthusiastic",
+   "kind": "expression",
+   "duration": 4.333,
+   "keywords": "Satisfied, reserved (subject 15)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_smile_keyframeface_kf_k2_subject_15_s1584_smile",
+   "description": "Relaxed, friendly \u2014 phase 2 (subject_15)",
+   "emotion": "smile",
+   "teacherEmotion": "enthusiastic",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Relaxed, friendly \u2014 phase 2 (subject 15)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_smile_keyframeface_kf_k2_subject_00_s0006_smile",
+   "description": "Mischievous Joy \u2014 phase 2 (subject_00)",
+   "emotion": "smile",
+   "teacherEmotion": "warm_welcome",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Mischievous Joy \u2014 phase 2 (subject 00)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_smile_keyframeface_kf_full_subject_14_s1495_smile",
+   "description": "Satisfied, low-key (subject_14)",
+   "emotion": "smile",
+   "teacherEmotion": "warm_welcome",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Satisfied, low-key (subject 14)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k1_subject_03_s0355_calm",
+   "description": "Calmed Happiness \u2014 phase 1 (subject_03)",
+   "emotion": "calm",
+   "teacherEmotion": "warm_welcome",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Calmed Happiness \u2014 phase 1 (subject 03)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_flirt_keyframeface_kf_full_subject_09_s0986_flirt",
+   "description": "Sweet Perturbation (subject_09)",
+   "emotion": "flirt",
+   "teacherEmotion": "warm_welcome",
+   "kind": "expression",
+   "duration": 2.795,
+   "keywords": "Sweet Perturbation (subject 09)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k2_subject_01_s0111_calm",
+   "description": "Tender Nostalgia \u2014 phase 2 (subject_01)",
+   "emotion": "calm",
+   "teacherEmotion": "warm_welcome",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Tender Nostalgia \u2014 phase 2 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k1_subject_09_s0988_calm",
+   "description": "Tender Reminiscence \u2014 phase 1 (subject_09)",
+   "emotion": "calm",
+   "teacherEmotion": "warm_welcome",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Tender Reminiscence \u2014 phase 1 (subject 09)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_smile_keyframeface_kf_full_subject_08_s0835_smile",
+   "description": "Being Moved and Touched (subject_08)",
+   "emotion": "smile",
+   "teacherEmotion": "warm_welcome",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Being Moved and Touched (subject 08)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k3_subject_08_s0821_calm",
+   "description": "Inner Pride \u2014 phase 3 (subject_08)",
+   "emotion": "calm",
+   "teacherEmotion": "warm_welcome",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Inner Pride \u2014 phase 3 (subject 08)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k1_subject_10_s1014_calm",
+   "description": "Focused, calm \u2014 phase 1 (subject_10)",
+   "emotion": "calm",
+   "teacherEmotion": "warm_welcome",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Focused, calm \u2014 phase 1 (subject 10)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k2_subject_15_s1532_calm",
+   "description": "Lenient, peaceful \u2014 phase 2 (subject_15)",
+   "emotion": "calm",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Lenient, peaceful \u2014 phase 2 (subject 15)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k2_subject_07_s0786_calm",
+   "description": "Peaceful acceptance \u2014 phase 2 (subject_07)",
+   "emotion": "calm",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Peaceful acceptance \u2014 phase 2 (subject 07)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k2_subject_19_s1949_calm",
+   "description": "Accepting, calm \u2014 phase 2 (subject_19)",
+   "emotion": "calm",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.433,
+   "keywords": "Accepting, calm \u2014 phase 2 (subject 19)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k1_subject_19_s1966_calm",
+   "description": "Conceding, relieved \u2014 phase 1 (subject_19)",
+   "emotion": "calm",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Conceding, relieved \u2014 phase 1 (subject 19)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k1_subject_01_s0111_calm",
+   "description": "Tender Nostalgia \u2014 phase 1 (subject_01)",
+   "emotion": "calm",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Tender Nostalgia \u2014 phase 1 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k3_subject_03_s0385_calm",
+   "description": "Self-Reassurance \u2014 phase 3 (subject_03)",
+   "emotion": "calm",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Self-Reassurance \u2014 phase 3 (subject 03)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k1_subject_02_s0230_calm",
+   "description": "Blissful Intoxication \u2014 phase 1 (subject_02)",
+   "emotion": "calm",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Blissful Intoxication \u2014 phase 1 (subject 02)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_ravdess_mp_rav_sad_high_01_01_04_02_01_01_15_hold",
+   "description": "Sad (ravdess_mp, rav_15)",
+   "emotion": "sad",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 1.268,
+   "keywords": "Sad (ravdess mp, rav 15)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_keyframeface_kf_full_subject_01_s0104_sad",
+   "description": "Suppressed Sadness (subject_01)",
+   "emotion": "sad",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Suppressed Sadness (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_keyframeface_kf_k1_subject_12_s1275_sad",
+   "description": "Sad, restrained \u2014 phase 1 (subject_12)",
+   "emotion": "sad",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Sad, restrained \u2014 phase 1 (subject 12)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_keyframeface_kf_k2_subject_11_s1157_sad",
+   "description": "Disappointed acceptance \u2014 phase 2 (subject_11)",
+   "emotion": "sad",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Disappointed acceptance \u2014 phase 2 (subject 11)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_keyframeface_kf_k2_subject_14_s1466_sad",
+   "description": "Regretful, suppressed \u2014 phase 2 (subject_14)",
+   "emotion": "sad",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Regretful, suppressed \u2014 phase 2 (subject 14)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_keyframeface_kf_k2_subject_20_s2076_sad",
+   "description": "Grief \u2192 Acceptance \u2014 phase 2 (subject_20)",
+   "emotion": "sad",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Grief \u2192 Acceptance \u2014 phase 2 (subject 20)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_keyframeface_kf_k2_subject_01_s0135_sad",
+   "description": "Quiet Shame \u2014 phase 2 (subject_01)",
+   "emotion": "sad",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Quiet Shame \u2014 phase 2 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_keyframeface_kf_k2_subject_08_s0828_sad",
+   "description": "Deep Regret \u2014 phase 2 (subject_08)",
+   "emotion": "sad",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Deep Regret \u2014 phase 2 (subject 08)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_keyframeface_kf_full_subject_18_s1801_sad",
+   "description": "Resolute, detached (subject_18)",
+   "emotion": "sad",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Resolute, detached (subject 18)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_09_crying_grief_stricken_09_wailing_open_mouth_grief_var_9",
+   "description": "Crying / Grief-stricken \u2014 Wailing Open-Mouth Grief (Var 9)",
+   "emotion": "crying",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 2.6,
+   "keywords": "Crying / Grief-stricken \u2014 Wailing Open-Mouth Grief (Var 9)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_keyframeface_kf_full_subject_01_s0134_sad",
+   "description": "Detached Coldness (subject_01)",
+   "emotion": "sad",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Detached Coldness (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_full_subject_01_s0169_worry",
+   "description": "Puzzled Hesitation (subject_01)",
+   "emotion": "worry",
+   "teacherEmotion": "empathetic",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Puzzled Hesitation (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_keyframeface_kf_k1_subject_04_s0457_sad",
+   "description": "Lonely Deflation \u2014 phase 1 (subject_04)",
+   "emotion": "sad",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Lonely Deflation \u2014 phase 1 (subject 04)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k2_subject_01_s0189_calm",
+   "description": "Flustered Evasion \u2014 phase 2 (subject_01)",
+   "emotion": "calm",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Flustered Evasion \u2014 phase 2 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sad_keyframeface_kf_full_subject_09_s0970_sad",
+   "description": "Subdued Grief (subject_09)",
+   "emotion": "sad",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Subdued Grief (subject 09)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k1_subject_12_s1290_calm",
+   "description": "Reflective, quiet \u2014 phase 1 (subject_12)",
+   "emotion": "calm",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Reflective, quiet \u2014 phase 1 (subject 12)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k1_subject_02_s0272_worry",
+   "description": "Guilt and False Confidence \u2014 phase 1 (subject_02)",
+   "emotion": "worry",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Guilt and False Confidence \u2014 phase 1 (subject 02)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k2_subject_01_s0169_worry",
+   "description": "Puzzled Hesitation \u2014 phase 2 (subject_01)",
+   "emotion": "worry",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Puzzled Hesitation \u2014 phase 2 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k1_subject_07_s0749_worry",
+   "description": "Fretful unease under uncertainty \u2014 phase 1 (subject_07)",
+   "emotion": "worry",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Fretful unease under uncertainty \u2014 phase 1 (subject 07)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k1_subject_04_s0481_worry",
+   "description": "Uneasy Guilt \u2014 phase 1 (subject_04)",
+   "emotion": "worry",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Uneasy Guilt \u2014 phase 1 (subject 04)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k2_subject_01_s0162_worry",
+   "description": "Conflicted Blend \u2014 phase 2 (subject_01)",
+   "emotion": "worry",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Conflicted Blend \u2014 phase 2 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k2_subject_01_s0187_worry",
+   "description": "Nervous Conformity \u2014 phase 2 (subject_01)",
+   "emotion": "worry",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Nervous Conformity \u2014 phase 2 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_shy_keyframeface_kf_k2_subject_01_s0179_shy",
+   "description": "Bashful Satisfaction \u2014 phase 2 (subject_01)",
+   "emotion": "shy",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Bashful Satisfaction \u2014 phase 2 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_shy_keyframeface_kf_k2_subject_01_s0107_shy",
+   "description": "Bashful Fluster \u2014 phase 2 (subject_01)",
+   "emotion": "shy",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Bashful Fluster \u2014 phase 2 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_shy_keyframeface_kf_k2_subject_18_s1814_shy",
+   "description": "Surprised, shy \u2014 phase 2 (subject_18)",
+   "emotion": "shy",
+   "teacherEmotion": "reassuring",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Surprised, shy \u2014 phase 2 (subject 18)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_angry_keyframeface_kf_k2_subject_01_s0174_angry",
+   "description": "Suppressed Anger \u2014 phase 2 (subject_01)",
+   "emotion": "angry",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Suppressed Anger \u2014 phase 2 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_angry_keyframeface_kf_full_subject_02_s0209_angry",
+   "description": "Indifference with Suppressed Anger (subject_02)",
+   "emotion": "angry",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Indifference with Suppressed Anger (subject 02)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_skeptical_keyframeface_kf_k1_subject_00_s0027_skeptical",
+   "description": "Secret Sarcasm \u2014 phase 1 (subject_00)",
+   "emotion": "skeptical",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Secret Sarcasm \u2014 phase 1 (subject 00)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_angry_emotalk_emotalk_rav_angry_01_01_05_02_02_01_10_hold",
+   "description": "Angry hold (etf_rav_10)",
+   "emotion": "angry",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Angry hold (etf rav 10)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_angry_keyframeface_kf_k1_subject_20_s2057_angry",
+   "description": "Angry \u2192 Suppressed \u2014 phase 1 (subject_20)",
+   "emotion": "angry",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Angry \u2192 Suppressed \u2014 phase 1 (subject 20)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_angry_emotalk_emotalk_rav_angry_01_01_05_02_02_02_15_hold",
+   "description": "Angry hold (etf_rav_15)",
+   "emotion": "angry",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Angry hold (etf rav 15)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_angry_emotalk_emotalk_rav_angry_01_01_05_02_02_01_20_hold",
+   "description": "Angry hold (etf_rav_20)",
+   "emotion": "angry",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Angry hold (etf rav 20)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_angry_emotalk_emotalk_rav_angry_01_01_05_01_01_02_02_hold",
+   "description": "Angry hold (etf_rav_02)",
+   "emotion": "angry",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Angry hold (etf rav 02)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_disgust_emotalk_emotalk_rav_disgust_01_01_07_02_02_01_04_hold",
+   "description": "Disgust hold (etf_rav_04)",
+   "emotion": "disgust",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Disgust hold (etf rav 04)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_16_disgusted_repulsed_01_wrinkled_nose_revulsion",
+   "description": "Disgusted / Repulsed \u2014 Wrinkled-Nose Revulsion",
+   "emotion": "disgusted",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 2.4,
+   "keywords": "Disgusted / Repulsed \u2014 Wrinkled-Nose Revulsion",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_16_disgusted_repulsed_02_gagging_open_mouth_disgust",
+   "description": "Disgusted / Repulsed \u2014 Gagging Open-Mouth Disgust",
+   "emotion": "disgusted",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 2.2,
+   "keywords": "Disgusted / Repulsed \u2014 Gagging Open-Mouth Disgust",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_16_disgusted_repulsed_04_asymmetric_left_lip_sneer",
+   "description": "Disgusted / Repulsed \u2014 Asymmetric Left-Lip Sneer",
+   "emotion": "disgusted",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 2.4,
+   "keywords": "Disgusted / Repulsed \u2014 Asymmetric Left-Lip Sneer",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_16_disgusted_repulsed_14_wrinkled_nose_revulsion_var_3",
+   "description": "Disgusted / Repulsed \u2014 Wrinkled-Nose Revulsion (Var 3)",
+   "emotion": "disgusted",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 2.6,
+   "keywords": "Disgusted / Repulsed \u2014 Wrinkled-Nose Revulsion (Var 3)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_16_disgusted_repulsed_16_gagging_open_mouth_disgust_var_3",
+   "description": "Disgusted / Repulsed \u2014 Gagging Open-Mouth Disgust (Var 3)",
+   "emotion": "disgusted",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 2.4,
+   "keywords": "Disgusted / Repulsed \u2014 Gagging Open-Mouth Disgust (Var 3)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_skeptical_keyframeface_kf_k1_subject_01_s0198_skeptical",
+   "description": "Sly Mockery \u2014 phase 1 (subject_01)",
+   "emotion": "skeptical",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Sly Mockery \u2014 phase 1 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_skeptical_keyframeface_kf_k1_subject_06_s0663_skeptical",
+   "description": "Secret Mockery \u2014 phase 1 (subject_06)",
+   "emotion": "skeptical",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Secret Mockery \u2014 phase 1 (subject 06)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_skeptical_keyframeface_kf_k2_subject_09_s0944_skeptical",
+   "description": "Self-mockery, Bitterness \u2014 phase 2 (subject_09)",
+   "emotion": "skeptical",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Self-mockery, Bitterness \u2014 phase 2 (subject 09)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_skeptical_keyframeface_kf_k1_subject_11_s1117_skeptical",
+   "description": "Mocking and detached \u2014 phase 1 (subject_11)",
+   "emotion": "skeptical",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Mocking and detached \u2014 phase 1 (subject 11)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_skeptical_keyframeface_kf_k3_subject_01_s0106_skeptical",
+   "description": "Post-Shock Skepticism \u2014 phase 3 (subject_01)",
+   "emotion": "skeptical",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Post-Shock Skepticism \u2014 phase 3 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k2_subject_01_s0163_worry",
+   "description": "Astonished Uncertainty \u2014 phase 2 (subject_01)",
+   "emotion": "worry",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Astonished Uncertainty \u2014 phase 2 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_skeptical_keyframeface_kf_k2_subject_03_s0338_skeptical",
+   "description": "Guarded Wariness \u2014 phase 2 (subject_03)",
+   "emotion": "skeptical",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Guarded Wariness \u2014 phase 2 (subject 03)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_disgust_emotalk_emotalk_rav_disgust_01_01_07_02_02_01_14_hold",
+   "description": "Disgust hold (etf_rav_14)",
+   "emotion": "disgust",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Disgust hold (etf rav 14)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k2_subject_07_s0749_worry",
+   "description": "Fretful unease under uncertainty \u2014 phase 2 (subject_07)",
+   "emotion": "worry",
+   "teacherEmotion": "pondering",
+   "kind": "expression",
+   "duration": 1.433,
+   "keywords": "Fretful unease under uncertainty \u2014 phase 2 (subject 07)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k1_subject_01_s0187_worry",
+   "description": "Nervous Conformity \u2014 phase 1 (subject_01)",
+   "emotion": "worry",
+   "teacherEmotion": "pondering",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Nervous Conformity \u2014 phase 1 (subject 01)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_full_subject_02_s0270_worry",
+   "description": "Unease Under Bravado (subject_02)",
+   "emotion": "worry",
+   "teacherEmotion": "pondering",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Unease Under Bravado (subject 02)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k2_subject_17_s1713_worry",
+   "description": "Surprised, hesitant \u2014 phase 2 (subject_17)",
+   "emotion": "worry",
+   "teacherEmotion": "pondering",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Surprised, hesitant \u2014 phase 2 (subject 17)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k2_subject_04_s0482_worry",
+   "description": "Tense Courtesy \u2014 phase 2 (subject_04)",
+   "emotion": "worry",
+   "teacherEmotion": "pondering",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Tense Courtesy \u2014 phase 2 (subject 04)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k1_subject_04_s0450_worry",
+   "description": "Disoriented Anxiety \u2014 phase 1 (subject_04)",
+   "emotion": "worry",
+   "teacherEmotion": "pondering",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Disoriented Anxiety \u2014 phase 1 (subject 04)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k1_subject_04_s0478_worry",
+   "description": "Testing Unease \u2014 phase 1 (subject_04)",
+   "emotion": "worry",
+   "teacherEmotion": "pondering",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Testing Unease \u2014 phase 1 (subject 04)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_fear_keyframeface_kf_k3_subject_08_s0807_fear",
+   "description": "Sudden Fright \u2014 phase 3 (subject_08)",
+   "emotion": "fear",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Sudden Fright \u2014 phase 3 (subject 08)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_fear_emotalk_emotalk_rav_fear_01_01_06_01_01_01_20_hold",
+   "description": "Fear hold (etf_rav_20)",
+   "emotion": "fear",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Fear hold (etf rav 20)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_fear_keyframeface_kf_full_subject_02_s0259_fear",
+   "description": "Extreme Fear (subject_02)",
+   "emotion": "fear",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 4.733,
+   "keywords": "Extreme Fear (subject 02)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_fear_keyframeface_kf_k1_subject_00_s0016_fear",
+   "description": "Suffocating Fear \u2014 phase 1 (subject_00)",
+   "emotion": "fear",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Suffocating Fear \u2014 phase 1 (subject 00)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_fear_keyframeface_kf_full_subject_09_s0928_fear",
+   "description": "Fear, Despair (subject_09)",
+   "emotion": "fear",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Fear, Despair (subject 09)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_fear_ravdess_mp_rav_fear_normal_01_01_06_01_01_01_20_hold",
+   "description": "Fear (ravdess_mp, rav_20)",
+   "emotion": "fear",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.268,
+   "keywords": "Fear (ravdess mp, rav 20)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_fear_ravdess_mp_rav_fear_high_01_01_06_02_01_01_08_hold",
+   "description": "Fear (ravdess_mp, rav_08)",
+   "emotion": "fear",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.268,
+   "keywords": "Fear (ravdess mp, rav 08)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_fear_keyframeface_kf_k1_subject_07_s0789_fear",
+   "description": "Frozen panic \u2014 phase 1 (subject_07)",
+   "emotion": "fear",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Frozen panic \u2014 phase 1 (subject 07)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_21_terrified_panicked_01_full_screaming_terror",
+   "description": "Terrified / Panicked \u2014 Full Screaming Terror",
+   "emotion": "terrified",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 2.3,
+   "keywords": "Terrified / Panicked \u2014 Full Screaming Terror",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_surprised_keyframeface_kf_k1_subject_06_s0604_surprised",
+   "description": "Bewilderment After Shock \u2014 phase 1 (subject_06)",
+   "emotion": "surprised",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Bewilderment After Shock \u2014 phase 1 (subject 06)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_worry_keyframeface_kf_k1_subject_07_s0727_worry",
+   "description": "Cautious alertness after shock \u2014 phase 1 (subject_07)",
+   "emotion": "worry",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Cautious alertness after shock \u2014 phase 1 (subject 07)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_surprised_emotalk_emotalk_rav_surprised_01_01_08_01_01_01_13_hold",
+   "description": "Surprised hold (etf_rav_13)",
+   "emotion": "surprised",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Surprised hold (etf rav 13)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_surprised_keyframeface_kf_k1_subject_08_s0838_surprised",
+   "description": "Hard-to-Conceal Surprise \u2014 phase 1 (subject_08)",
+   "emotion": "surprised",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Hard-to-Conceal Surprise \u2014 phase 1 (subject 08)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_surprised_emotalk_emotalk_rav_surprised_01_01_08_02_01_02_08_hold",
+   "description": "Surprised hold (etf_rav_08)",
+   "emotion": "surprised",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Surprised hold (etf rav 08)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_surprised_emotalk_emotalk_rav_surprised_01_01_08_02_01_02_04_hold",
+   "description": "Surprised hold (etf_rav_04)",
+   "emotion": "surprised",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 1.3,
+   "keywords": "Surprised hold (etf rav 04)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_23_surprised_astonished_03_ooh_realization_surprise",
+   "description": "Surprised / Astonished \u2014 Ooh Realization Surprise",
+   "emotion": "surprised",
+   "teacherEmotion": "amazed",
+   "kind": "expression",
+   "duration": 2.3,
+   "keywords": "Surprised / Astonished \u2014 Ooh Realization Surprise",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_skeptical_keyframeface_kf_full_subject_03_s0315_skeptical",
+   "description": "Skeptical Appraisal (subject_03)",
+   "emotion": "skeptical",
+   "teacherEmotion": "curious",
+   "kind": "expression",
+   "duration": 4.6,
+   "keywords": "Skeptical Appraisal (subject 03)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_surprised_keyframeface_kf_full_subject_02_s0295_surprised",
+   "description": "Shock and Confusion (subject_02)",
+   "emotion": "surprised",
+   "teacherEmotion": "curious",
+   "kind": "expression",
+   "duration": 4.6,
+   "keywords": "Shock and Confusion (subject 02)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_24_confused_puzzled_01_left_brow_up_puzzled_squint",
+   "description": "Confused / Puzzled \u2014 Left-Brow Up Puzzled Squint",
+   "emotion": "confused",
+   "teacherEmotion": "curious",
+   "kind": "expression",
+   "duration": 2.5,
+   "keywords": "Confused / Puzzled \u2014 Left-Brow Up Puzzled Squint",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_24_confused_puzzled_03_head_scratching_puzzled_pucker",
+   "description": "Confused / Puzzled \u2014 Head-Scratching Puzzled Pucker",
+   "emotion": "confused",
+   "teacherEmotion": "curious",
+   "kind": "expression",
+   "duration": 2.6,
+   "keywords": "Confused / Puzzled \u2014 Head-Scratching Puzzled Pucker",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_24_confused_puzzled_09_left_brow_up_puzzled_squint_var_3",
+   "description": "Confused / Puzzled \u2014 Left-Brow Up Puzzled Squint (Var 3)",
+   "emotion": "confused",
+   "teacherEmotion": "curious",
+   "kind": "expression",
+   "duration": 2.7,
+   "keywords": "Confused / Puzzled \u2014 Left-Brow Up Puzzled Squint (Var 3)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_skeptical_keyframeface_kf_full_subject_10_s1009_skeptical",
+   "description": "Guarded, rational (subject_10)",
+   "emotion": "skeptical",
+   "teacherEmotion": "pondering",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Guarded, rational (subject 10)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_skeptical_keyframeface_kf_full_subject_17_s1728_skeptical",
+   "description": "Defensive, calm (subject_17)",
+   "emotion": "skeptical",
+   "teacherEmotion": "pondering",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Defensive, calm (subject 17)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k2_subject_00_s0021_calm",
+   "description": "Calm Observation \u2014 phase 2 (subject_00)",
+   "emotion": "calm",
+   "teacherEmotion": "pondering",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Calm Observation \u2014 phase 2 (subject 00)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_26_skeptical_suspicious_01_left_high_brow_skeptical_arch",
+   "description": "Skeptical / Suspicious \u2014 Left High-Brow Skeptical Arch",
+   "emotion": "skeptical",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 2.5,
+   "keywords": "Skeptical / Suspicious \u2014 Left High-Brow Skeptical Arch",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_26_skeptical_suspicious_05_half_lidded_disbelief",
+   "description": "Skeptical / Suspicious \u2014 Half-Lidded Disbelief",
+   "emotion": "skeptical",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 2.6,
+   "keywords": "Skeptical / Suspicious \u2014 Half-Lidded Disbelief",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_26_skeptical_suspicious_07_raised_brow_jaw_shift_doubt",
+   "description": "Skeptical / Suspicious \u2014 Raised-Brow Jaw-Shift Doubt",
+   "emotion": "skeptical",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 2.4,
+   "keywords": "Skeptical / Suspicious \u2014 Raised-Brow Jaw-Shift Doubt",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_26_skeptical_suspicious_10_left_high_brow_skeptical_arch_mirrored",
+   "description": "Skeptical / Suspicious \u2014 Left High-Brow Skeptical Arch (Mirrored)",
+   "emotion": "skeptical",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 2.6,
+   "keywords": "Skeptical / Suspicious \u2014 Left High-Brow Skeptical Arch (Mirrored)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_26_skeptical_suspicious_12_left_high_brow_skeptical_arch_var_2",
+   "description": "Skeptical / Suspicious \u2014 Left High-Brow Skeptical Arch (Var 2)",
+   "emotion": "skeptical",
+   "teacherEmotion": "skeptical",
+   "kind": "expression",
+   "duration": 2.6,
+   "keywords": "Skeptical / Suspicious \u2014 Left High-Brow Skeptical Arch (Var 2)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sleepy_keyframeface_kf_full_subject_14_s1493_sleepy",
+   "description": "Relieved, tired (subject_14)",
+   "emotion": "sleepy",
+   "teacherEmotion": "focused",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Relieved, tired (subject 14)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_k2_subject_15_s1521_calm",
+   "description": "Negative, restrained \u2014 phase 2 (subject_15)",
+   "emotion": "calm",
+   "teacherEmotion": "focused",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Negative, restrained \u2014 phase 2 (subject 15)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_27_bored_unimpressed_01_big_slow_tired_yawn",
+   "description": "Bored / Unimpressed \u2014 Big Slow Tired Yawn",
+   "emotion": "bored",
+   "teacherEmotion": "focused",
+   "kind": "expression",
+   "duration": 3.1,
+   "keywords": "Bored / Unimpressed \u2014 Big Slow Tired Yawn",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_28_pain_agony_01_tightly_shut_eyes_wince",
+   "description": "Pain / Agony \u2014 Tightly Shut Eyes Wince",
+   "emotion": "pain",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 2.4,
+   "keywords": "Pain / Agony \u2014 Tightly Shut Eyes Wince",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_28_pain_agony_03_gritted_teeth_agony_grimace",
+   "description": "Pain / Agony \u2014 Gritted-Teeth Agony Grimace",
+   "emotion": "pain",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 2.5,
+   "keywords": "Pain / Agony \u2014 Gritted-Teeth Agony Grimace",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_28_pain_agony_05_strained_enduring_ache",
+   "description": "Pain / Agony \u2014 Strained Enduring Ache",
+   "emotion": "pain",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 2.6,
+   "keywords": "Pain / Agony \u2014 Strained Enduring Ache",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_28_pain_agony_10_tightly_shut_eyes_wince_var_9",
+   "description": "Pain / Agony \u2014 Tightly Shut Eyes Wince (Var 9)",
+   "emotion": "pain",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 2.4,
+   "keywords": "Pain / Agony \u2014 Tightly Shut Eyes Wince (Var 9)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_proc_28_pain_agony_18_asymmetric_wincing_spasm_var_2",
+   "description": "Pain / Agony \u2014 Asymmetric Wincing Spasm (Var 2)",
+   "emotion": "pain",
+   "teacherEmotion": "serious",
+   "kind": "expression",
+   "duration": 2.4,
+   "keywords": "Pain / Agony \u2014 Asymmetric Wincing Spasm (Var 2)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_sleepy_keyframeface_kf_k1_subject_11_s1194_sleepy",
+   "description": "Weary courtesy \u2014 phase 1 (subject_11)",
+   "emotion": "sleepy",
+   "teacherEmotion": "neutral",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Weary courtesy \u2014 phase 1 (subject 11)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_calm_keyframeface_kf_full_subject_17_s1710_calm",
+   "description": "Resolute, calm (subject_17)",
+   "emotion": "calm",
+   "teacherEmotion": "focused",
+   "kind": "expression",
+   "duration": 3.4,
+   "keywords": "Resolute, calm (subject 17)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_skeptical_keyframeface_kf_k1_subject_11_s1119_skeptical",
+   "description": "Skeptical focus \u2014 phase 1 (subject_11)",
+   "emotion": "skeptical",
+   "teacherEmotion": "focused",
+   "kind": "expression",
+   "duration": 1.767,
+   "keywords": "Skeptical focus \u2014 phase 1 (subject 11)",
+   "sourcing": "procedural"
+  },
+  {
+   "name": "face_angry_keyframeface_kf_full_subject_15_s1565_angry",
+   "description": "Firm, crisp (subject_15)",
+   "emotion": "angry",
+   "teacherEmotion": "focused",
+   "kind": "expression",
+   "duration": 3.7,
+   "keywords": "Firm, crisp (subject 15)",
+   "sourcing": "procedural"
+  }
+ ]
+}

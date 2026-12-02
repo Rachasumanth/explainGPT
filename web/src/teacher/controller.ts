@@ -11,6 +11,7 @@ import {
 } from 'three';
 import type { FrameInfo, StageSpot, TeacherHandle } from '../scene/api';
 import type { Emotion, Gesture, Zone } from '../lib/schema';
+import type { Intent } from './intents';
 import { loadFaceLibrary, splitClip, upperBodyBones, type FaceLibrary, type JsonFetcher, type SplitClip } from './clips';
 import {
   composeFace,
@@ -44,6 +45,22 @@ export interface GestureOptions {
   timeline?: LipTimeline;
 }
 
+/**
+ * One request for a body and/or face performance. `bodyQuery` and `faceQuery` are free text matched
+ * against clip keywords (for chat requests like "dance" or "wave"). `intent` and `emotion` are the
+ * structured fallbacks used by lesson beats. Fields are all optional, an empty request does nothing.
+ */
+export interface PerformRequest {
+  bodyQuery?: string;
+  intent?: Intent;
+  gesture?: Gesture;
+  emotion?: Emotion;
+  faceQuery?: string;
+  intensity?: number;
+  /** Loop the body clip until the next request (dance, sit), instead of playing it once. */
+  hold?: boolean;
+}
+
 export interface TeacherController {
   /** Resolves when the face clips are loaded. The body works before that. */
   readonly ready: Promise<void>;
@@ -55,6 +72,8 @@ export interface TeacherController {
   attachLip(session: LipSyncSession | null): void;
   /** Drop queued gestures and return to idle, for when the line is cancelled. */
   settle(): void;
+  /** Plays the best matching clips. Resolves with the body clip name that played, or null if none matched. */
+  perform(req: PerformRequest): Promise<string | null>;
   update(frame: Pick<FrameInfo, 'dt'>): void;
   dispose(): void;
 }
@@ -447,6 +466,15 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
       }
     },
 
+    async perform(req) {
+      // First version: structured fields only. Keyword matching over the clip library comes with the full library.
+      if (req.emotion) this.setEmotion(req.emotion);
+      if (req.gesture) {
+        this.gesture(req.gesture, { intensity: req.intensity });
+        return req.gesture;
+      }
+      return null;
+    },
     settle() {
       queue.length = 0;
       if (baseKind === 'gesture') goIdle();
