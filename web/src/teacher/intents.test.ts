@@ -121,3 +121,17 @@ describe('planGesture', () => {
     expect(plan.delayMs).toBeGreaterThanOrEqual(4000);
   });
 });
+
+describe('expression choice for a lesson emotion', () => {
+  it('never shows a sleepy or bored face for focused when an engaged clip exists', () => {
+    const face = [
+      { name: 'sleepy_full', expression: 'focused', emotion: 'sleepy' },
+      { name: 'bored_big', expression: 'focused', emotion: 'bored' },
+      { name: 'calm_k2', expression: 'focused', emotion: 'calm' },
+    ];
+    for (let i = 0; i < 40; i++) expect(pickExpression(face, 'focused', seeded(i + 3))!.name).toBe('calm_k2');
+  });
+  it('still plays a disengaged clip when it is the only one', () => {
+    expect(pickExpression([{ name: 'sleepy_full', expression: 'focused', emotion: 'sleepy' }], 'focused', seeded(2))!.name).toBe('sleepy_full');
+  });
+});

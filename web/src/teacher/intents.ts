@@ -106,10 +106,18 @@ export function createPicker(clips: () => Iterable<ClipMeta>, rng: Rng = Math.ra
 export interface FaceClipMeta {
   name: string;
   expression: string;
+  /** The raw emotion the clip was authored as, when it differs from the teacher emotion it serves. */
+  emotion?: string;
 }
 
+// Raw emotions that read as disengaged on a teacher (eyes shut, flat stare). They stay in the library for chat
+// requests such as "act sleepy", but a lesson emotion only falls back to them when nothing else fits.
+const DISENGAGED = new Set(['sleepy', 'bored']);
+
 export function pickExpression<T extends FaceClipMeta>(clips: readonly T[], emotion: string, rng: Rng, avoid?: string): T | undefined {
-  const pool = clips.filter((c) => c.expression === emotion);
+  const all = clips.filter((c) => c.expression === emotion);
+  const engaged = all.filter((c) => !DISENGAGED.has(c.emotion ?? ''));
+  const pool = engaged.length ? engaged : all;
   const options = pool.length > 1 ? pool.filter((c) => c.name !== avoid) : pool;
   return options[Math.min(options.length - 1, Math.floor(rng() * options.length))];
 }
