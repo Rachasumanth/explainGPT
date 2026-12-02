@@ -1,12 +1,11 @@
 /// <reference types="node" />
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TEMPLATE_TOPICS } from '../../lesson/template-data';
 import { createCatalogSearch, normalizeCatalog } from './entries';
 
 const dir = new URL('../../../public/models/equipment/', import.meta.url);
-const file = existsSync(new URL('catalog.v2.json', dir)) ? 'catalog.v2.json' : 'catalog.json';
-const index = createCatalogSearch(normalizeCatalog(JSON.parse(readFileSync(new URL(file, dir), 'utf8'))));
+const index = createCatalogSearch(normalizeCatalog(JSON.parse(readFileSync(new URL('catalog.json', dir), 'utf8'))));
 
 // What each built-in lesson asks for must come back as the object the lesson means, and never as a lookalike word.
 const EXPECT: Record<string, string> = {

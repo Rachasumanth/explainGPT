@@ -5,7 +5,7 @@ import { materialsOf, meshesOf, type EquipItem } from './item';
 /**
  * Runs catalog v2 actions (EC2-9, EC2-10). Authored motion is the glb clip named `act_<id>`, everything else comes from
  * the data in the entry: effects from the registry, and a clipping plane for cutaways. The common actions work on
- * any object, including v1 items that have no actions of their own.
+ * any object, including one that has no actions of its own.
  */
 
 const common = (id: string, label: string, description: string, o: Partial<ObjectAction> = {}): ObjectAction => ({

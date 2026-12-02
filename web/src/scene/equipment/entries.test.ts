@@ -7,7 +7,7 @@ const v2 = {
   actions: [{ id: 'ignite', label: 'Ignite', description: 'Lights the engine.', parts: ['part_engine'], params: {}, durationSec: 1, loop: true, reversible: true, effects: [{ id: 'flame_flicker', part: 'part_engine' }] }],
   file: 'rocket.glb', bytes: 1000,
 };
-const v1 = { id: 'rock-grey', name: 'Rock sample', family: 'rock', tags: ['rock', 'geology', 'stone'], subjects: ['earth science'], gradeBand: '3-5', nodes: ['part_stone'], effects: ['label_pop'] };
+const rock = { ...v2, id: 'rocks_minerals', name: 'Rock samples', aliases: ['rock', 'mineral'], description: 'Granite and basalt.', parts: [{ id: 'part_stone', label: 'Stone', description: 'A stone.' }], actions: [], category: 'earth_space' };
 
 describe('normalizeEntry', () => {
   it('keeps v2 fields and derives the v1 fields the old readers use', () => {
@@ -18,22 +18,16 @@ describe('normalizeEntry', () => {
     expect(e?.actions?.[0]?.id).toBe('ignite');
   });
 
-  it('lifts a v1 entry to parts and no actions', () => {
-    const e = normalizeEntry(v1);
-    expect(e?.parts).toEqual([{ id: 'part_stone', label: 'Stone', description: '' }]);
-    expect(e?.actions).toEqual([]);
-  });
-
-  it('skips rows that are neither shape', () => {
-    expect(normalizeCatalog([v2, { id: 'broken' }, null, v1])).toHaveLength(2);
+  it('skips rows that do not parse', () => {
+    expect(normalizeCatalog([v2, { id: 'broken' }, null, rock])).toHaveLength(2);
     expect(normalizeCatalog({ not: 'a list' })).toEqual([]);
   });
 });
 
 describe('catalog search over normalized entries', () => {
-  const index = createCatalogSearch(normalizeCatalog([v2, v1]));
+  const index = createCatalogSearch(normalizeCatalog([v2, rock]));
   it('finds the rocket for rocket and nothing for a word that only shares a prefix', () => {
     expect(index.search('rocket')[0]?.entry.id).toBe('rocket');
-    expect(index.search('rock').map((c) => c.entry.id)).toEqual(['rock-grey']);
+    expect(index.search('rock').map((c) => c.entry.id)).toEqual(['rocks_minerals']);
   });
 });

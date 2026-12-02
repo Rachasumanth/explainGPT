@@ -1,5 +1,5 @@
 // Catalog v2 generator: one glb per concept in tools/equipment/concepts.json that has an object module.
-// Usage: node tools/generate-objects.mjs [--only=rocket,heart]
+// Usage: node tools/generate-equipment.mjs [--only=rocket,heart]
 import { mkdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { dedup, getBounds, meshopt, prune, quantize, weld } from '@gltf-transform/functions';
@@ -7,7 +7,7 @@ import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { createIO } from './lib/gltf-io.mjs';
 import { createItem } from './equipment/kit.mjs';
 import { loadConcepts } from './equipment/concepts.mjs';
-import { actionEntry, entryV2 } from './equipment/catalog-schema.mjs';
+import { actionEntry, catalogEntry } from './equipment/catalog-schema.mjs';
 import { CATALOG_FILE, findObjectFiles, importObject, outDir } from './equipment/output.mjs';
 import { SLOT_FIT } from './equipment/display.mjs';
 
@@ -40,7 +40,7 @@ export async function buildObject(concept, file, io) {
   const seen = new Set();
   for (const p of scene.listChildren().flatMap((n) => collectParts(n))) if (!seen.has(p.id)) { seen.add(p.id); parts.push(p); }
   const actions = (mod.actions ?? []).map((a) => actionEntry.parse({ params: {}, effects: [], ...a }));
-  const entry = entryV2.parse({
+  const entry = catalogEntry.parse({
     id: concept.id,
     name: concept.name,
     aliases: concept.aliases,

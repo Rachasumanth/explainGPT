@@ -11,7 +11,7 @@ import { createPanel } from './panel';
 import { frameBox, lightStudio, loadGlb } from './studio';
 import { statsOf, type ItemStats } from './stats';
 
-const WATER_CYCLE = 'water_cycle-showcase';
+const WATER_CYCLE = 'water_cycle';
 const SLOT = 'primary' as const;
 
 export interface Detail {

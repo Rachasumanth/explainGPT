@@ -21,7 +21,7 @@ export function openEquipment(layers: LayerHost, opener: HTMLElement | null, dep
     opener,
     onClose: () => clearTimeout(retry),
     build(body) {
-      const query = h('input', { type: 'search', class: 'field', placeholder: 'Search 1,500 tools', 'aria-label': 'Search equipment', autocomplete: 'off' });
+      const query = h('input', { type: 'search', class: 'field', placeholder: 'Search objects', 'aria-label': 'Search equipment', autocomplete: 'off' });
       const search = h('div', { class: 'search' }, icon('search', 18), query);
       const examples = h('div', { class: 'examples' });
       const detail = h('div', { class: 'eq-detail', hidden: true });

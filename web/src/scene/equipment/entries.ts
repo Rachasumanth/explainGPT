@@ -34,20 +34,7 @@ const v2 = z.object({
   bytes: z.number().optional(),
 });
 
-const v1 = z.object({
-  id: z.string().min(1),
-  name: z.string(),
-  family: z.string(),
-  tags: z.array(z.string()),
-  subjects: z.array(z.string()),
-  gradeBand: z.string(),
-  nodes: z.array(z.string()),
-  effects: z.array(effectId.or(z.string()) as z.ZodType<EffectId>),
-});
-
-const humanize = (node: string) => node.replace(/^part_/, '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
-
-/** Turns a raw catalog row (v2, or a v1 row from the old variant catalog) into one shape. Returns null for a row that is neither. */
+/** Turns a raw catalog row into the runtime shape, with the fields older readers use derived. Returns null for a row that does not parse. */
 export function normalizeEntry(raw: unknown): CatalogEntry | null {
   const a = v2.safeParse(raw);
   if (a.success) {
@@ -58,16 +45,11 @@ export function normalizeEntry(raw: unknown): CatalogEntry | null {
     return {
       id: e.id, name: e.name, aliases: e.aliases, description: e.description, category: e.category, tier: e.tier,
       displayScale: e.displayScale, parts: e.parts as ObjectPart[], actions: e.actions as ObjectAction[], file: e.file, bytes: e.bytes,
-      // Derived for readers written against v1.
+      // Derived for readers that still use the older shape: family, tags, nodes and effects.
       family: e.id, tags: e.aliases, subjects: e.subjects, gradeBand: e.gradeBand, nodes: e.parts.map((p) => p.id), effects: [...effects],
     };
   }
-  const b = v1.safeParse(raw);
-  if (!b.success) return null;
-  const e = b.data;
-  return {
-    ...e, aliases: e.tags, description: '', parts: e.nodes.map((n) => ({ id: n, label: humanize(n), description: '' })), actions: [],
-  };
+  return null;
 }
 
 export function normalizeCatalog(rows: unknown): CatalogEntry[] {

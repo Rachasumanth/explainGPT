@@ -3,8 +3,8 @@ import { equipmentControlsFor } from './equipment-controls';
 
 describe('equipment controls', () => {
   it('gives the water cycle showcase Sun, Rain, Cycle and Reset', () => {
-    expect(equipmentControlsFor('water_cycle-showcase').map((c) => c.label)).toEqual(['Sun', 'Rain', 'Cycle', 'Reset']);
-    expect(equipmentControlsFor('water_cycle-showcase').map((c) => c.mode)).toEqual(['sun', 'rain', 'all', 'reset']);
+    expect(equipmentControlsFor('water_cycle').map((c) => c.label)).toEqual(['Sun', 'Rain', 'Cycle', 'Reset']);
+    expect(equipmentControlsFor('water_cycle').map((c) => c.mode)).toEqual(['sun', 'rain', 'all', 'reset']);
   });
 
   it('shows nothing for plain equipment, other water cycle variants or no item', () => {

@@ -302,7 +302,7 @@ describe('stage card (UI-14 to UI-17)', () => {
   });
 
   it('shows Sun, Rain, Cycle and Reset for the water cycle showcase and drives the diorama', () => {
-    const { host, deps, stage } = setup({ entry: { id: 'water_cycle-showcase' } });
+    const { host, deps, stage } = setup({ entry: { id: 'water_cycle' } });
     stage.refreshControls();
     const pill = host.querySelector<HTMLElement>('.controls-pill')!;
     expect(pill.hidden).toBe(false);

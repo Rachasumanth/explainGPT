@@ -1,24 +1,15 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { CatalogEntry } from '../scene/api';
+import { normalizeCatalog } from '../scene/equipment/entries';
 import { applyFilters, categoryOf, facetsFor, makeViewable, neighbour, NO_FILTERS, readFilters, readId, writeUrl } from './filter';
 
-const entries = JSON.parse(readFileSync(new URL('../../public/models/equipment/catalog.json', import.meta.url), 'utf8')) as CatalogEntry[];
+const entries = normalizeCatalog(JSON.parse(readFileSync(new URL('../../public/models/equipment/catalog.json', import.meta.url), 'utf8')));
 const v = makeViewable(entries);
 
 describe('categories', () => {
-  it('every family in the catalog has a category', async () => {
-    const other = entries.filter((e) => categoryOf(e) === 'other').map((e) => e.family);
-    expect([...new Set(other)]).toEqual([]);
-  });
-
-  it('matches the families the generator defines', async () => {
-    const path = new URL('../../../tools/equipment/families/index.mjs', import.meta.url).href;
-    const { families } = (await import(/* @vite-ignore */ path)) as { families: { id: string; category: string }[] };
-    const fromTools = Object.fromEntries(families.map((f) => [f.id, f.category]));
-    const fromViewer = Object.fromEntries(entries.map((e) => [e.family, categoryOf(e)]));
-    expect(fromViewer).toEqual(fromTools);
+  it('every entry has a category', () => {
+    expect(entries.filter((e) => categoryOf(e) === 'other').map((e) => e.id)).toEqual([]);
   });
 });
 
@@ -28,23 +19,23 @@ describe('applyFilters', () => {
   });
 
   it('combines facets with AND', () => {
-    const f = { ...NO_FILTERS, subject: 'chemistry', grade: '6-8', effect: 'bubble_rise' };
+    const f = { ...NO_FILTERS, subject: 'biology', grade: '6-8', effect: 'glow_pulse' };
     const got = applyFilters(v, f);
     expect(got.length).toBeGreaterThan(0);
-    expect(got.every((e) => e.subjects.includes('chemistry') && e.gradeBand === '6-8' && e.effects.includes('bubble_rise'))).toBe(true);
-    expect(got.length).toBe(entries.filter((e) => e.subjects.includes('chemistry') && e.gradeBand === '6-8' && e.effects.includes('bubble_rise')).length);
+    expect(got.every((e) => e.subjects.includes('biology') && e.gradeBand === '6-8' && e.effects.includes('glow_pulse'))).toBe(true);
+    expect(got.length).toBe(entries.filter((e) => e.subjects.includes('biology') && e.gradeBand === '6-8' && e.effects.includes('glow_pulse')).length);
   });
 
   it('filters by category and family', () => {
-    const cat = applyFilters(v, { ...NO_FILTERS, category: 'optics' });
+    const cat = applyFilters(v, { ...NO_FILTERS, category: 'physics' });
     expect(cat.length).toBeGreaterThan(0);
-    expect(cat.every((e) => categoryOf(e) === 'optics')).toBe(true);
-    expect(applyFilters(v, { ...NO_FILTERS, category: 'optics', family: 'beaker' })).toEqual([]);
+    expect(cat.every((e) => categoryOf(e) === 'physics')).toBe(true);
+    expect(applyFilters(v, { ...NO_FILTERS, category: 'physics', family: 'beaker' })).toEqual([]);
   });
 
   it('a query narrows the list and the best name match comes first', () => {
     const got = applyFilters(v, { ...NO_FILTERS, query: 'beaker' });
-    expect(got[0]?.family).toBe('beaker');
+    expect(got[0]?.id).toBe('beaker');
     expect(got.length).toBeLessThan(entries.length);
   });
 
@@ -56,16 +47,16 @@ describe('applyFilters', () => {
 describe('facetsFor', () => {
   it('counts add up to the catalog size for single-valued facets', () => {
     const f = facetsFor(v, NO_FILTERS);
-    for (const k of ['category', 'family', 'grade'] as const) expect(f[k].reduce((n, o) => n + o.count, 0)).toBe(1500);
+    for (const k of ['category', 'family', 'grade'] as const) expect(f[k].reduce((n, o) => n + o.count, 0)).toBe(entries.length);
   });
 
   it('orders grade bands youngest first', () => {
-    expect(facetsFor(v, NO_FILTERS).grade.map((o) => o.value)).toEqual(['K-2', '3-5', '6-8', '9-12']);
+    expect(facetsFor(v, NO_FILTERS).grade.map((o) => o.value)).toEqual(['3-5', '6-8', '9-12']);
   });
 
   it('keeps the other values of a facet visible while one is selected', () => {
     const f = facetsFor(v, { ...NO_FILTERS, grade: '6-8' });
-    expect(f.grade.length).toBe(4);
+    expect(f.grade.length).toBe(3);
     expect(f.family.every((o) => o.count > 0)).toBe(true);
   });
 });
@@ -87,8 +78,8 @@ describe('neighbour', () => {
 describe('url state', () => {
   it('round trips id and filters', () => {
     const f = { ...NO_FILTERS, query: 'water cycle', grade: '3-5', effect: 'rain_streaks' };
-    const s = writeUrl(f, 'water_cycle-showcase');
-    expect(readId(s)).toBe('water_cycle-showcase');
+    const s = writeUrl(f, 'water_cycle');
+    expect(readId(s)).toBe('water_cycle');
     expect(readFilters(s)).toEqual(f);
   });
   it('omits empty values', () => {

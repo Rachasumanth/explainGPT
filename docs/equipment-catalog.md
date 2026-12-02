@@ -1,15 +1,15 @@
 # Equipment catalog
 
-There are two catalogs in the repo while the move to catalog v2 is under way. v2 is described first. The old 1500-item variant catalog follows and is removed in one commit once v2 has more built objects than the old catalog had families (67).
+The catalog has one entry per distinct thing (a rocket, a heart, a battery), not one per size or colour. It replaced an older catalog of 1500 variants of 67 families, which was removed once more than 67 objects were built.
 
-## Catalog v2: one object per concept
+## One object per concept
 
-`tools/equipment/concepts.json` is the list of things the catalog should cover: 710 concepts, `{ id, name, aliases[], category, subjects[], tier }`, 166 of them tier 1 (hero objects). A concept becomes an object when `tools/equipment/objects/<category>/<id>.mjs` exists. Output goes to `web/public/models/equipment/` as `<id>.glb` plus `catalog.v2.json` (it is renamed `catalog.json` when the old catalog goes).
+`tools/equipment/concepts.json` is the list of things the catalog should cover: 710 concepts, `{ id, name, aliases[], category, subjects[], tier }`, 166 of them tier 1 (hero objects). A concept becomes an object when `tools/equipment/objects/<category>/<id>.mjs` exists. Output goes to `web/public/models/equipment/` as `<id>.glb` plus `catalog.json`.
 
 ```
-npm run objects -w tools                       # build every object that has a file, or --only=rocket,heart
-npm run objects:validate -w tools              # EC2-16 checks, add -- --render for contact sheets
-npm run objects:sheet -w tools                 # contact sheets into assets-src/sheets/
+npm run equipment -w tools                     # build every object that has a file, or -- --only=rocket,heart
+npm run equipment:validate -w tools            # EC2-16 checks, add -- --render for contact sheets
+npm run equipment:sheet -w tools               # contact sheets into assets-src/sheets/
 node tools/screenshot.mjs --model web/public/models/equipment/rocket.glb --out /tmp/a.png --clip=act_liftoff --time=3
 node tools/screenshot.mjs --model ... --cut=part_a,part_b --axis=z     # what the cutaway action shows
 ```
@@ -49,67 +49,27 @@ export const actions = [{ id: 'open', label: 'Open', description: '...', parts: 
 
 The viewer (`npm run viewer -w web`, port 5174) lists parts and gives a button per action. In dev builds `window.__viewer` holds `{ runtime, camera, controls }` for headless checks.
 
----
+## Water cycle controls
 
-# Old variant catalog
-
-1500 teaching tools generated from code by `tools/generate-equipment.mjs`. No downloaded meshes. Output goes to `web/public/models/equipment/`:
-
-- `<id>.glb`, one per item, under 150 KB, meshes quantised (needs `KHR_mesh_quantization`, which three.js `GLTFLoader` handles).
-- `catalog.json`, array of `{ id, name, family, tags[], subjects[], gradeBand, nodes[], effects[] }`.
-- `water_cycle.controls.json`, what the Sun / Rain / All / Reset buttons do for the hand-tuned diorama (see below).
-
-Regenerate and check:
-
-```
-npm run equipment -w tools
-npm run equipment:validate -w tools          # add -- --render to load every glb in headless three.js
-npm run equipment:sheet -w tools             # contact sheets into assets-src/sheets/
-```
-
-The generator is deterministic (seeded jitter only), so a rebuild with no code changes produces no git diff.
-
-## How it is organised
-
-- `tools/equipment/kit.mjs`: three.js primitives turned into glTF meshes plus a small PBR palette (`glass`, `steel`, `liquid:#hex`, `plastic:red`, ...).
-- `tools/equipment/families/*.mjs`: 67 families in nine categories (labware, physics, electronics, optics, biology, earth_space, math, maps_charts, dioramas).
-- `tools/equipment/expand.mjs`: turns a family's axes into variants. A family lists axes (size, liquid, fill, ...) and a `count`. Variants are picked evenly across the full product of the axes, so every axis value shows up.
-- `tools/equipment/effects.mjs`: the effect ids and the rules that fill `effects[]`.
-- `tools/equipment/fingerprint.mjs`: hash of geometry and material values. The generator and validator fail if two variants look identical.
-
-To add a family: write a `{ id, name, category, subjects, grade, tags, effects, count, axes, build(b, p, variant) }` object, add it to `families/index.mjs`, and adjust `count` somewhere so the total stays 1500. The unit tests check the total and that each family has enough axis combinations.
-
-## Conventions the web app can rely on
-
-- Origin is the centre of the base, Y up, real-world size in metres. Scale per slot at runtime.
-- Interactive parts are nodes named `part_*`. They are transform groups holding the meshes, so effects can move, scale or hide a part without touching geometry. `nodes[]` lists them.
-- `part_label` nodes carry `extras.label` with the text to show (formula, stage name). The glb has no text texture.
-- Names inside one glb are unique (`part_tube`, `part_tube_1`, ...). Repeated parts are numbered by the builder.
-- `effects[]` only contains ids from the registry: `liquid_wave`, `vapor_plume`, `rain_streaks`, `flame_flicker`, `spark_arc`, `glow_pulse`, `rotate_orbit`, `explode_parts`, `bubble_rise`, `magnet_field_lines`, `light_ray`, `wave_ripple`, `electron_flow`, `grow_scale`, `highlight_outline`, `label_pop`. Every item gets `highlight_outline` and `label_pop`, items with three or more parts get `explode_parts`.
-- `gradeBand` is one of `K-2`, `3-5`, `6-8`, `9-12`.
-
-## Water cycle showcase
-
-`water_cycle-showcase` is the hand-tuned one (the other five `water_cycle-*` entries reuse its builder with different colours and heights). Nodes: `part_sun`, `part_sun_rays`, `part_ocean`, `part_ocean_waves`, `part_land`, `part_mountain_rock`, `part_snow_cap`, `part_river`, `part_tree` (x6), `part_evaporation`, `part_cloud_0`, `part_cloud_1`, `part_cloud_rain`, `part_rain`, and four stage signs `part_label_*`.
-
-`water_cycle.controls.json` lists, for each button, which nodes to show, which to dim, which effect to run on which node and a caption. Reset clears everything. The web side still has to implement the buttons and the effects registry.
+`water_cycle` is the object behind the Sun / Rain / Cycle / Reset buttons in the classroom. `water_cycle.controls.json` is written by its object file and lists, for each button, which parts to show, which to dim, which effect to run on which part and a caption. The part names (`part_sun`, `part_evaporation`, `part_cloud_0`, `part_rain`, `part_river`, ...) are what the controls and the built-in lessons point at, so keep them if you change the model.
 
 ## Viewer
 
-A standalone page for checking the 1500 items without the classroom or the backend:
+A standalone page for checking the objects without the classroom or the backend:
 
 ```
 npm run viewer -w web      # http://localhost:5174
 ```
 
-- Left: search (same index the classroom uses) and filters for category, family, subject, grade band and effect. The category is not in `catalog.json`, so the viewer maps the family to it with `web/src/viewer/family-categories.json`. A test compares that map with `tools/equipment/families`; regenerate the JSON if you add a family.
-- Grid: windowed cards, thumbnails from one offscreen WebGL context, kept as `ImageBitmap`s in an LRU of 300.
-- Detail (`?id=<id>`, Left/Right arrows step through the filtered list, Esc closes): orbit view, file size, triangle count, bounds in metres, node list (hover or click highlights the node) and one toggle per effect. Effects, explode, spin and the water cycle buttons run through `createEquipment` from `web/src/scene/equipment`, so they are the classroom code, not a copy.
-- Check all: loads every item of the filtered list four at a time and reports load failures, nodes missing from the file or from the catalog entry, files over 150 KB and empty geometry. "Download report" saves the JSON.
+- Left: a filter box and filters for category, subject, grade band and effect. The box uses the prefix-friendly index in `web/src/scene/equipment/catalog.ts`, so half a word still narrows the grid. The classroom does not use that index, it uses the head noun search.
+- Grid: windowed cards, one per object, thumbnails from one offscreen WebGL context, kept as `ImageBitmap`s in an LRU of 300.
+- Detail (`?id=<id>`, Left/Right arrows step through the filtered list, Esc closes): orbit view, file size, triangle count, bounds, a list of parts (hover or click highlights the part and targets the next common action), one button per action (looping and reversible ones are switches) and one toggle per effect. Everything runs through `createEquipment` from `web/src/scene/equipment`, so it is the classroom code, not a copy.
+- Check all: loads every object of the filtered list four at a time and reports load failures, parts missing from the file or from the catalog entry, and empty geometry. "Download report" saves the JSON.
 
 ## Known limits
 
-- Some variants differ only slightly (a coil angle, a pupil size, which slice is shaded). They pass the identical-geometry check but are not obviously different at thumbnail size.
-- Labels are boxes with text in `extras`, not rendered text.
-- Shapes are stylised. Continents on the globe and map panel are coarse polygons.
-- `quantize` is lossy at 14 bits for positions, fine at this scale, and normals are 8 bit.
+- Text is built from a small stroke font (capitals, digits and a few symbols), so lower case shows as capitals.
+- Decals are small baked PNGs of stripes, grids and checks. There are no photographic textures.
+- Cutaways clip a shell with a plane, so the cut edge of a shell has no thickness.
+- `quantize` is lossy at 14 bits for positions and normals are 8 bit.
+- 71 of 710 concepts are built. The rest need an object file.

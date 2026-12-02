@@ -22,4 +22,4 @@ Details: [character-rig.md](character-rig.md), [equipment-catalog.md](equipment-
 
 Headless rendering (`tools/screenshot.mjs`, contact sheets) needs Chrome's shared libraries. On Ubuntu: `sudo apt-get install libatk1.0-0 libatk-bridge2.0-0 libxdamage1 libasound2t64 libatspi2.0-0 libcups2t64 libcairo2 libpango-1.0-0 libgbm1 libnss3 libxkbcommon0 libxcomposite1 libxfixes3 libxrandr2`.
 
-Size budget: teacher.glb 3.9 MB, classroom.glb 3.4 MB, body clips 5.3 MB (loaded on demand), equipment 150 KB max each. The scene download target is 25 MB.
+Size budget: teacher.glb 3.9 MB, classroom.glb 3.4 MB, body clips 5.3 MB (loaded on demand), equipment 400 KB max for a hero object and 200 KB for the rest. The scene download target is 25 MB.

@@ -2,8 +2,7 @@ import type { CatalogEntry } from '../scene/api';
 import { normalizeCatalog } from '../scene/equipment/entries';
 
 // Looser than the generator's strict schema on purpose: the viewer has to show a broken entry, not refuse to start.
-// The v2 file sits next to the old variant catalog until that is removed. The first file wins on a repeated id.
-const FILES = ['catalog.v2.json', 'catalog.json'];
+const FILES = ['catalog.json'];
 
 export async function loadCatalog(modelsUrl: string): Promise<CatalogEntry[]> {
   const lists = await Promise.all(FILES.map(async (file) => {

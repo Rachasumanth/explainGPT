@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import { actionEntry, COMMON_ACTIONS, entryV2 } from '../equipment/catalog-schema.mjs';
+import { actionEntry, COMMON_ACTIONS, catalogEntry } from '../equipment/catalog-schema.mjs';
 import { loadConcepts } from '../equipment/concepts.mjs';
 import { layout } from '../equipment/font.mjs';
 import { createItem } from '../equipment/kit.mjs';
 import { findObjectFiles, objectsDir } from '../equipment/output.mjs';
-import { buildObject, displayScaleFor } from '../generate-objects.mjs';
+import { buildObject, displayScaleFor } from '../generate-equipment.mjs';
 import { createIO } from '../lib/gltf-io.mjs';
-import { checkConcepts } from '../validate-objects.mjs';
+import { checkConcepts } from '../validate-equipment.mjs';
 
 const concepts = loadConcepts();
 
@@ -92,7 +92,7 @@ describe('catalog schema v2', () => {
     expect(ids.sort()).toEqual([...COMMON_ACTIONS].sort());
   });
   it('requires a one sentence description and a part list on an entry', () => {
-    expect(entryV2.safeParse({ id: 'x' }).success).toBe(false);
+    expect(catalogEntry.safeParse({ id: 'x' }).success).toBe(false);
   });
 });
 

@@ -1,11 +1,11 @@
 // Checks catalog v2 against the concept list and the glb files (EC2-1 to EC2-16).
-// Usage: node tools/validate-objects.mjs [--render]
+// Usage: node tools/validate-equipment.mjs [--render]
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { getBounds } from '@gltf-transform/functions';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { catalogSchemaV2 } from './equipment/catalog-schema.mjs';
+import { catalogSchema } from './equipment/catalog-schema.mjs';
 import { loadConcepts } from './equipment/concepts.mjs';
 import { fingerprint } from './equipment/fingerprint.mjs';
 import { CATALOG_FILE, TIER_MAX_BYTES, outDir } from './equipment/output.mjs';
@@ -43,8 +43,8 @@ async function main() {
   const byId = new Map(concepts.map((c) => [c.id, c]));
 
   const file = join(outDir, CATALOG_FILE);
-  if (!existsSync(file)) { fail(`${CATALOG_FILE} is missing, run npm run objects -w tools`); return report(concepts, []); }
-  const parsed = catalogSchemaV2.safeParse(JSON.parse(readFileSync(file, 'utf8')));
+  if (!existsSync(file)) { fail(`${CATALOG_FILE} is missing, run npm run equipment -w tools`); return report(concepts, []); }
+  const parsed = catalogSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
   if (!parsed.success) {
     for (const i of parsed.error.issues.slice(0, 10)) fail(`${CATALOG_FILE} ${i.path.join('.')}: ${i.message}`);
     return report(concepts, []);

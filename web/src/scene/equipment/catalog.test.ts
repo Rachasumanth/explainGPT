@@ -2,10 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EFFECT_IDS } from '../../lib/schema';
-import type { CatalogEntry } from '../api';
 import { buildIndex, stem, tokenize } from './catalog';
+import { normalizeCatalog } from './entries';
 
-const entries = JSON.parse(readFileSync(new URL('../../../public/models/equipment/catalog.json', import.meta.url), 'utf8')) as CatalogEntry[];
+// The viewer's filter box keeps this prefix-friendly index, so typing half a word still narrows the grid.
+const entries = normalizeCatalog(JSON.parse(readFileSync(new URL('../../../public/models/equipment/catalog.json', import.meta.url), 'utf8')));
 const index = buildIndex(entries);
 const top = (q: string) => index.search(q, 1)[0];
 
@@ -24,47 +25,26 @@ describe('tokenizing', () => {
 });
 
 describe('catalog file', () => {
-  it('has 1500 unique ids and only known effect ids', () => {
-    expect(entries).toHaveLength(1500);
-    expect(new Set(entries.map((e) => e.id)).size).toBe(1500);
+  it('has unique ids, parts, and only known effect ids', () => {
+    expect(entries.length).toBeGreaterThan(67);
+    expect(new Set(entries.map((e) => e.id)).size).toBe(entries.length);
     const known = new Set<string>(EFFECT_IDS);
-    for (const e of entries) for (const f of e.effects) expect(known.has(f)).toBe(true);
+    for (const e of entries) {
+      expect(e.parts?.length).toBeGreaterThan(2);
+      for (const f of e.effects) expect(known.has(f)).toBe(true);
+      for (const a of e.actions ?? []) for (const fx of a.effects ?? []) expect(known.has(fx.id)).toBe(true);
+    }
   });
 });
 
-describe('search', () => {
-  it('finds the hand-tuned water cycle diorama for "water cycle"', () => {
-    expect(top('water cycle')?.id).toBe('water_cycle-showcase');
-  });
-
-  it.each([
-    ['beaker', 'beaker'],
-    ['bunsen burner', 'bunsen_burner'],
-    ['magnet', 'magnet'],
-    ['microscope', 'microscope'],
-    ['prism', 'prism'],
-    ['battery', 'battery'],
-    ['circuit', 'circuit_board'],
-    ['pendulum', 'pendulum'],
-    ['solar system', 'solar_system'],
-    ['globe', 'globe'],
-    ['volcano', 'volcano'],
-    ['DNA helix', 'dna_helix'],
-    ['heart', 'heart'],
-    ['plant cell', 'cell_model'],
-    ['lens', 'lens'],
-    ['inclined plane', 'inclined_plane'],
-  ])('"%s" gives the %s family', (query, family) => {
-    expect(top(query)?.family).toBe(family);
+describe('viewer filter index', () => {
+  it.each([['water cycle', 'water_cycle'], ['heart', 'heart'], ['battery', 'battery'], ['microscope', 'microscope'], ['volcano', 'volcano'], ['plant cell', 'plant_cell'], ['prism', 'prism'], ['solar system', 'solar_system']])('"%s" gives %s', (query, id) => {
+    expect(top(query)?.id).toBe(id);
   });
 
   it('handles plurals and filler words', () => {
-    expect(top('the magnets')?.family).toBe('magnet');
-    expect(top('a model of the heart')?.family).toBe('heart');
-  });
-
-  it('uses every word: "copper sulfate beaker" prefers that liquid', () => {
-    expect(top('copper sulfate beaker')?.id).toContain('copper_sulfate');
+    expect(top('the batteries')?.id).toBe('battery');
+    expect(top('a model of the heart')?.id).toBe('heart');
   });
 
   it('returns nothing for gibberish or an empty query', () => {
@@ -73,12 +53,8 @@ describe('search', () => {
     expect(index.search('the of')).toEqual([]);
   });
 
-  it('respects the limit and orders by score', () => {
-    const r = index.search('beaker', 3);
-    expect(r).toHaveLength(3);
-  });
-
-  it('is stable: same query, same answer', () => {
-    expect(index.search('lever', 5).map((e) => e.id)).toEqual(index.search('lever', 5).map((e) => e.id));
+  it('respects the limit and is stable', () => {
+    expect(index.search('cell', 2)).toHaveLength(2);
+    expect(index.search('lens', 5).map((e) => e.id)).toEqual(index.search('lens', 5).map((e) => e.id));
   });
 });

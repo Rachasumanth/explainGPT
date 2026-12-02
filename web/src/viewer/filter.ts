@@ -1,6 +1,5 @@
 import type { CatalogEntry } from '../scene/api';
 import { buildIndex, type CatalogIndex } from '../scene/equipment/catalog';
-import familyCategories from './family-categories.json';
 
 export interface Filters {
   query: string;
@@ -15,10 +14,8 @@ export const NO_FILTERS: Filters = { query: '', category: '', family: '', subjec
 
 export const GRADE_ORDER = ['K-2', '3-5', '6-8', '9-12'];
 
-/** v2 entries carry their category. v1 entries have none (their schema is strict), so the viewer maps the family to it. */
 export function categoryOf(entry: CatalogEntry): string {
-  if (entry.category) return entry.category;
-  return (familyCategories as Record<string, string>)[entry.family] ?? 'other';
+  return entry.category || 'other';
 }
 
 export interface Viewable {

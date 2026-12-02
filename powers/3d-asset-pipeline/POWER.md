@@ -12,7 +12,7 @@ Activates on requests about glb or gltf files, generating equipment models, conv
 The scripts live in `tools/` at the repo root and are plain node (`.mjs`), so this power adds instructions, not new code. It needs the explainGPT repo layout: `tools/`, `web/public/`, `docs/asset-licenses.md`.
 
 ## What it does
-- **Equipment:** `npm run equipment -w tools` builds 1500 glbs and `catalog.json` from parametric families. `npm run equipment:validate -w tools` checks size, ids, nodes and schema.
+- **Equipment:** `npm run equipment -w tools` builds one glb per concept in `tools/equipment/concepts.json` plus `catalog.json`, from the object files in `tools/equipment/objects/`. `npm run equipment:validate -w tools` checks the concept list, sizes, parts, actions and schema.
 - **Models:** `npm run convert:character -w tools`, `npm run convert:classroom -w tools`.
 - **Animation:** `npm run anim:download -w tools`, `npm run anim:retarget -w tools`, `node tools/face/generate.mjs`.
 - **Checks:** `npm test -w tools`, `npm run equipment:sheet -w tools`, `npm run anim:sheet -w tools`.

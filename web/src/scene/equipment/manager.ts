@@ -27,9 +27,8 @@ export interface EquipmentOptions {
 }
 
 const MAX_EFFECTS = 12;
-// The v2 catalog sits next to the old one until the old variant files are removed. The first file wins on a repeated id.
-const CATALOG_FILES = ['catalog.v2.json', 'catalog.json'];
-const SHOWCASES = ['water_cycle', 'water_cycle-showcase'];
+const CATALOG_FILES = ['catalog.json'];
+const SHOWCASES = ['water_cycle'];
 
 export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
   const { anchors, modelsUrl, loader } = opts;

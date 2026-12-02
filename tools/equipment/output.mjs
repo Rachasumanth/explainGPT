@@ -5,8 +5,7 @@ import { dirname } from 'node:path';
 import { modelsOut } from '../lib/paths.mjs';
 
 export const outDir = join(modelsOut, 'equipment');
-// The v2 catalog lives next to the old one until the old variant files are removed.
-export const CATALOG_FILE = 'catalog.v2.json';
+export const CATALOG_FILE = 'catalog.json';
 export const TIER_MAX_BYTES = { 1: 400 * 1024, 2: 200 * 1024 };
 
 const here = dirname(fileURLToPath(import.meta.url));
