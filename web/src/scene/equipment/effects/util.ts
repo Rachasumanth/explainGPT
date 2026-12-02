@@ -9,6 +9,8 @@ export interface EffectCtx {
   targets: Object3D[];
   /** Local-space box of the targets, or of the whole model. */
   box: Box3;
+  /** Options from the catalog action that started the effect. `scale` multiplies particle sizes and speeds, `down` points a flame downwards. */
+  params: Record<string, unknown>;
 }
 
 export interface EffectDef {
@@ -18,7 +20,7 @@ export interface EffectDef {
   create(ctx: EffectCtx): { update(dt: number, time: number): void; dispose(): void };
 }
 
-export function resolveCtx(item: EquipItem, node: string | undefined, pattern: RegExp | undefined): EffectCtx | null {
+export function resolveCtx(item: EquipItem, node: string | undefined, pattern: RegExp | undefined, params: Record<string, unknown> = {}): EffectCtx | null {
   let targets: Object3D[] = [];
   if (node) {
     const named = item.parts.get(node);
@@ -30,7 +32,13 @@ export function resolveCtx(item: EquipItem, node: string | undefined, pattern: R
   const box = new Box3();
   if (targets.length === 0) box.copy(item.bounds);
   else for (const t of targets) box.union(boxOf(item, t));
-  return { item, node, targets, box };
+  return { item, node, targets, box, params };
+}
+
+/** Size of the thing an effect plays on, scaled by the action's `scale` param. */
+export function effectSize(ctx: EffectCtx): number {
+  const k = ctx.params.scale;
+  return ctx.item.size * (typeof k === 'number' && k > 0 ? k : 1);
 }
 
 export function randomIn(box: Box3, out: Vector3): Vector3 {

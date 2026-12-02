@@ -1,5 +1,5 @@
 import {
-  Box3, Group, Material, Mesh, MeshStandardMaterial, Object3D, Vector3,
+  AnimationClip, AnimationMixer, Box3, Group, Material, Mesh, MeshStandardMaterial, Object3D, Quaternion, Vector3,
 } from 'three';
 import type { CatalogEntry, SlotName } from '../api';
 
@@ -30,6 +30,11 @@ export interface EquipItem {
   fit: number;
   intro: number;
   matStates: Map<Material, MatState>;
+  /** Authored animations of the glb by name (`act_<id>`), played by the action runner. */
+  clips: Map<string, AnimationClip>;
+  mixer: AnimationMixer;
+  /** Rest transform of every node a clip drives, so a reset can put them back. */
+  rest: Map<Object3D, { p: Vector3; q: Quaternion; s: Vector3 }>;
 }
 
 export function targetsByName(item: EquipItem, pattern: RegExp): Object3D[] {
@@ -68,7 +73,7 @@ export function fitScale(size: Vector3): number {
   return Math.min(SLOT_FIT.footprint / foot, SLOT_FIT.height / Math.max(size.y, 1e-4));
 }
 
-export function createItem(slot: SlotName, entry: CatalogEntry, source: Object3D, at: Vector3): EquipItem {
+export function createItem(slot: SlotName, entry: CatalogEntry, source: Object3D, at: Vector3, animations: readonly AnimationClip[] = []): EquipItem {
   const model = source.clone(true);
   // Materials are shared between clones of one glb. Effects tint and fade them, so each item gets its own.
   const cloned = new Map<Material, Material>();
@@ -91,18 +96,37 @@ export function createItem(slot: SlotName, entry: CatalogEntry, source: Object3D
   model.updateMatrixWorld(true);
   const bounds = new Box3().setFromObject(model);
   const partBounds = new Map<string, Box3>();
-  for (const [name, obj] of parts) partBounds.set(name, new Box3().setFromObject(obj));
+  for (const [name, obj] of parts) {
+    // A part that starts collapsed (a flame that only exists after ignition) is measured at full size, so effects have a box to work with.
+    const collapsed: { n: Object3D; s: Vector3 }[] = [];
+    for (let n: Object3D | null = obj; n && n !== model; n = n.parent) if (Math.min(n.scale.x, n.scale.y, n.scale.z) < 0.01) collapsed.push({ n, s: n.scale.clone() });
+    for (const c of collapsed) c.n.scale.set(1, 1, 1);
+    if (collapsed.length) model.updateMatrixWorld(true);
+    partBounds.set(name, new Box3().setFromObject(obj));
+    for (const c of collapsed) c.n.scale.copy(c.s);
+    if (collapsed.length) model.updateMatrixWorld(true);
+  }
   const dims = bounds.getSize(new Vector3());
 
   const holder = new Group();
   holder.name = `equipment_${slot}`;
   holder.add(model);
   holder.position.copy(at);
-  const fit = fitScale(dims);
+  // The catalog states the factor for real-size models (a rocket, a cell). Without it the item is fitted to the slot.
+  const fit = entry.displayScale && entry.displayScale > 0 ? entry.displayScale : fitScale(dims);
   holder.scale.setScalar(fit * 0.01);
 
   const matStates = new Map<Material, MatState>();
   for (const m of cloned.values()) matStates.set(m, { material: m, opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite });
+
+  const clips = new Map(animations.map((c) => [c.name, c]));
+  const rest = new Map<Object3D, { p: Vector3; q: Quaternion; s: Vector3 }>();
+  for (const clip of clips.values()) {
+    for (const track of clip.tracks) {
+      const node = model.getObjectByName(track.name.slice(0, track.name.lastIndexOf('.')));
+      if (node && !rest.has(node)) rest.set(node, { p: node.position.clone(), q: node.quaternion.clone(), s: node.scale.clone() });
+    }
+  }
 
   return {
     slot, entry, holder, model, parts, bounds, partBounds,
@@ -113,12 +137,17 @@ export function createItem(slot: SlotName, entry: CatalogEntry, source: Object3D
     fit,
     intro: 0,
     matStates,
+    clips,
+    mixer: new AnimationMixer(model),
+    rest,
   };
 }
 
 export function disposeItem(item: EquipItem) {
   for (const e of item.effects.values()) e.dispose();
   item.effects.clear();
+  item.mixer.stopAllAction();
+  item.mixer.uncacheRoot(item.model);
   item.holder.removeFromParent();
   // Geometry is shared with the cached glb, only the cloned materials are ours.
   for (const m of item.matStates.keys()) m.dispose();

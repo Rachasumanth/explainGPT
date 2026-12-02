@@ -1,7 +1,9 @@
 import { Group, MathUtils, Object3D, Raycaster, Vector2, Vector3, type Camera, type Mesh } from 'three';
+import type { AnimationClip } from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import type { CameraPreset, CatalogEntry, EffectId, EquipmentApi, PickEvent, SceneAnchors, ShownEquipment, SlotName } from '../api';
-import { buildIndex, type CatalogIndex } from './catalog';
+import type { CameraPreset, CatalogEntry, EffectId, EquipmentApi, ObjectAction, ObjectPart, PickEvent, SceneAnchors, ShownEquipment, SlotName } from '../api';
+import { createActionRunner, type ActionRunner } from './actions';
+import { createCatalogSearch, normalizeCatalog } from './entries';
 import { EFFECTS, resolveCtx } from './effects';
 import { createItem, disposeItem, type EquipItem } from './item';
 import { easeOutBack } from './effects/util';
@@ -25,30 +27,41 @@ export interface EquipmentOptions {
 }
 
 const MAX_EFFECTS = 12;
-const SHOWCASE = 'water_cycle-showcase';
+// The v2 catalog sits next to the old one until the old variant files are removed. The first file wins on a repeated id.
+const CATALOG_FILES = ['catalog.v2.json', 'catalog.json'];
+const SHOWCASES = ['water_cycle', 'water_cycle-showcase'];
 
 export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
   const { anchors, modelsUrl, loader } = opts;
   const group = new Group();
   group.name = 'equipment';
 
-  let index: CatalogIndex | null = null;
-  const ready = fetch(`${modelsUrl}/equipment/catalog.json`)
-    .then((r) => { if (!r.ok) throw new Error(`catalog ${r.status}`); return r.json() as Promise<CatalogEntry[]>; })
-    .then((entries) => { index = buildIndex(entries); })
+  let index: ReturnType<typeof createCatalogSearch> | null = null;
+  const fetchCatalog = (file: string): Promise<CatalogEntry[]> => fetch(`${modelsUrl}/equipment/${file}`)
+    .then((r) => (r.ok ? r.json() : []))
+    .then(normalizeCatalog)
+    .catch(() => []);
+  const ready = Promise.all(CATALOG_FILES.map(fetchCatalog))
+    .then((lists) => {
+      const seen = new Set<string>();
+      const entries = lists.flat().filter((e) => (seen.has(e.id) ? false : (seen.add(e.id), true)));
+      if (!entries.length) throw new Error('no entries');
+      index = createCatalogSearch(entries);
+    })
     .catch((e) => { console.warn('equipment catalog unavailable:', e instanceof Error ? e.message : e); });
 
   const items: Partial<Record<SlotName, EquipItem>> = {};
   // Bumped on every show/reset of a slot, so a slow load that was replaced in the meantime is dropped.
   const tickets: Record<SlotName, number> = { primary: 0, secondary: 0 };
-  const cache = new Map<string, Promise<Object3D>>();
+  const cache = new Map<string, Promise<{ scene: Object3D; animations: AnimationClip[] }>>();
+  const runners = new Map<EquipItem, ActionRunner>();
   const wcState = new Map<EquipItem, WaterCycleState>();
   let controls: Promise<WaterCycleControls | null> | null = null;
 
-  const load = (id: string): Promise<Object3D> => {
+  const load = (id: string) => {
     let p = cache.get(id);
     if (!p) {
-      p = loader.loadAsync(`${modelsUrl}/equipment/${id}.glb`).then((g) => g.scene);
+      p = loader.loadAsync(`${modelsUrl}/equipment/${id}.glb`).then((g) => ({ scene: g.scene, animations: g.animations }));
       p.catch(() => cache.delete(id));
       cache.set(id, p);
     }
@@ -63,7 +76,16 @@ export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
     if (e) { e.dispose(); item.effects.delete(key); }
   }
 
-  function startEffect(item: EquipItem, id: EffectId, node: string | undefined): boolean {
+  /** Stops effects whose key is `<id>:<node>`, for one node or all of them. */
+  function stopMatching(item: EquipItem, id: string, node?: string): boolean {
+    let any = false;
+    for (const k of [...item.effects.keys()]) {
+      if (k.startsWith(`${id}:`) && (!node || k.endsWith(`:${node}`))) { stopEffect(item, k); any = true; }
+    }
+    return any;
+  }
+
+  function startEffect(item: EquipItem, id: EffectId, node: string | undefined, params: Record<string, unknown> = {}): boolean {
     const key = `${id}:${node ?? ''}`;
     if (item.effects.has(key)) return true;
     if (id === 'explode_parts') {
@@ -74,7 +96,7 @@ export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
     const def = EFFECTS[id];
     if (!def) return false;
     if (item.effects.size >= MAX_EFFECTS) return false;
-    const ctx = resolveCtx(item, node, def.pattern);
+    const ctx = resolveCtx(item, node, def.pattern, params);
     if (!ctx) return false;
     try {
       item.effects.set(key, def.create(ctx));
@@ -87,7 +109,7 @@ export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
 
   async function showEntry(entry: CatalogEntry, slot: SlotName): Promise<ShownEquipment | null> {
     const ticket = ++tickets[slot];
-    let source: Object3D;
+    let source: { scene: Object3D; animations: AnimationClip[] };
     try {
       source = await load(entry.id);
     } catch (e) {
@@ -96,8 +118,13 @@ export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
     }
     if (ticket !== tickets[slot]) return null;
     removeSlot(slot);
-    const item = createItem(slot, entry, source, anchors.slots[slot]);
+    const item = createItem(slot, entry, source.scene, anchors.slots[slot], source.animations);
     items[slot] = item;
+    runners.set(item, createActionRunner(item, {
+      startEffect: (id, node, params) => startEffect(item, id, node, params),
+      stopEffects: (prefix, node) => stopMatching(item, prefix, node),
+      stopAllEffects: () => { for (const k of [...item.effects.keys()]) stopEffect(item, k); },
+    }));
     group.add(item.holder);
     item.holder.updateWorldMatrix(true, true);
     return { slot, entry };
@@ -107,6 +134,8 @@ export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
     const item = items[slot];
     if (!item) return;
     wcState.delete(item);
+    runners.get(item)?.dispose();
+    runners.delete(item);
     disposeItem(item);
     delete items[slot];
   }
@@ -119,7 +148,7 @@ export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
     item.holder.updateWorldMatrix(true, true);
     const names = [...item.parts.keys()];
     // Only top-level parts move. A part inside another part rides along with its parent.
-    const top = names.filter((n) => { for (let o = item.parts.get(n)?.parent; o && o !== item.model; o = o.parent) if (o.name.startsWith('part_')) return false; return true; });
+    const top = names.filter((n) => { if (item.parts.get(n)?.userData.fixed) return false; for (let o = item.parts.get(n)?.parent; o && o !== item.model; o = o.parent) if (o.name.startsWith('part_')) return false; return true; });
     const centre = item.bounds.getCenter(new Vector3());
     const dist = item.size * 0.55;
     data = top.map((name, i) => {
@@ -142,10 +171,10 @@ export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
   return {
     group,
     ready,
-    search: (q, limit) => index?.search(q, limit) ?? [],
+    search: (q, limit) => index?.search(q, limit ?? 5).map((c) => c.entry) ?? [],
     async show(query, slot = 'primary') {
       await ready;
-      const entry = index?.search(query, 1)[0];
+      const entry = index?.search(query, 1)[0]?.entry;
       return entry ? showEntry(entry, slot) : null;
     },
     async showById(id, slot = 'primary') {
@@ -191,6 +220,25 @@ export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
       const item = slotItem(slot);
       return item ? { slot: item.slot, entry: item.entry } : null;
     },
+    parts(slot): ObjectPart[] {
+      return slotItem(slot)?.entry.parts ?? [];
+    },
+    actions(slot): ObjectAction[] {
+      const item = slotItem(slot);
+      return (item && runners.get(item)?.list()) || [];
+    },
+    async act(slot, actionId, o = {}) {
+      const item = items[slot];
+      const runner = item && runners.get(item);
+      if (!runner) return false;
+      try {
+        return await runner.run(actionId, o);
+      } catch (e) {
+        // A broken action must not stop the lesson (EC2-11).
+        console.warn(`action ${actionId} failed:`, e instanceof Error ? e.message : e);
+        return false;
+      }
+    },
     worldPosition(o = {}) {
       const item = slotItem(o.slot);
       if (!item) return null;
@@ -202,13 +250,15 @@ export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
     waterCycle(mode) {
       void (async () => {
         await ready;
-        let item = [items.primary, items.secondary].find((i) => i?.entry.id === SHOWCASE);
+        let item = [items.primary, items.secondary].find((i) => i && SHOWCASES.includes(i.entry.id));
         if (!item) {
           if (mode === 'reset') return;
-          await showEntry(index?.get(SHOWCASE) as CatalogEntry, 'primary');
+          const entry = SHOWCASES.map((id) => index?.get(id)).find((e): e is CatalogEntry => !!e);
+          if (!entry) return;
+          await showEntry(entry, 'primary');
           item = items.primary;
         }
-        if (!item || item.entry.id !== SHOWCASE) return;
+        if (!item || !SHOWCASES.includes(item.entry.id)) return;
         controls ??= fetch(`${modelsUrl}/equipment/water_cycle.controls.json`).then((r) => (r.ok ? (r.json() as Promise<WaterCycleControls>) : null)).catch(() => null);
         const c = await controls;
         const m = c?.modes[mode];
@@ -237,6 +287,7 @@ export function createEquipment(opts: EquipmentOptions): EquipmentRuntime {
           if (Math.abs(ex.current - ex.target) <= 1e-3) ex.current = ex.target;
           for (const d of explodeParts(item)) d.part.position.copy(d.rest).addScaledVector(d.offset, ex.current);
         }
+        runners.get(item)?.update(dt);
         for (const e of item.effects.values()) e.update(dt, time);
       }
     },

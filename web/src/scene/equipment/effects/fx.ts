@@ -5,11 +5,11 @@ import {
 import { createEmitter } from '../particles';
 import { materialsOf, meshesOf, boxOf, targetsByName } from '../item';
 import { flameMotion } from './motion';
-import { ACCENT, easeOutBack, randomIn, softTexture, type EffectCtx, type EffectDef } from './util';
+import { ACCENT, easeOutBack, effectSize, randomIn, softTexture, type EffectCtx, type EffectDef } from './util';
 
 const v = new Vector3();
 
-const S = (ctx: EffectCtx) => ctx.item.size;
+const S = effectSize;
 
 export const vaporPlume: EffectDef = {
   pattern: /evaporation|liquid|ocean|water|barrel|crater/,
@@ -88,13 +88,15 @@ export const flameFlicker: EffectDef = {
     const cx = (box.min.x + box.max.x) / 2;
     const cz = (box.min.z + box.max.z) / 2;
     const radius = Math.min(box.max.x - box.min.x, box.max.z - box.min.z) * 0.18;
+    // A rocket plume leaves the top of its box and runs downwards.
+    const dir = ctx.params.down === true ? -1 : 1;
     const mk = (color: string, size: [number, number], rise: number, life: [number, number], count: number, r: number) => createEmitter({
       count, color, blending: 'add', grow: 0.35, size, life,
       spawn(p, vel) {
         const a = Math.random() * Math.PI * 2;
         const rr = Math.random() * r;
         p.set(cx + Math.cos(a) * rr, box.max.y, cz + Math.sin(a) * rr);
-        vel.set((Math.random() - 0.5) * s * 0.03, s * rise * (0.7 + Math.random() * 0.6), (Math.random() - 0.5) * s * 0.03);
+        vel.set((Math.random() - 0.5) * s * 0.03, dir * s * rise * (0.7 + Math.random() * 0.6), (Math.random() - 0.5) * s * 0.03);
       },
     });
     const outer = mk('#ff7a1a', [s * 0.1, s * 0.17], 0.22, [0.35, 0.7], 26, radius);

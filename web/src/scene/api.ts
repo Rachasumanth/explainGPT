@@ -100,12 +100,24 @@ export interface BoardApi {
 export interface CatalogEntry {
   id: string;
   name: string;
+  /** Catalog v1 fields. For v2 entries the loader derives them (`nodes` from the parts, `effects` from the actions), so existing readers keep working. */
   family: string;
   tags: string[];
   subjects: string[];
   gradeBand: string;
   nodes: string[];
   effects: EffectId[];
+  /** Catalog v2 fields (EC2-12). v1 entries get empty actions and parts derived from `nodes`. */
+  aliases?: string[];
+  description?: string;
+  category?: string;
+  tier?: 1 | 2;
+  /** Scale that shows the real-size glb at a readable size on the table. */
+  displayScale?: number;
+  parts?: ObjectPart[];
+  actions?: ObjectAction[];
+  file?: string;
+  bytes?: number;
 }
 
 export interface ShownEquipment {
@@ -123,6 +135,8 @@ export interface ObjectAction {
   durationSec: number;
   loop: boolean;
   reversible: boolean;
+  /** Parametric effects from the effect registry that start with the action. */
+  effects?: { id: EffectId; part?: string; params?: Record<string, unknown> }[];
 }
 
 export interface ObjectPart {

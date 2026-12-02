@@ -2,6 +2,7 @@ import {
   ACESFilmicToneMapping, Clock, Color, Fog, Object3D, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import type { ClassroomScene, CreateSceneOptions, FrameInfo, PickEvent } from './api';
 import { createBoard } from './board/board';
 import { createCameraDirector } from './camera';
@@ -26,6 +27,8 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
+  // Cutaways clip the skin of an object with a plane on its materials.
+  renderer.localClippingEnabled = true;
   renderer.shadowMap.enabled = true;
   container.appendChild(renderer.domElement);
   renderer.domElement.style.display = 'block';
@@ -56,7 +59,8 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
   const ro = new ResizeObserver(resize);
   ro.observe(container);
 
-  const loader = new GLTFLoader();
+  // Equipment glbs are meshopt compressed, the teacher and classroom are not.
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const lights = createLighting(scene, anchors, layout.anchors.window.direction);
 
   const [classroom, teacher] = await Promise.all([
