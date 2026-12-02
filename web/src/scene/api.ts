@@ -147,6 +147,11 @@ export interface EquipmentApi {
   worldPosition(opts?: { slot?: SlotName; node?: string }): Vector3 | null;
   /** The water cycle diorama buttons (Sun / Rain / All / Reset) from water_cycle.controls.json. */
   waterCycle(mode: 'sun' | 'rain' | 'all' | 'reset'): void;
+  /** Catalog v2: parts and actions of the object in a slot, empty when the slot is empty. */
+  parts?(slot?: SlotName): ObjectPart[];
+  actions?(slot?: SlotName): ObjectAction[];
+  /** Catalog v2: runs an action. Unknown actions or parts resolve false instead of throwing. */
+  act?(slot: SlotName, actionId: string, opts?: { part?: string; params?: Record<string, unknown> }): Promise<boolean>;
 }
 
 export interface CameraApi {
