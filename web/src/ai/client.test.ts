@@ -3,6 +3,7 @@ import { createLocalAuth, type Auth } from './auth';
 import { createAiClient } from './client';
 import { createSessionSync } from './sessions';
 import { templateById } from '../lesson/templates';
+import { beatResponse, CLOUD_IMAGE, FIXTURE_META, outlineResponse, WATER_OUTLINE } from '../director/fixtures';
 
 const meta = { provider: 'groq', model: 'm', latencyMs: 800, totalMs: 900, usage: { totalTokens: 1200 }, fallbackFrom: [{ provider: 'google', reason: 'http 429' }] };
 const lesson = templateById('gravity')!;
@@ -38,6 +39,56 @@ describe('ai client', () => {
     const r = await make(f as unknown as typeof fetch).doubt(doubtReq);
     expect(r.ok && r.answer.answer).toBe('Because mass.');
     expect((f.mock.calls[0] as unknown as [string])[0]).toBe('https://api.example/api/doubt');
+  });
+
+  it('asks for the outline and validates it', async () => {
+    const f = vi.fn(async () => reply(200, outlineResponse()));
+    const r = await make(f as unknown as typeof fetch).outline('water cycle', 'grade 6');
+    expect(r.ok && r.outline.beats).toHaveLength(WATER_OUTLINE.beats.length);
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.example/api/lesson/outline');
+    expect(JSON.parse(init.body as string)).toEqual({ topic: 'water cycle', level: 'grade 6' });
+  });
+
+  it('asks for one beat with the outline and returns its direction, photo and meta', async () => {
+    const f = vi.fn(async () => reply(200, beatResponse(2)));
+    const r = await make(f as unknown as typeof fetch).beat({ topic: 'water cycle', outline: WATER_OUTLINE, index: 2 });
+    expect(r.ok && r.direction.lines.length).toBeGreaterThan(0);
+    expect(r.ok && r.image).toMatchObject({ author: 'Ada Lovelace', provider: 'unsplash' });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.example/api/lesson/beat');
+    expect(JSON.parse(init.body as string)).toMatchObject({ topic: 'water cycle', index: 2 });
+  });
+
+  it('drops a photo from a host that is not on the allow list but keeps the beat (SEC-602)', async () => {
+    const evil = { ...beatResponse(2), image: { ...CLOUD_IMAGE, url: 'https://evil.example/x.jpg' } };
+    const http = { ...beatResponse(2), image: { ...CLOUD_IMAGE, url: 'http://images.unsplash.com/x.jpg' } };
+    for (const body of [evil, http]) {
+      const r = await make((async () => reply(200, body)) as unknown as typeof fetch).beat({ topic: 't', outline: WATER_OUTLINE, index: 2 });
+      expect(r.ok && r.image).toBeUndefined();
+      expect(r.ok && r.direction.title).toBeTruthy();
+    }
+  });
+
+  it('accepts a beat without a photo', async () => {
+    const r = await make((async () => reply(200, beatResponse(0))) as unknown as typeof fetch).beat({ topic: 't', outline: WATER_OUTLINE, index: 0 });
+    expect(r.ok && r.image).toBeUndefined();
+  });
+
+  it('rejects a beat answer with a direction that has no lines', async () => {
+    const bad = { ...beatResponse(0), direction: { ...beatResponse(0).direction, lines: [] } };
+    const r = await make((async () => reply(200, bad)) as unknown as typeof fetch).beat({ topic: 't', outline: WATER_OUTLINE, index: 0 });
+    expect(!r.ok && r.error.kind).toBe('invalid_response');
+  });
+
+  it('asks the doubt route for a direction and flattens it for the lesson machine', async () => {
+    const direction = { slide: { layout: 'bullets', title: 'Why', bullets: ['Warm air rises'] }, lines: [{ text: 'Warm air is lighter.', emotion: 'happy', gesture: 'explain' }, { text: 'So it rises.', emotion: 'curious', gesture: 'point_board' }] };
+    const f = vi.fn(async () => reply(200, { direction, meta: FIXTURE_META }));
+    const r = await make(f as unknown as typeof fetch).doubt({ ...doubtReq, objectId: 'water_cycle-showcase' });
+    expect(r.ok && r.answer).toMatchObject({ answer: 'Warm air is lighter. So it rises.', emotion: 'happy', gesture: 'explain', followUpSlide: { title: 'Why' } });
+    expect(r.ok && r.direction?.lines).toHaveLength(2);
+    const body = JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
+    expect(body).toMatchObject({ mode: 'direction', objectId: 'water_cycle-showcase', question: 'why?' });
   });
 
   it('calls the chat route and validates the reply and its action', async () => {

@@ -14,6 +14,18 @@ import {
 } from '../lib/schema';
 import type { Auth } from './auth';
 import { API_TIMEOUT_MS } from './config';
+import {
+  BeatResponseSchema,
+  DoubtDirectionResponseSchema,
+  OutlineResponseSchema,
+  safeImage,
+  type BeatDirection,
+  type BeatRequest,
+  type BoardImage,
+  type DirectorMeta,
+  type DoubtDirection,
+  type Outline,
+} from './direction-api';
 
 export type FailureKind =
   | 'timeout'
@@ -43,7 +55,15 @@ export interface AiClientOptions {
 
 export interface AiClient {
   lesson(topic: string, level?: string): Promise<Result<{ lesson: Lesson; meta: ResponseMeta }>>;
-  doubt(req: DoubtRequest): Promise<Result<{ answer: DoubtAnswer; meta: ResponseMeta }>>;
+  /** The planner agent: the whole lesson at a glance, fast. */
+  outline(topic: string, level?: string): Promise<Result<{ outline: Outline; meta: DirectorMeta }>>;
+  /** One directed beat of an outline. The browser asks for several at once. */
+  beat(req: BeatRequest): Promise<Result<{ direction: BeatDirection; image?: BoardImage; meta: DirectorMeta }>>;
+  /**
+   * `objectId` is the object on the table, so the answer can act on it. `direction` is set when the backend answered
+   * with a directed answer, `answer` is always filled from it.
+   */
+  doubt(req: DoubtRequest & { objectId?: string }): Promise<Result<{ answer: DoubtAnswer; direction?: DoubtDirection; meta: ResponseMeta }>>;
   chat(req: ChatBody): Promise<Result<{ reply: ChatReply; meta: ResponseMeta }>>;
   putSession(id: string, body: SessionBody): Promise<Result<{ updatedAt?: number }>>;
   getSession(id: string): Promise<Result<{ session: SessionBody }>>;
@@ -51,6 +71,19 @@ export interface AiClient {
 
 function fail(error: AiFailure): { ok: false; error: AiFailure } {
   return { ok: false, error };
+}
+
+const DoubtAnyResponse = z.union([DoubtDirectionResponseSchema, DoubtResponseSchema]);
+
+/** The doubt state of the lesson machine holds a plain answer, so a directed answer is flattened for it. */
+export function answerFromDirection(d: DoubtDirection): DoubtAnswer {
+  const first = d.lines[0]!;
+  return {
+    answer: d.lines.map((l) => l.text).join(' '),
+    emotion: first.emotion,
+    gesture: first.gesture,
+    followUpSlide: d.slide,
+  };
 }
 
 const SaveAck = z.object({ sessionId: z.string().optional(), updatedAt: z.number().optional() });
@@ -131,9 +164,20 @@ export function createAiClient(opts: AiClientOptions): AiClient {
       const r = await call('POST', '/api/lesson', { topic, ...(level ? { level } : {}) }, LessonResponseSchema);
       return r.ok ? { ok: true, lesson: r.data.lesson, meta: r.data.meta } : r;
     },
+    async outline(topic, level) {
+      const r = await call('POST', '/api/lesson/outline', { topic, ...(level ? { level } : {}) }, OutlineResponseSchema);
+      return r.ok ? { ok: true, outline: r.data.outline, meta: r.data.meta } : r;
+    },
+    async beat(req) {
+      const r = await call('POST', '/api/lesson/beat', req, BeatResponseSchema);
+      return r.ok ? { ok: true, direction: r.data.direction, image: safeImage(r.data.image), meta: r.data.meta } : r;
+    },
     async doubt(req) {
-      const r = await call('POST', '/api/doubt', req, DoubtResponseSchema);
-      return r.ok ? { ok: true, answer: r.data.answer, meta: r.data.meta } : r;
+      const r = await call('POST', '/api/doubt', { ...req, mode: 'direction' }, DoubtAnyResponse);
+      if (!r.ok) return r;
+      const d = r.data;
+      if ('direction' in d) return { ok: true, answer: answerFromDirection(d.direction), direction: d.direction, meta: d.meta };
+      return { ok: true, answer: d.answer, meta: d.meta };
     },
     async chat(req) {
       const r = await call('POST', '/api/chat', req, ChatResponseSchema);
