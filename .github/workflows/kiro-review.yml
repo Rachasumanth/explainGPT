@@ -1,0 +1,84 @@
+name: Kiro review
+
+# Read-only review of every pull request against .kiro/specs and .kiro/steering.
+# Needs the repository secret KIRO_API_KEY. Pull requests from forks never receive secrets,
+# so the job skips them instead of failing.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: kiro-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write   # only used by the final step that posts the review comment
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}
+      BASE_REF: ${{ github.base_ref }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check that the API key is configured
+        id: key
+        run: |
+          if [ -z "$KIRO_API_KEY" ]; then
+            echo "KIRO_API_KEY is not set, skipping the review."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.present == 'true'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.present == 'true'
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.key.outputs.present == 'true'
+        run: npm ci --ignore-scripts
+
+      - name: Install Kiro CLI
+        if: steps.key.outputs.present == 'true'
+        run: |
+          curl -fsSL https://cli.kiro.dev/install | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Run the reviewer agent (read-only)
+        if: steps.key.outputs.present == 'true'
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          # The reviewer agent has no write tool and its shell rules only allow git read commands,
+          # typecheck, tests and the repo check scripts. Only read tools are trusted here.
+          kiro-cli chat --v3 --no-interactive \
+            --agent reviewer \
+            --trust-tools=read_file,grep_search \
+            "Use the pr-review skill. Review the changes between origin/${BASE_REF} and HEAD (git diff origin/${BASE_REF}...HEAD) against .kiro/specs and .kiro/steering. List findings by severity with file and line. Name the EARS clause id when a requirement is broken. If nothing is wrong, say so in one line." \
+            > review.md
+          # Drop terminal colour codes so the comment reads cleanly.
+          sed -i 's/\x1b\[[0-9;]*[A-Za-z]//g' review.md
+          test -s review.md
+
+      - name: Post the review as a comment
+        if: steps.key.outputs.present == 'true'
+        run: |
+          {
+            echo "### Kiro review"
+            echo
+            cat review.md
+          } > comment.md
+          gh pr comment "$PR_NUMBER" --body-file comment.md --edit-last --create-if-none
