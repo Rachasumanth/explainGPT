@@ -28,7 +28,10 @@ Checks: `npm run typecheck && npm test`. One real provider call: `RUN_LIVE=1 npm
 | `POST /api/lesson` | JWT | body `{ topic, level? }`, returns `{ lesson, meta }` |
 | `POST /api/doubt` | JWT | body has `question`, `topic`, `beat`, optional `spokenChars`, `target`, `history`. Returns `{ answer, meta }` |
 | `POST /api/chat` | JWT | body `{ message, target?, history? }`, returns `{ reply: { text, action?, suggestions }, meta }`. `action` holds optional `bodyQuery`, `faceQuery`, `emotion`, `camera`, `lighting`, `hold`, `startLesson`. Same limits as doubt, counted under its own scope |
-| `GET /api/media?q=` | JWT | Wikimedia Commons search, free licenses only, hosts allow-listed |
+| `POST /api/lesson/outline` | JWT | body `{ topic, level? }`, returns `{ outline, meta }`. One planner call. Counts as one lesson. Never 502: when the planner fails it returns a template outline and `meta.usedRules` is true |
+| `POST /api/lesson/beat` | JWT | body `{ topic, level?, outline, index }`, returns `{ index, direction, image, meta }`. Object finder, beat director, validation, photo lookup. Never 502, falls back to a rule based direction |
+| `POST /api/doubt` with `mode: "direction"` | JWT | the old doubt body plus `mode: "direction"` and optional `objectId`, returns `{ direction, meta }` with 1 to 3 lines, an optional slide and no lighting |
+| `GET /api/media?q=` | JWT | returns `{ image }`, a `BoardImage` or `null`. Unsplash first, Wikimedia Commons second, hosts allow-listed, cached 24 h |
 | `GET/PUT /api/sessions/{id}` | JWT | stored under the caller's identity, 30 day TTL |
 | `/guest/api/...` | IAM | same routes for anonymous visitors |
 
@@ -48,14 +51,46 @@ Errors are `{ error, message }`. A failed cascade returns `502` with `error: "al
 answering provider took, `totalMs` includes failed attempts before it, `fallbackFrom` lists them as
 `{ provider, reason }`.
 
+## Director routes
+
+Lessons are directed by small agents, each one cascade call (code in `backend/src/director/`, contract in `lib/direction.ts`):
+
+| Agent | Tier | Does |
+|---|---|---|
+| planner | fast | topic to `Outline` (3 to 8 beats). Falls back to a template outline |
+| object finder | fast | picks one id from up to 8 catalog candidates, or none. No candidates means no call. Falls back to none |
+| beat director | strong | outline beat plus the chosen object's parts and actions to a `BeatDirection`. Falls back to rules |
+| doubt | fast | short direction for an interruption. No rules fallback, a failure is a 502 |
+
+`validate.ts` is the one place model output is checked against the shot, lighting, emotion and gesture lists and the object's manifest. Unknown values are dropped and counted. If it dropped more than half of a beat's cues, the beat is asked once more with the problems listed. Every agent call has an 8 s budget, and a beat stops starting calls when 1.5 s of its 26 s are left. One beat is at most finder, director and one retry.
+
+Rate limits: the outline counts one lesson in the `lesson` scope. Beats have their own `beat` scope with 8 times the lesson budget, so one outline pays for up to 8 beats. Doubts use the `doubt` scope as before.
+
+`meta` has the old fields for the agent that wrote the words, `agents[]` with one entry per call (`source` is `model`, `rules` or `skipped`, `provider` is `rules` when the fallback answered) and `usedRules`.
+
+Model tiers: `providers/model-routing.ts` maps tier and provider to a model (groq 20b for fast, 120b for strong, other providers keep their normal model). Override with `AGENT_MODELS`, for example `{"fast":{"groq":"openai/gpt-oss-20b"},"strong":{"google":"gemini-3-flash-preview"}}`.
+
+Catalog: `director/catalog.ts` uses `lib/catalog-search.ts`. The deployed bundle has no catalog v2 data yet, so object beats are board only there. The dev server loads `web/public/models/equipment/catalog.json` or `catalog.v2.json` when it has entries with `parts` and `actions`.
+
+## Board images
+
+`GET /api/media?q=` and the beat route resolve a query to a `BoardImage` in `lib/media.ts`.
+
+- Unsplash search uses only the access keys in `UNSPLASH_ACCESS_KEYS` (comma separated, in `.env.local` or the secret). Keys rotate round robin, a key that answers 403 or 429 cools down for 10 minutes, a 401 for an hour.
+- The result is the first landscape photo that is not flagged and whose description, alt text or tags share a stem with the query. The `urls.regular` link is hotlinked. `author`, `authorUrl` and `sourceUrl` carry the `utm_source=explaingpt&utm_medium=referral` parameters.
+- Each use calls the photo's `download_location` once, as the Unsplash guidelines ask. On the demo tier that call counts against the 50 requests per hour per key, so a fresh photo costs two requests and a cached one costs one.
+- No match, no keys or a rejected key falls back to Wikimedia Commons (free licenses only). Its `author` reads "Artist, license".
+- Results, and misses (for an hour), are cached for 24 h: memory locally, the `MediaCache` DynamoDB table in the cloud.
+- Allowed hosts: `images.unsplash.com` and `upload.wikimedia.org` for images, `unsplash.com` and `commons.wikimedia.org` for pages.
+
 ## Provider cascade
 
 Order comes from `PROVIDER_ORDER`, default `groq,google,mistral,nvidia,openrouter,cohere,cloudflare`.
 Providers without keys are skipped. Cloudflare also needs `CLOUDFLARE_ACCOUNT_ID`.
 
 - Keys rotate round robin inside a provider. State is per process, so each Lambda container has its own.
-- 429, 5xx, timeouts: key cools down 2 min. 401/403: 5 min. A 429 or auth failure tries one more key of the same provider, anything else moves to the next provider.
-- Each attempt times out at 12 s. The whole cascade stops at 26 s because API Gateway cuts off at 30 s.
+- 429: the key cools down 2 min and one more key of the same provider is tried. 401/403: 5 min, same. A timeout, a 5xx or a 404 cools every key of that provider for 2 min and moves to the next provider.
+- Each attempt times out at 12 s. The whole cascade stops at 26 s because API Gateway cuts off at 30 s. Agent calls pass their own limits (6 s per attempt, 8 s per call).
 - If the output does not parse or fails the schema, the same provider gets one retry with the error attached. After that it counts as a failure.
 - Failure reasons are status codes only (`http 429`, `timeout`, `invalid output`). Provider response bodies are never logged or returned.
 
@@ -64,7 +99,7 @@ Default models (checked against each provider's model list endpoint on 2026-12-0
 | Provider | Model |
 |---|---|
 | groq | `openai/gpt-oss-120b` |
-| google | `gemini-2.5-flash` |
+| google | `gemini-2.5-flash` (answers 404 for new keys, set `GOOGLE_AI_MODEL` or use the director tiers, which use `gemini-3-flash-preview` and `gemini-3.1-flash-lite`) |
 | mistral | `mistral-small-latest` |
 | nvidia | `nvidia/nemotron-3.5-lightning-30b-a3b` |
 | openrouter | `google/gemma-4-31b-it:free` |
@@ -89,7 +124,7 @@ object using the same names as `.env.example`:
 aws secretsmanager put-secret-value --secret-id explaingpt/providers --secret-string file://providers.json
 ```
 
-Keep `providers.json` outside the repo. The `ai` function is the only one allowed to read it and it reads it once per cold start.
+Keep `providers.json` outside the repo. Add `UNSPLASH_ACCESS_KEYS` to the same JSON. The `ai` and `media` functions read it once per cold start. The media function needs it for the Unsplash keys, and IAM cannot read only part of a secret, so it can read the provider keys too. Splitting the Unsplash keys into their own secret would fix that.
 
 Things worth knowing:
 

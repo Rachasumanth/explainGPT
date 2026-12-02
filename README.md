@@ -6,7 +6,7 @@ A browser app where a 3D teacher explains any topic in a virtual classroom. You 
 
 ```
 web/      Vite + TypeScript + Three.js app: classroom scene, teacher, lesson state machine, HUD
-backend/  Lambda handlers (Node 20): /api/lesson, /api/doubt, /api/media, /api/sessions, provider cascade
+backend/  Lambda handlers (Node 20): /api/lesson, /api/lesson/outline, /api/lesson/beat, /api/doubt, /api/media, /api/sessions, provider cascade
 infra/    AWS CDK v2 stack: Cognito, API Gateway, Lambda, DynamoDB, Secrets Manager, S3 + CloudFront
 tools/    node scripts that generate everything in web/public: equipment, converted models, animation clips
 docs/     backend notes, rig and animation pipeline, equipment catalog, asset licenses
