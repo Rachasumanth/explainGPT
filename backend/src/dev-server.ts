@@ -21,26 +21,42 @@ const { MAX_BODY_BYTES } = await import('./lib/http');
 type ApiEvent = import('./lib/http').ApiEvent;
 
 const { createCatalogPort, loadCatalogFile } = await import('./director/catalog');
-const { existsSync } = await import('node:fs');
+const { existsSync, statSync } = await import('node:fs');
 const { resolve } = await import('node:path');
 
 const PORT = Number(process.env.PORT ?? 8787);
 const ALLOWED_ORIGINS = new Set(['http://localhost:5173']);
 
 // Catalog v2 entries (parts and actions) for the director. Until the deployed bundle has them, only the dev server looks.
+// The file is re-read when it changes, so objects generated while the server runs reach the director without a restart.
 function devCatalog() {
   const dir = resolve(import.meta.dirname, '../../web/public/models/equipment');
-  for (const name of ['catalog.json', 'catalog.v2.json']) {
-    const file = resolve(dir, name);
-    if (!existsSync(file)) continue;
-    const entries = loadCatalogFile(file);
-    if (entries.length) {
-      console.log(`catalog for the director: ${entries.length} entries from ${name}`);
-      return createCatalogPort(entries);
-    }
+  const file = ['catalog.json', 'catalog.v2.json'].map((name) => resolve(dir, name)).find((f) => existsSync(f));
+  if (!file) {
+    console.log('catalog for the director: none with parts and actions, object beats are board only');
+    return undefined;
   }
-  console.log('catalog for the director: none with parts and actions, object beats are board only');
-  return undefined;
+  let mtime = -1;
+  let port = createCatalogPort([]);
+  const current = () => {
+    const m = statSync(file).mtimeMs;
+    if (m !== mtime) {
+      mtime = m;
+      try {
+        const entries = loadCatalogFile(file);
+        port = createCatalogPort(entries);
+        console.log(`catalog for the director: ${entries.length} entries from ${file.split('/').pop()}`);
+      } catch (err) {
+        console.log(`catalog for the director: could not read ${file.split('/').pop()}, keeping the previous one (${err instanceof Error ? err.name : 'error'})`);
+      }
+    }
+    return port;
+  };
+  current();
+  return {
+    candidates: (query: string) => current().candidates(query),
+    entry: (id: string) => current().entry(id),
+  } satisfies ReturnType<typeof createCatalogPort>;
 }
 
 const deps = createDeps(process.env, { catalog: devCatalog() });
