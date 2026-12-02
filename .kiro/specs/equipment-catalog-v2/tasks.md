@@ -1,0 +1,11 @@
+# Catalog v2 tasks
+- [ ] concepts.json with at least 500 concepts and tiers, every template-lesson object included
+- [ ] kit upgrades: bevel, lathe, extrude, tube, text, decals, material presets
+- [ ] tier 1 objects (120+) with interior parts and authored actions
+- [ ] tier 2 objects
+- [ ] catalog schema v2, generator, validator rules per tier
+- [ ] web action runtime and `equipment.act/parts/actions`
+- [ ] shared catalog search with the no-match rule
+- [ ] viewer: parts and actions panel
+- [ ] remove the old variant catalog
+- [ ] contact sheets of every object, checked by eye

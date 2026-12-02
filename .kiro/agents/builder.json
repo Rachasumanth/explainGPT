@@ -95,7 +95,10 @@
           "python3 *",
           "bash voice/*",
           "curl -s*localhost*",
-          "curl -s*127.0.0.1*"
+          "curl -s*127.0.0.1*",
+          "curl -s*api.unsplash.com*",
+          "git push origin main",
+          "git push"
         ],
         "exclude": [
           "npm publish*",
@@ -105,9 +108,7 @@
       },
       {
         "capability": "shell",
-        "match": [
-          "git push*"
-        ],
+        "match": [],
         "effect": "ask"
       },
       {

@@ -1,0 +1,6 @@
+# Director system design
+- Backend: `backend/src/director/` with `planner.ts`, `object-finder.ts`, `beat-director.ts`, `validate.ts`, `rules.ts` (rule-based fallback direction), `prompts.ts`. Each agent is one cascade call with a schema from `lib/direction.ts`.
+- API: `POST /api/lesson/outline` (returns outline + meta, fast) and `POST /api/lesson/beat` (one beat: outline beat + lesson context -> `BeatDirection` + resolved object id + board image + meta). The browser asks for beats in parallel (3 at a time). This works with API Gateway (no streaming needed) and lets beat 1 start early. `POST /api/doubt` returns a `BeatDirection` too. The old `/api/lesson` stays until the web app no longer uses it.
+- Model routing per agent through a small `AGENT_MODELS` table in env (fast: groq gpt-oss-20b / gemini flash-lite; strong: groq gpt-oss-120b / gemini flash), falling back through the cascade order.
+- Web: `web/src/director/` with `timeline.ts` (turns a BeatDirection into timed cues on the speech clock), `camera-operator.ts` (DS-11 to DS-14 rules, pure + tests), `performer.ts` (DS-15), and the lesson director calls these instead of driving teacher, board, camera and equipment directly.
+- Infra: two new routes with the same throttles and the ai Lambda, covered by the stack test.
