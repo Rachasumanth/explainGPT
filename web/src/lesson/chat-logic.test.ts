@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { LIGHTING_PRESETS } from '../lib/direction';
 import { CAMERA_SHOTS, ChatReplySchema, LIGHTING_MOODS } from '../lib/schema';
 import { afterAnswer, afterBeat, afterLesson, starterChips } from './suggestions';
 import { LIBRARY_SUBJECTS, libraryGroups, libraryLesson } from './library';
+import { MOOD_PRESET } from './lighting-moods';
 import { isLessonRequest, lessonTopic } from './request-kind';
 import { CHAT_OFFLINE_REPLY, localStarterReply, STARTERS } from './starters';
-import { LIGHTING, easeExposure } from './lighting-moods';
-import { EMOTIONS } from '../lib/schema';
 import { templateById } from './templates';
 
 describe('starter cards', () => {
@@ -127,22 +127,10 @@ describe('lesson library', () => {
 });
 
 describe('lighting moods', () => {
-  it('defines every mood the chat route may return, with real emotions and sane exposure', () => {
-    for (const mood of LIGHTING_MOODS) {
-      expect(EMOTIONS).toContain(LIGHTING[mood].tintFrom);
-      expect(LIGHTING[mood].exposure).toBeGreaterThan(0.5);
-      expect(LIGHTING[mood].exposure).toBeLessThan(1.3);
-    }
-    expect(LIGHTING.cozy.exposure).toBeLessThan(LIGHTING.neutral.exposure);
-    expect(LIGHTING.bright.exposure).toBeGreaterThan(LIGHTING.neutral.exposure);
-  });
-
-  it('eases toward the target and lands on it', () => {
-    let v = 1;
-    for (let i = 0; i < 400; i++) v = easeExposure(v, 0.78, 1 / 60);
-    expect(v).toBe(0.78);
-    expect(easeExposure(1, 0.78, 1 / 60)).toBeLessThan(1);
-    expect(easeExposure(1, 0.78, 1 / 60)).toBeGreaterThan(0.78);
+  it('maps every mood the chat route may return to a preset of the lighting rig', () => {
+    for (const mood of LIGHTING_MOODS) expect(LIGHTING_PRESETS).toContain(MOOD_PRESET[mood]);
+    expect(MOOD_PRESET.cozy).toBe('cozy_evening');
+    expect(new Set(Object.values(MOOD_PRESET)).size).toBe(LIGHTING_MOODS.length);
   });
 
   it('knows every camera shot the chat route may return', async () => {

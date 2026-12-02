@@ -6,7 +6,7 @@ import { createThreadStore } from './ai/sessions';
 import { createSpeech } from './audio/speech';
 import { createChatSession } from './lesson/chat-session';
 import { createDirector, type Director } from './lesson/director';
-import { easeExposure, LIGHTING } from './lesson/lighting-moods';
+import { MOOD_PRESET } from './lesson/lighting-moods';
 import type { ClassroomScene } from './scene/api';
 import { createTeacherController, type LookTarget } from './teacher/controller';
 import { modeForShot, modeForTab, presetFor, type CameraMode } from './ui/camera-mode';
@@ -70,13 +70,6 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
   const teacher = createTeacherController({ teacher: scene.teacher, zones: scene.zones, targets });
   const offFrame = scene.onFrame((f) => teacher.update(f));
 
-  // Lighting moods: the scene rig knows emotion tints only, so the exposure is eased here to make a mood readable.
-  let exposureTarget = scene.renderer.toneMappingExposure;
-  const offLight = scene.onFrame(({ dt }) => {
-    const r = scene.renderer;
-    if (r.toneMappingExposure !== exposureTarget) r.toneMappingExposure = easeExposure(r.toneMappingExposure, exposureTarget, dt);
-  });
-
   // Camera: Auto lets the director choose, every other mode holds one camera until Auto is picked again.
   let mode: CameraMode = { kind: 'auto' };
   const showMode = (next: CameraMode) => {
@@ -103,11 +96,7 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
     sessions: { save: async () => { chat.persist(); return 'remote'; } },
     cameraAuto: () => mode.kind === 'auto',
     speechRate: () => prefs.get().rate,
-    setLighting(moodName) {
-      const l = LIGHTING[moodName];
-      scene.setMood(l.tintFrom);
-      exposureTarget = l.exposure;
-    },
+    setLighting: (mood) => scene.setLighting(MOOD_PRESET[mood]),
     onCameraShot: (shot) => showMode(modeForShot(shot)),
   });
   chat = createChatSession({ director, ai, threads });
@@ -216,7 +205,6 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
     director,
     dispose() {
       offFrame();
-      offLight();
       offPick();
       offDirector();
       offChat();
