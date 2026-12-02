@@ -1,5 +1,6 @@
 {
-  "source": "SK_MechanicGirl_03.fbx",
+  "source": "SK_MechanicGirl_AllPartsTogether.fbx",
+  "hair": "short",
   "head": "SK_MECHANICGIRL_HEAD",
   "meshes": {
     "SK_MECHANICGIRL_LASHES": [
