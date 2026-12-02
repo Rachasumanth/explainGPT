@@ -93,3 +93,34 @@ export function spin(T, axis, turns = 1, dir = 1, steps = 8) {
 export function pipe(points, r, { seg = 24, radial = 12 } = {}) {
   return G.sweep(points, r, { seg, radial });
 }
+
+/** Arrow from a to b as one merged geometry: shaft plus cone head. */
+export function arrow(a, b, r = 0.12) {
+  const t = along(a, b);
+  const head = Math.min(t.len * 0.4, r * 6);
+  const dir = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).normalize();
+  const mid = (len, off) => [a[0] + dir.x * off, a[1] + dir.y * off, a[2] + dir.z * off];
+  const shaft = rod(a, mid(0, t.len - head), r, 8);
+  const tip = along(mid(0, t.len - head), b);
+  return G.merge([shaft, G.at(G.cone(r * 2.4, head, 12), { p: tip.p, r: tip.r })]);
+}
+
+/** Water surface and river bed in a box, centred on x=0. Returns the part. */
+export function river(b, parent, { w, d, y = 2, bed = 0 }) {
+  const part = b.part('river', parent, { label: 'River', info: 'Water the bridge crosses. The span has to clear it so boats can pass and floods do not touch the deck.', fixed: true });
+  b.add(part, G.box(w, y - bed, d), b.std('#6f5a3f', { rough: 1, name: 'river_bed' }), { p: [0, (y + bed) / 2 - 0.05, 0] });
+  b.add(part, G.box(w, 0.1, d), b.mat('water'), { p: [0, y, 0] });
+  return part;
+}
+
+/** A box truck, 8 m long, driving along +X, wheels on y=0 of the returned pivot. */
+export function truck(b, parent, name = 'truck', color = '#d6453d') {
+  const piv = b.group(`pivot_${name}`, parent);
+  const part = b.part(name, piv, { label: 'Truck', info: 'A heavy truck. The load of a moving vehicle is what the bridge is designed for.' });
+  b.add(part, G.rbox(5.2, 2.6, 2.5, 0.15), b.std('#f2f2f0', { rough: 0.5, name: 'cargo' }), { p: [-0.9, 2.2, 0] });
+  b.add(part, G.rbox(2.1, 2.1, 2.5, 0.25), b.std(color, { rough: 0.35, coat: 0.7, name: 'cab' }), { p: [2.8, 1.95, 0] });
+  b.add(part, G.rbox(0.1, 0.9, 2.0, 0.05), b.mat('glass'), { p: [3.85, 2.6, 0] });
+  b.add(part, G.rbox(8.0, 0.3, 2.3, 0.1), 'iron', { p: [0.3, 0.75, 0] });
+  b.add(part, G.merge([-2.8, -1.4, 2.8].flatMap((x) => [-1.2, 1.2].map((z) => G.at(G.rcyl(0.55, 0.4, 0.1, 16), { p: [x, 0.55, z], r: [Math.PI / 2, 0, 0] })))), 'rubber');
+  return { pivot: piv, part };
+}
