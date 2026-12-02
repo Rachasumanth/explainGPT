@@ -161,3 +161,15 @@ export function ringDisc(G, r0, r1, colorAt, { nu = 96, nv = 8 } = {}) {
   G.paint(g, (x, y, z) => colorAt(Math.hypot(x, z), Math.atan2(z, x)));
   return g;
 }
+
+/** Rod through the centre of `parent` that starts hidden (scale 0.001) and grows with the clip `show_axis`. */
+export function axisRod(b, parent, half, info) {
+  const { G } = b;
+  const ax = b.moving('axis', parent, { at: [0, 0, 0], label: 'Axis', info });
+  b.add(ax.part, G.cyl(half * 0.012, half * 0.012, half * 2, 8), b.std('#f2cf2e', { emissive: '#d6a010', name: 'axis' }));
+  b.add(ax.part, G.cone(half * 0.04, half * 0.1, 10), b.std('#f2cf2e', { emissive: '#d6a010', name: 'axis' }), { p: [0, half, 0] });
+  b.place(ax.pivot, { p: [0, 0, 0], s: 0.001 });
+  b.clip('show_axis', [{ node: ax.pivot, scale: [[0, [0.001, 0.001, 0.001]], [0.8, [1, 1, 1]]] }]);
+  return ax;
+}
+export const SHOW_AXIS = (text) => ({ id: 'show_axis', label: 'Show axis', description: text, parts: ['part_axis'], durationSec: 0.8, loop: true, reversible: true, params: { clipLoop: false } });
