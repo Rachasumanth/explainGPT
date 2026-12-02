@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "3d-asset-pipeline",
+  "version": "1.0.0",
+  "description": "Procedural 3D equipment generation, model conversion and animation retargeting scripts for explainGPT.",
+  "author": { "name": "Rachasumanth" },
+  "keywords": ["3d", "glb", "gltf", "three.js", "retarget", "animation", "equipment", "blendshape", "asset pipeline"],
+  "license": "MIT"
+}

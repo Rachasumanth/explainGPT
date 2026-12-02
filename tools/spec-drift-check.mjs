@@ -51,9 +51,27 @@ export function checkEars(root) {
   return problems;
 }
 
+// The power ships its own copy of each skill so it works when installed on its own. Keep them equal.
+export function checkSkillMirror(root) {
+  const problems = [];
+  const power = join(root, 'powers');
+  if (!existsSync(power)) return problems;
+  for (const pw of readdirSync(power)) {
+    const skills = join(power, pw, 'skills');
+    if (!existsSync(skills)) continue;
+    for (const name of readdirSync(skills)) {
+      const mirror = join(root, '.kiro/skills', name, 'SKILL.md');
+      const source = join(skills, name, 'SKILL.md');
+      if (!existsSync(mirror)) problems.push(`skill ${name} from power ${pw} is not mirrored in .kiro/skills`);
+      else if (readFileSync(mirror, 'utf8') !== readFileSync(source, 'utf8')) problems.push(`skill ${name} differs between powers/${pw} and .kiro/skills`);
+    }
+  }
+  return problems;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const root = process.cwd();
-  const problems = [...checkSpecs(root), ...checkReferences(root), ...checkEars(root)];
+  const problems = [...checkSpecs(root), ...checkReferences(root), ...checkEars(root), ...checkSkillMirror(root)];
   if (problems.length) {
     console.error(problems.join('\n'));
     process.exit(1);
