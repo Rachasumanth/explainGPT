@@ -1,5 +1,6 @@
 import { KeyPool, COOLDOWN_AUTH_MS, COOLDOWN_TRANSIENT_MS, parseKeyList } from './key-pool';
 import { ADAPTERS, DEFAULT_ORDER } from './adapters';
+import { modelFor, parseAgentModels, type ModelTier } from './model-routing';
 import {
   ProviderHttpError,
   type ChatMessage,
@@ -23,6 +24,14 @@ export interface CascadeConfig {
   deadlineMs?: number;
 }
 
+// Per call settings for agents. Without them a call uses the provider's normal model and the cascade defaults.
+export interface RunOptions {
+  tier?: ModelTier;
+  // Budget for the whole call, across providers. Capped by the cascade deadline.
+  deadlineMs?: number;
+  attemptTimeoutMs?: number;
+}
+
 export interface CascadeResult<T> {
   value: T;
   meta: ResponseMeta;
@@ -43,7 +52,7 @@ interface Entry {
 
 export interface Cascade {
   providers(): { provider: ProviderName; model: string; keys: number; available: number }[];
-  run<T>(req: ChatRequest, parse: (text: string) => T): Promise<CascadeResult<T>>;
+  run<T>(req: ChatRequest, parse: (text: string) => T, options?: RunOptions): Promise<CascadeResult<T>>;
 }
 
 export function parseOrder(raw: string | undefined): ProviderName[] {
@@ -60,6 +69,7 @@ export function createCascade(config: CascadeConfig): Cascade {
   const attemptTimeout = config.attemptTimeoutMs ?? ATTEMPT_TIMEOUT_MS;
   const deadlineMs = config.deadlineMs ?? DEFAULT_DEADLINE_MS;
 
+  const agentModels = parseAgentModels(env.AGENT_MODELS);
   const entries: Entry[] = [];
   for (const name of parseOrder(env.PROVIDER_ORDER)) {
     const adapter = ADAPTERS[name];
@@ -70,15 +80,15 @@ export function createCascade(config: CascadeConfig): Cascade {
   }
 
   // One attempt against one key: abort at the timeout and map any failure to a status.
-  async function attempt(entry: Entry, apiKey: string, req: ChatRequest, remainingMs: number) {
+  async function attempt(entry: Entry, apiKey: string, req: ChatRequest, remainingMs: number, model: string, timeoutMs: number) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Math.max(1, Math.min(attemptTimeout, remainingMs)));
+    const timer = setTimeout(() => controller.abort(), Math.max(1, Math.min(timeoutMs, remainingMs)));
     try {
       return await entry.adapter.call(req, {
         fetch: doFetch,
         signal: controller.signal,
         apiKey,
-        model: entry.model,
+        model,
         accountId: env.CLOUDFLARE_ACCOUNT_ID?.trim(),
       });
     } catch (err) {
@@ -114,17 +124,20 @@ export function createCascade(config: CascadeConfig): Cascade {
     providers: () =>
       entries.map((e) => ({ provider: e.adapter.name, model: e.model, keys: e.pool.size, available: e.pool.available() })),
 
-    async run<T>(req: ChatRequest, parse: (text: string) => T): Promise<CascadeResult<T>> {
+    async run<T>(req: ChatRequest, parse: (text: string) => T, options: RunOptions = {}): Promise<CascadeResult<T>> {
       const started = now();
+      const budgetMs = Math.min(deadlineMs, options.deadlineMs ?? deadlineMs);
+      const timeoutMs = options.attemptTimeoutMs ?? attemptTimeout;
       const failures: ResponseMeta['fallbackFrom'] = [];
       const fail = (provider: string, reason: string) => failures.push({ provider, reason });
 
       for (const entry of entries) {
         const name = entry.adapter.name;
         const tried = new Set<number>();
+        const model = modelFor(name, options.tier, entry.model, agentModels);
 
         for (let k = 0; k < MAX_KEYS_PER_PROVIDER; k++) {
-          const remaining = deadlineMs - (now() - started);
+          const remaining = budgetMs - (now() - started);
           if (remaining <= 250) throw new AllProvidersFailedError(failures);
 
           const picked = entry.pool.next(tried);
@@ -136,16 +149,16 @@ export function createCascade(config: CascadeConfig): Cascade {
 
           const t0 = now();
           try {
-            let result = await attempt(entry, picked.key.value, req, remaining);
+            let result = await attempt(entry, picked.key.value, req, remaining, model, timeoutMs);
             let usage = result.usage;
             let value: T;
             try {
               value = parse(result.text);
             } catch (parseErr) {
               // One retry on the same provider with the parse error attached, as the design asks.
-              const left = deadlineMs - (now() - started);
+              const left = budgetMs - (now() - started);
               if (left <= 1000) throw new ProviderHttpError(0, 'invalid output');
-              const retry = await attempt(entry, picked.key.value, { ...req, messages: repairMessages(req, result.text, (parseErr as Error).message) }, left);
+              const retry = await attempt(entry, picked.key.value, { ...req, messages: repairMessages(req, result.text, (parseErr as Error).message) }, left, model, timeoutMs);
               usage = addUsage(usage, retry.usage);
               result = retry;
               try {
