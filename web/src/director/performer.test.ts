@@ -241,3 +241,52 @@ describe('performer: lines', () => {
     expect(t.shots).toHaveLength(0);
   });
 });
+
+describe('performer: over the shoulder and sentence cuts (DS-19, DS-20)', () => {
+  it('goes behind her shoulder when she turns to the board and square on when she faces the class', () => {
+    const turned = setup();
+    turned.performer.beginLine(buildLine(line({ gesture: 'point_board', look: 'board' }), 0), { clock: () => 0, cut: true });
+    expect(turned.shots).toEqual(['ots_board']);
+
+    const gestureOnly = setup();
+    gestureOnly.performer.beginLine(buildLine(line({ gesture: 'point_board', look: 'student', highlight: 0 }), 0), { clock: () => 0, cut: true });
+    expect(gestureOnly.shots).toEqual(['ots_board']);
+
+    const facing = setup();
+    facing.performer.beginLine(buildLine(line({ gesture: 'explain', look: 'student', highlight: 0 }), 0), { clock: () => 0, cut: true });
+    expect(facing.shots).toEqual(['board_focus']);
+  });
+
+  it('goes behind her shoulder at the table only when she leans toward it', () => {
+    const leaning = setup({ withAct: true });
+    leaning.performer.beginLine(buildLine(line({ gesture: 'point_equipment', look: 'equipment', equipment: [{ action: 'highlight', part: 'ocean' }] }), 0), { clock: () => 0, cut: true });
+    expect(leaning.shots).toEqual(['ots_tool']);
+
+    const facing = setup({ withAct: true });
+    facing.performer.beginLine(buildLine(line({ gesture: 'explain', look: 'student', equipment: [{ action: 'highlight', part: 'ocean' }] }), 0), { clock: () => 0, cut: true });
+    expect(facing.shots).toEqual(['object_closeup']);
+  });
+
+  it('applies a shot that waited for its hold when a sentence starts, not in the middle of one', () => {
+    const t = setup();
+    const first = buildLine(line({ text: 'Here is the idea.' }), 0);
+    t.performer.beginLine(first, { clock: () => 0, cut: true }).started();
+    expect(t.shots).toEqual(['front']);
+    const second = buildLine(line({ text: 'Look at the board, it shows the steps. Now we count the steps one by one.', gesture: 'point_board', look: 'board' }), 1);
+    const secondStart = second.lip.words.find((w) => w.text === 'Now')!.startMs;
+    let est = 0;
+    t.setT(1000);
+    t.performer.beginLine(second, { clock: () => est, cut: false }).started();
+    vi.advanceTimersByTime(100);
+    expect(t.shots).toEqual(['front']);
+    // The hold is over, the voice is inside the first sentence: the shot waits.
+    t.setT(3000);
+    est = secondStart - 200;
+    vi.advanceTimersByTime(200);
+    expect(t.shots).toEqual(['front']);
+    est = secondStart + 20;
+    vi.advanceTimersByTime(100);
+    expect(t.shots).toEqual(['front', 'ots_board']);
+  });
+});
+

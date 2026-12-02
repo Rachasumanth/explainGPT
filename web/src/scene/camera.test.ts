@@ -118,3 +118,43 @@ describe('director shots', () => {
     expect(close.position.y).toBeGreaterThan(anchors.slots.primary.y);
   });
 });
+
+describe('over the shoulder shots (DS-20)', () => {
+  const horizontalAngle = (from: Vector3, aim: Vector3, at: Vector3) => {
+    const a = Math.atan2(aim.x - from.x, -(aim.z - from.z));
+    const b = Math.atan2(at.x - from.x, -(at.z - from.z));
+    return ((b - a) * 180) / Math.PI;
+  };
+
+  it('keeps her inside the frame, behind the camera line to the board or table, wherever she stands', () => {
+    for (const x of [-2.2, -0.9, 0, 1.4, 2.2]) {
+      const teacher = new Vector3(x, 0, -3.6);
+      for (const shot of ['ots_board', 'ots_tool'] as const) {
+        const pose = presetPose(shot, { anchors, teacher });
+        expect(Math.abs(horizontalAngle(pose.position, pose.target, teacher)), `${shot} at ${x}`).toBeLessThan(24);
+        expect(pose.position.distanceTo(teacher), `${shot} is close behind her`).toBeLessThan(2.5);
+        expect(pose.position.distanceTo(teacher), `${shot} is not on top of her`).toBeGreaterThan(1.2);
+        expect(Math.abs(pose.position.x)).toBeLessThan(4);
+      }
+    }
+  });
+
+  it('looks at the board for the board shot and at the table for the tool shot', () => {
+    const board = presetPose('ots_board', { anchors, teacher: anchors.teacher });
+    expect(board.target.z).toBeCloseTo(anchors.smartboard.position.z);
+    const tool = presetPose('ots_tool', { anchors, teacher: anchors.teacher });
+    expect(tool.target.x).toBeCloseTo(anchors.demoTable.x);
+  });
+
+  it('mirrors with the side she stands on', () => {
+    const left = presetPose('ots_board', { anchors, teacher: new Vector3(-1.5, 0, -3.6) });
+    const right = presetPose('ots_board', { anchors, teacher: new Vector3(1.5, 0, -3.6) });
+    expect(left.position.x - -1.5).toBeCloseTo(-(right.position.x - 1.5));
+    // Past the table she is on its other side, and the camera follows her there.
+    const beyond = presetPose('ots_tool', { anchors, teacher: new Vector3(2.4, 0, -3.2) });
+    const before = presetPose('ots_tool', { anchors, teacher: new Vector3(0.4, 0, -3.2) });
+    expect(beyond.position.x).toBeGreaterThan(2.4);
+    expect(before.position.x).toBeLessThan(0.4);
+  });
+});
+

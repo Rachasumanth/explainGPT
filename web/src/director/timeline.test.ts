@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Line } from '../lib/direction';
-import { buildLine, cueWordIndex, stressWordIndex } from './timeline';
+import { buildLine, cueWordIndex, sentenceStartsMs, stressWordIndex } from './timeline';
 
 const base: Line = { text: 'Watch the nozzle push hot gas downward, and the rocket rises.', emotion: 'curious', gesture: 'explain', equipment: [] };
 
@@ -67,5 +67,21 @@ describe('timeline', () => {
   it('handles an empty-word line without throwing', () => {
     const t = buildLine({ ...base, text: '...', equipment: [{ action: 'highlight' }] }, 0);
     expect(t.cues.find((c) => c.action.kind === 'equipment')!.atMs).toBe(0);
+  });
+});
+
+describe('sentence starts (DS-19)', () => {
+  it('marks the first word of every sentence', () => {
+    const t = buildLine({ ...base, text: 'Water rises. It cools in the sky! Then it falls as rain.' }, 0);
+    const starts = sentenceStartsMs(t.text, t.lip);
+    expect(starts).toHaveLength(3);
+    expect(starts[0]).toBe(0);
+    expect(starts[1]).toBe(t.lip.words.find((w) => w.text === 'It')!.startMs);
+    expect(starts[2]).toBe(t.lip.words.find((w) => w.text === 'Then')!.startMs);
+  });
+
+  it('does not split inside a number or after an abbreviation without a space', () => {
+    const t = buildLine({ ...base, text: 'Pi is about 3.14 and e is 2.71, so both are small.' }, 0);
+    expect(sentenceStartsMs(t.text, t.lip)).toEqual([0]);
   });
 });

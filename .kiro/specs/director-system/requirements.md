@@ -18,7 +18,7 @@ Contract: `backend/src/lib/direction.ts`.
 
 ## Camera operator (runtime)
 - **DS-11** WHEN a line has no shot THE SYSTEM SHALL pick one by rules: the first line of a lesson `two_shot` or `front`; a strong emotion (amazed, enthusiastic, empathetic, warm_welcome, serious) `teacher_close` or `face_closeup`; a line that points at the board or highlights a bullet `board_focus` or `ots_board`; an equipment cue `object_closeup`, `lab_bench` or `ots_tool` depending on the object's size; a walk `wide`; otherwise `front` or `hero_angle`.
-- **DS-12** WHEN shots change THE SYSTEM SHALL hold each shot at least 2.5 s, alternate between neighbouring framings instead of jumping across the room, ease the move (0.6 to 1.2 s, slower for wider moves), add a slight handheld drift on close shots, and cut instantly only on a beat change.
+- **DS-12** WHEN shots change THE SYSTEM SHALL hold each shot at least 2.5 s, alternate between neighbouring framings instead of jumping across the room, ease the move (0.6 to 1.2 s, slower for wider moves, and a slow push-in of 1.8 to 3.2 s when moving to a tighter framing of the same subject), add a slight handheld drift on close shots, and cut instantly only on a beat change that changes the subject.
 - **DS-13** WHEN the student chose a camera tab other than Auto THE SYSTEM SHALL keep their camera and ignore shots from the director until Auto is chosen again.
 - **DS-14** WHEN the teacher speaks to the student in a close shot THE SYSTEM SHALL turn her head and eyes to the camera.
 
@@ -26,6 +26,9 @@ Contract: `backend/src/lib/direction.ts`.
 - **DS-15** WHEN a line plays THE SYSTEM SHALL start the gesture so its stroke lands on the line's stressed word, set the face emotion at the line start, run equipment cues at their place in the line, and set the lighting preset at beat start with a 1 s blend.
 - **DS-16** WHEN the first beat's direction is late THE SYSTEM SHALL keep the teacher alive with idle motion, a look at the student and a short filler line, never a frozen pose.
 - **DS-17** WHEN a beat plays THE SYSTEM SHALL measure time to first word from the request, and the target is under 4 s on the free providers.
+- **DS-18** WHEN the camera operator picks shots by rules THE SYSTEM SHALL vary how long each is held: 3 to 5 s for an ordinary shot, one line in three or four held across two or three lines, and 6 to 9 s over at least two lines for a key moment (the opening, a surprised or serious line, a strong emotion at a beat start).
+- **DS-19** WHEN the camera operator changes framings of the teacher THE SYSTEM SHALL NOT return to the framing it just left (no front, teacher_close, front), SHALL prefer a slow push-in or the drift of the held shot over a cut for the same subject, and SHALL move only where a sentence starts, never in the middle of a word.
+- **DS-20** WHEN the teacher turns to the board (`point_board` gesture or look: board) THE SYSTEM SHALL use `ots_board` placed close behind her shoulder and aimed at the board, and WHEN she faces the class THE SYSTEM SHALL use `board_focus`. WHEN she leans toward the table (`point_equipment` gesture or look: equipment) THE SYSTEM SHALL use `ots_tool`, and WHEN she does not THE SYSTEM SHALL use `object_closeup` or `lab_bench`.
 
 ## Security
 - **SEC-501 (CWE-1427)** WHEN agent prompts are built THE SYSTEM SHALL pass student text and retrieved catalog text as quoted data and keep instructions fixed.

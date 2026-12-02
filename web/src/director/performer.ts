@@ -6,7 +6,7 @@ import type { BoardApi, CameraApi, EquipmentApi } from '../scene/api';
 import type { LookTarget, TeacherController } from '../teacher/controller';
 import type { CameraOperator } from './camera-operator';
 import type { PlannedBeat } from './plan';
-import type { TimedCue, TimedLine } from './timeline';
+import { sentenceStartsMs, type TimedCue, type TimedLine } from './timeline';
 
 export interface PerformerScene {
   board: Pick<BoardApi, 'show' | 'highlight' | 'setImage'>;
@@ -216,15 +216,20 @@ export function createPerformer(deps: PerformerDeps): Performer {
       // A shot of an empty table is never what the beat director meant. A 360 orbit is the student's tab, not a shot.
       const explicit = onset.shot && onset.shot !== 'orbit_360' && (objectOn || !OBJECT_SHOTS.has(onset.shot)) ? onset.shot : undefined;
       const look = onset.look ?? (wantsEquipment && objectOn ? 'equipment' : hasHighlight ? 'board' : 'student');
+      const gesture = gestureCue?.kind === 'gesture' ? gestureCue.gesture : undefined;
+      // She turns her back to the class for the board, and leans toward the table for the object. The camera follows how she stands.
+      const turnsToBoard = look === 'board' || gesture === 'point_board';
+      const leans = look === 'equipment' || gesture === 'point_equipment';
       camera.line(
         {
           first: line.index === 0 && firstBeat,
           cut: opts.cut,
           explicit,
           emotion: onset.emotion,
-          pointsAtBoard: look === 'board' || hasHighlight || (gestureCue?.kind === 'gesture' && gestureCue.gesture === 'point_board'),
+          pointsAtBoard: turnsToBoard || hasHighlight,
+          turnsToBoard,
           equipment: wantsEquipment && objectOn
-            ? { partCue: cues.some((c) => c.action.kind === 'equipment' && !!c.action.cue.part), complex: partCount() >= COMPLEX_PARTS }
+            ? { partCue: cues.some((c) => c.action.kind === 'equipment' && !!c.action.cue.part), complex: partCount() >= COMPLEX_PARTS, leans }
             : undefined,
           walking,
         },
@@ -239,8 +244,14 @@ export function createPerformer(deps: PerformerDeps): Performer {
         const est = opts.clock();
         while (next < cues.length && cues[next]!.atMs <= est) fire(line, cues[next++]!, opts.intensity);
       };
+      // The camera moves where a sentence of the line starts. Before the voice begins nothing has started yet.
+      const sentenceStarts = sentenceStartsMs(line.text, line.lip);
+      let lastEst = -1;
       const tick = () => {
-        camera.update(deps.now());
+        const est = opts.clock();
+        const sentenceStart = begun && sentenceStarts.some((ms) => ms > lastEst && ms <= est);
+        if (begun) lastEst = est;
+        camera.update(deps.now(), sentenceStart);
         if (begun) due();
       };
       const timer = setInterval(tick, deps.tickMs ?? DEFAULT_TICK_MS);

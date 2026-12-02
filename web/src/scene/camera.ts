@@ -72,11 +72,26 @@ export function presetPose(preset: CameraPreset, ctx: PoseContext): Pose {
     case 'board_focus':
       // Wide enough that the whole board fits a square stage card, the narrowest the layout gives.
       return { position: new Vector3(board.x, board.y - 0.1, board.z + 3.9), target: new Vector3(board.x, board.y, board.z), fov: 48 };
-    case 'ots_board':
-      // Behind the teacher's right shoulder, looking where she looks.
-      return { position: new Vector3(teacher.x + 0.6, 1.7, teacher.z + 1.4), target: new Vector3(board.x, board.y - 0.1, board.z), fov: 42 };
-    case 'ots_tool':
-      return { position: new Vector3(teacher.x - 0.55, 1.7, teacher.z + 1.5), target: new Vector3(table.x, table.y + 0.25, table.z), fov: 36 };
+    case 'ots_board': {
+      // Close behind her, a little to the side of the middle of the board, aimed past her at the board a short way toward its
+      // middle. Aimed at the board's centre she would be out of frame whenever she stands at either end.
+      const side = board.x >= teacher.x ? 1 : -1;
+      const half = anchors.smartboard.size[0] / 2;
+      const aimX = Math.min(board.x + half, Math.max(board.x - half, teacher.x + side * 0.5));
+      return { position: new Vector3(teacher.x + side * 0.2, 1.7, teacher.z + 1.5), target: new Vector3(aimX, board.y - 0.1, board.z), fov: 42 };
+    }
+    case 'ots_tool': {
+      // On the line from the table through her, 1.5 m behind her and a little to the side, so the table is beyond her shoulder
+      // wherever she stands. Kept inside the room.
+      const dx = table.x - teacher.x;
+      const dz = table.z - teacher.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const ux = dx / len;
+      const uz = dz / len;
+      const x = Math.min(3.4, Math.max(-3.4, teacher.x - ux * 1.5 + uz * 0.4));
+      const z = Math.min(4.2, Math.max(-4.2, teacher.z - uz * 1.5 - ux * 0.4));
+      return { position: new Vector3(x, 1.7, z), target: new Vector3(table.x, table.y + 0.25, table.z), fov: 36 };
+    }
     case 'lab_bench':
       // Centred on the primary slot, where the lesson puts the main item.
       return { position: new Vector3(anchors.slots.primary.x - 0.05, 1.3, anchors.slots.primary.z + 1.4), target: new Vector3(anchors.slots.primary.x, anchors.slots.primary.y + 0.2, anchors.slots.primary.z), fov: 38 };

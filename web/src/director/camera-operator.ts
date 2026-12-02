@@ -1,13 +1,14 @@
-// Picks the shot for each line like a camera operator would (DS-11 to DS-14). Pure: time comes in as an argument and the
-// move goes out through `go`, so the rules are tested without a scene.
+// Picks the shot for each line like a camera operator would (DS-11 to DS-14, DS-18 to DS-20). Pure: time comes in as an
+// argument, chance comes in as `random`, and the move goes out through `go`, so the rules are tested without a scene.
 import type { Shot } from '../lib/direction';
 import type { Emotion } from '../lib/schema';
 
 export const MIN_HOLD_MS = 2500;
-// A shot that has run this long is swapped for a neighbouring one even if the rules would keep it.
-export const LONG_HOLD_MS = 7000;
 const MOVE_MIN_MS = 600;
 const MOVE_MAX_MS = 1200;
+// Moving in on the same subject is slow enough to read as a push-in, not as a change of shot.
+export const PUSH_IN_MIN_MS = 1800;
+export const PUSH_IN_MAX_MS = 3200;
 const CUT_MS = 1;
 
 /** How wide each shot is, 0 closest. Wider moves take longer, and only the tight shots get handheld drift. */
@@ -38,12 +39,21 @@ const NEXT_TO: Record<Shot, readonly Shot[]> = {
   orbit_360: [],
 };
 
-// Where to cut when a shot has run long. A board shot gives way to the two-shot (teacher and board together), a teacher shot to
-// the other angle on her, so the picture changes the way an operator would change it instead of swapping two board crops.
-const RELIEF: Partial<Record<Shot, Shot>> = {
-  board_focus: 'two_shot', ots_board: 'two_shot', board: 'two_shot', lab_bench: 'two_shot',
-  front: 'hero_angle', hero_angle: 'front', teacher_close: 'front',
+// What a shot is about. Changing the subject is a change of picture and may cut. Staying on the subject is a move of the
+// same picture, and an operator pushes in or lets it drift instead of cutting.
+export type Subject = 'teacher' | 'board' | 'object' | 'room' | 'student';
+const SUBJECT: Record<Shot, Subject> = {
+  front: 'teacher', hero_angle: 'teacher', teacher_close: 'teacher', face_closeup: 'teacher',
+  board_focus: 'board', ots_board: 'board', board: 'board',
+  table: 'object', lab_bench: 'object', ots_tool: 'object', object_closeup: 'object',
+  two_shot: 'room', wide: 'room', overview: 'room', orbit_360: 'room',
+  student_pov: 'student',
 };
+export const subjectOf = (shot: Shot): Subject => SUBJECT[shot];
+
+// Where a long board or table shot gives way to: the two-shot, teacher and board together. Teacher shots do not use this
+// table, they vary by `nextOnTeacher` so two framings of her never swap back and forth.
+const RELIEF: Partial<Record<Shot, Shot>> = { board_focus: 'two_shot', ots_board: 'two_shot', board: 'two_shot', lab_bench: 'two_shot' };
 
 const STRONG_EMOTIONS: ReadonlySet<Emotion> = new Set(['amazed', 'enthusiastic', 'empathetic', 'warm_welcome', 'serious']);
 const TEACHER_FACING: ReadonlySet<Shot> = new Set(['front', 'hero_angle', 'teacher_close', 'face_closeup']);
@@ -76,6 +86,35 @@ export function moveMs(from: Shot, to: Shot): number {
   return Math.min(MOVE_MAX_MS, Math.max(MOVE_MIN_MS, MOVE_MIN_MS + wide + far));
 }
 
+/** A slow move toward a tighter framing of the same subject. Wider steps take longer. */
+export function pushInMs(from: Shot, to: Shot): number {
+  const steps = Math.max(0, SCALE[from] - SCALE[to]);
+  return Math.min(PUSH_IN_MAX_MS, PUSH_IN_MIN_MS + steps * 450);
+}
+
+/** How long the camera takes from one shot to another when it does not cut. */
+export function travelMs(from: Shot, to: Shot): number {
+  if (SUBJECT[from] === SUBJECT[to]) return SCALE[to] < SCALE[from] ? pushInMs(from, to) : Math.max(1000, moveMs(from, to));
+  return moveMs(from, to);
+}
+
+export interface HoldPlan {
+  /** The shot stays at least this long unless the picture has to change. */
+  holdMs: number;
+  /** ... and at least this many lines. */
+  holdLines: number;
+}
+
+/**
+ * How long the next shot is held. An ordinary shot runs 3 to 5 s and one line in three or four holds across two or
+ * three lines, so the cuts do not fall on a beat. A key moment holds longer.
+ */
+export function planHold(key: boolean, random: () => number): HoldPlan {
+  if (key) return { holdMs: 6000 + random() * 3000, holdLines: random() < 0.4 ? 3 : 2 };
+  const r = random();
+  return { holdMs: 3000 + random() * 2000, holdLines: r < 0.55 ? 1 : r < 0.9 ? 2 : 3 };
+}
+
 /** Slight handheld drift on close shots only. */
 export const hasDrift = (shot: Shot): boolean => SCALE[shot] <= 2 && shot !== 'lab_bench' && shot !== 'board_focus';
 /** The teacher turns to the lens in these shots when she talks to the student. */
@@ -89,9 +128,12 @@ export interface LineShotContext {
   /** A shot the beat director asked for. */
   explicit?: Shot;
   emotion: Emotion;
+  /** The line is about the board: she points at it or a bullet is highlighted. */
   pointsAtBoard: boolean;
-  /** The line runs equipment cues. */
-  equipment?: { partCue: boolean; complex: boolean };
+  /** She turns her back to the class to face the board (point_board gesture or look: board). Otherwise the board shot is square on. */
+  turnsToBoard?: boolean;
+  /** The line runs equipment cues. `leans` means she leans toward the table (point_equipment gesture or look: equipment). */
+  equipment?: { partCue: boolean; complex: boolean; leans?: boolean };
   /** The teacher changes zone on this line. */
   walking: boolean;
 }
@@ -100,10 +142,12 @@ export interface LineShotContext {
 export function candidates(ctx: LineShotContext): Shot[] {
   if (ctx.first) return ['two_shot', 'front'];
   if (ctx.equipment) {
-    if (ctx.equipment.complex) return ['lab_bench', 'ots_tool'];
-    return ctx.equipment.partCue ? ['ots_tool', 'object_closeup'] : ['object_closeup', 'lab_bench'];
+    // Over her shoulder only while she leans toward the table. Facing the class she is not in the picture.
+    if (ctx.equipment.leans) return ctx.equipment.complex ? ['ots_tool', 'lab_bench'] : ['ots_tool', 'object_closeup'];
+    return ctx.equipment.complex ? ['lab_bench', 'object_closeup'] : ['object_closeup', 'lab_bench'];
   }
-  if (ctx.pointsAtBoard) return ['board_focus', 'ots_board'];
+  // Behind her shoulder when she has turned to the board, square on to the board when she faces the class.
+  if (ctx.pointsAtBoard) return ctx.turnsToBoard ? ['ots_board', 'board_focus'] : ['board_focus', 'ots_board'];
   if (STRONG_EMOTIONS.has(ctx.emotion)) return ['teacher_close', 'face_closeup'];
   if (ctx.walking) return ['wide'];
   return ['front', 'hero_angle'];
@@ -113,13 +157,18 @@ export interface CameraOperatorDeps {
   go(shot: Shot, opts: { durationMs: number; drift: boolean }): void;
   /** False while the student holds a camera tab. The operator then does nothing (DS-13). */
   auto(): boolean;
+  /** Chance for the hold lengths. Default Math.random. Tests pass a seeded one. */
+  random?(): number;
 }
 
 export interface CameraOperator {
-  /** Decide the shot for a line. `nowMs` is any monotonic clock, the same one `update` gets. */
+  /** Decide the shot for a line. `nowMs` is any monotonic clock, the same one `update` gets. A line start is a sentence start. */
   line(ctx: LineShotContext, nowMs: number): void;
-  /** Applies a shot that had to wait for the minimum hold, and swaps a shot that has run too long. */
-  update(nowMs: number): void;
+  /**
+   * Applies a shot that had to wait for the minimum hold, and varies a shot that has run long. `sentenceStart` says that a
+   * sentence of the running line begins now. The camera only moves then, never in the middle of a word. Default true.
+   */
+  update(nowMs: number, sentenceStart?: boolean): void;
   /** Auto was chosen again or Reframe was pressed: move to the shot the last line calls for. */
   reframe(nowMs: number): void;
   current(): Shot | undefined;
@@ -129,28 +178,42 @@ export interface CameraOperator {
   reset(): void;
 }
 
+/** Moments the lesson leans on: the opening, and a beat that starts on surprise or weight. */
+export function isKeyMoment(ctx: LineShotContext): boolean {
+  return ctx.first || ctx.emotion === 'amazed' || ctx.emotion === 'serious' || (ctx.cut && STRONG_EMOTIONS.has(ctx.emotion));
+}
+
+/**
+ * The next framing of the same subject when the teacher shots have been held long enough: tighter first (a push-in), else a
+ * different angle. Never the shot before this one, so two framings of her do not swap back and forth.
+ */
+function nextOnTeacher(current: Shot, previous: Shot | undefined, allowed: readonly Shot[]): Shot | undefined {
+  const pool = NEXT_TO[current].filter((s) => SUBJECT[s] === 'teacher' && s !== previous && (s !== 'face_closeup' || allowed.includes(s)));
+  return pool.find((s) => SCALE[s] < SCALE[current]) ?? pool[0];
+}
+
 export function createCameraOperator(deps: CameraOperatorDeps): CameraOperator {
+  const random = deps.random ?? Math.random;
   let current: Shot | undefined;
+  // The shot before `current`, so a move never goes straight back where it came from.
+  let previous: Shot | undefined;
   let since = 0;
+  let lines = 0;
+  let plan: HoldPlan = { holdMs: MIN_HOLD_MS, holdLines: 1 };
   let pending: Shot | undefined;
   let lastCtx: LineShotContext | undefined;
 
   function move(shot: Shot, nowMs: number, cut: boolean) {
-    const durationMs = cut || !current ? CUT_MS : moveMs(current, shot);
+    // A cut is for a change of subject on a beat change. The same subject moves in, whatever the beat does.
+    const hardCut = !current || (cut && SUBJECT[current] !== SUBJECT[shot]);
+    const durationMs = hardCut ? CUT_MS : travelMs(current!, shot);
+    if (current !== shot) previous = current;
     current = shot;
     since = nowMs;
+    lines = 1;
     pending = undefined;
+    plan = planHold(lastCtx ? isKeyMoment(lastCtx) : false, random);
     deps.go(shot, { durationMs, drift: hasDrift(shot) });
-  }
-
-  /** Stay when the current shot is still right, otherwise the nearest framing among the choices. */
-  function choose(list: Shot[], nowMs: number): Shot {
-    if (!current) return list[0]!;
-    if (list.includes(current) && nowMs - since < LONG_HOLD_MS) return current;
-    const others = list.filter((s) => s !== current);
-    // Nothing else fits the line: a long hold is broken with a neighbouring framing so the picture does not sit still.
-    if (others.length === 0) return NEXT_TO[current][0] ?? current;
-    return others.reduce((best, s) => (shotDistance(current!, s) < shotDistance(current!, best) ? s : best), others[0]!);
   }
 
   function apply(shot: Shot, nowMs: number, cut: boolean) {
@@ -162,24 +225,71 @@ export function createCameraOperator(deps: CameraOperatorDeps): CameraOperator {
     else pending = shot;
   }
 
+  /** Whether the shot on screen still serves the line. Board and table shots depend on how she stands, the others on the subject. */
+  function fits(cur: Shot, list: Shot[]): boolean {
+    const subject = SUBJECT[list[0]!];
+    if (subject === 'board' || subject === 'object') return cur === list[0];
+    return SUBJECT[cur] === subject;
+  }
+
+  /** The shot for a line the current one does not serve: the best one, else the nearest to where the camera is. */
+  function pick(list: Shot[]): Shot {
+    const subject = SUBJECT[list[0]!];
+    if (!current || subject === 'board' || subject === 'object') return list[0]!;
+    const others = list.filter((s) => s !== previous || SUBJECT[current!] !== subject);
+    const from = others.length ? others : list;
+    return from.reduce((best, s) => (shotDistance(current!, s) < shotDistance(current!, best) ? s : best), from[0]!);
+  }
+
+  /** The framing to vary to once a fitting shot has been held long enough. */
+  function vary(cur: Shot, ctx: LineShotContext): Shot | undefined {
+    if (SUBJECT[cur] === 'teacher') return nextOnTeacher(cur, previous, candidates(ctx));
+    const next = RELIEF[cur];
+    return next;
+  }
+
   return {
     line(ctx, nowMs) {
       lastCtx = ctx;
       if (!deps.auto()) return;
-      const shot = ctx.explicit ?? choose(candidates(ctx), nowMs);
-      apply(shot, nowMs, ctx.cut);
+      if (ctx.explicit) {
+        apply(ctx.explicit, nowMs, ctx.cut);
+        return;
+      }
+      const list = candidates(ctx);
+      if (!current) {
+        move(list[0]!, nowMs, true);
+        return;
+      }
+      lines++;
+      if (!fits(current, list)) {
+        apply(pick(list), nowMs, ctx.cut);
+        return;
+      }
+      pending = undefined;
+      // Strong feeling moves her in, from wider framings of her only.
+      const tighter = STRONG_EMOTIONS.has(ctx.emotion) && SUBJECT[list[0]!] === 'teacher' && SCALE[current] > SCALE[list[0]!] ? pick(list) : undefined;
+      if (tighter && tighter !== previous) {
+        apply(tighter, nowMs, ctx.cut);
+        return;
+      }
+      // The shot still serves the line. Keep it until its hold is spent, then vary it.
+      if (lines > plan.holdLines && nowMs - since >= plan.holdMs) {
+        const next = vary(current, ctx);
+        if (next) apply(next, nowMs, ctx.cut);
+      }
     },
 
-    update(nowMs) {
-      if (!deps.auto() || !current) return;
+    update(nowMs, sentenceStart = true) {
+      if (!deps.auto() || !current || !sentenceStart) return;
       if (pending && nowMs - since >= MIN_HOLD_MS) {
         move(pending, nowMs, false);
         return;
       }
-      // Only a rule choice is swapped on a long hold. A shot the director asked for stays as asked.
-      if (!pending && lastCtx && !lastCtx.explicit && nowMs - since >= LONG_HOLD_MS) {
-        const next = RELIEF[current] ?? choose(candidates(lastCtx), nowMs);
-        if (next !== current) move(next, nowMs, false);
+      // Only a rule choice is varied on a long line. A shot the director asked for stays as asked.
+      if (!pending && lastCtx && !lastCtx.explicit && nowMs - since >= plan.holdMs + 2500) {
+        const next = vary(current, lastCtx);
+        if (next) move(next, nowMs, false);
         else since = nowMs;
       }
     },
@@ -195,6 +305,7 @@ export function createCameraOperator(deps: CameraOperatorDeps): CameraOperator {
     looksAtCamera: () => (current ? facesCamera(current) : false),
     reset() {
       current = undefined;
+      previous = undefined;
       pending = undefined;
       lastCtx = undefined;
     },

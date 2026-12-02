@@ -2,6 +2,7 @@
 // sync estimate, which the speech engine's word events keep calibrated, so cues follow the real voice.
 import type { EquipmentCue, Line, Shot } from '../lib/direction';
 import type { Emotion, Gesture, Zone } from '../lib/schema';
+import { splitSentences } from '../lesson/captions';
 import { buildTimeline as buildLipTimeline, type LipTimeline } from '../teacher/lipsync';
 import { stem } from '../teacher/perform';
 
@@ -42,6 +43,19 @@ export function stressWordIndex(lip: LipTimeline): number | undefined {
     if (w && (best === undefined || w.text.length > lip.words[best]!.text.length)) best = i;
   }
   return best;
+}
+
+/**
+ * When each sentence of the line begins, in milliseconds after the first word. The camera moves on these and not in the
+ * middle of a word. The first entry is always 0.
+ */
+export function sentenceStartsMs(text: string, lip: LipTimeline): number[] {
+  const out: number[] = [0];
+  for (const sentence of splitSentences(text).slice(1)) {
+    const first = lip.words.find((w) => w.end > sentence.start);
+    if (first && first.startMs > out[out.length - 1]!) out.push(first.startMs);
+  }
+  return out;
 }
 
 const wordsOfCue = (cue: EquipmentCue): string[] =>
