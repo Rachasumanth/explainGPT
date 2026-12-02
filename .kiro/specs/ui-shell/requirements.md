@@ -40,7 +40,7 @@ Notation: EARS. The look follows Google's Gemini web app: dark neutral surfaces,
 - **UI-27** WHEN `/api/chat` is unreachable THE SYSTEM SHALL answer starter requests (dance, hi and joke, closeup and cozy lights) from built-in local responses so the starters always work.
 
 ## Style
-- **UI-28** THE SYSTEM SHALL use these tokens: background #131314, rail and pane #1b1c1d, raised surface #1e1f20, hover #282a2c, hairline rgba(255,255,255,0.08), text #e3e3e3, secondary #9aa0a6, accent #a8c7fa, primary button #0b57d0 on dark / text #ffffff, user bubble #2a2b2e, success #6dd58c, warning #fdd663, error #f28b82; brand gradient #4285f4 → #9b72cb → #d96570; radii 24 px cards, 16 px inputs, 999 px pills; font stack "Inter", "Segoe UI", system-ui, sans-serif (self-hosted Inter, OFL).
+- **UI-28** WHEN any UI element is styled THE SYSTEM SHALL use these tokens: background #131314, rail and pane #1b1c1d, raised surface #1e1f20, hover #282a2c, hairline rgba(255,255,255,0.08), text #e3e3e3, secondary #9aa0a6, accent #a8c7fa, primary button #0b57d0 on dark / text #ffffff, user bubble #2a2b2e, success #6dd58c, warning #fdd663, error #f28b82; brand gradient #4285f4 → #9b72cb → #d96570; radii 24 px cards, 16 px inputs, 999 px pills; font stack "Inter", "Segoe UI", system-ui, sans-serif (self-hosted Inter, OFL).
 - **UI-29** WHEN icons are drawn THE SYSTEM SHALL use inline SVG line icons with 1.75 px stroke, never icon fonts or remote images.
 - **UI-30** WHEN anything animates THE SYSTEM SHALL use 150 to 250 ms ease-out transitions and SHALL respect `prefers-reduced-motion`.
 
