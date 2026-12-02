@@ -182,6 +182,23 @@ describe('performer: lines', () => {
     finish();
   });
 
+  it('holds a cue that comes due while the object is still loading, and runs it once it is on the table', async () => {
+    const t = setup({ current: null, withAct: true });
+    let finish!: () => void;
+    (t.scene.equipment.showById as ReturnType<typeof vi.fn>).mockImplementation(
+      () => new Promise((r) => { finish = () => r({ slot: 'primary', entry: { id: 'rocket', nodes: ['part_x'] } }); }),
+    );
+    (t.scene.equipment.current as ReturnType<typeof vi.fn>).mockReturnValue(null);
+    t.performer.beginBeat({ direction: { ...WATER_BEATS[1]!, objectId: 'rocket' } }, { first: false });
+    t.performer.beginLine(buildLine(line({ look: 'equipment', equipment: [{ action: 'ignite' }] }), 0), { clock: () => 99999, cut: true }).started();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(t.act).not.toHaveBeenCalled();
+    (t.scene.equipment.current as ReturnType<typeof vi.fn>).mockReturnValue({ slot: 'primary', entry: { id: 'rocket', nodes: ['part_x'] } });
+    finish();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(t.act).toHaveBeenCalledWith('primary', 'ignite', expect.anything());
+  });
+
   it('stops planning for an object once its load failed', async () => {
     const t = setup({ current: null });
     (t.scene.equipment.showById as ReturnType<typeof vi.fn>).mockResolvedValue(null);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LessonSchema } from '../lib/schema';
 import { templateById } from '../lesson/templates';
 import { WATER_BEATS, WATER_OUTLINE } from './fixtures';
-import { beatFromDirection, directionFromOutline, openerPlan, placeholderBeat, planFromAnswer, planFromBeat } from './plan';
+import { beatFromDirection, directionFromOutline, objectIdOf, openerPlan, placeholderBeat, planFromAnswer, planFromBeat } from './plan';
 import { openerBeat } from '../lesson/templates';
 import { BeatDirectionSchema } from '../lib/direction';
 
@@ -27,13 +27,35 @@ describe('plan adapters', () => {
     expect(beats[0]!.slide.bullets).toEqual(WATER_OUTLINE.beats[0]!.keyPoints);
   });
 
-  it('plays a built-in beat as one line with its equipment query kept for the legacy path', () => {
+  it('plays a built-in beat as one line', () => {
     const beat = templateById('gravity')!.beats[0]!;
     const plan = planFromBeat(beat);
     expect(plan.direction.lines).toHaveLength(1);
     expect(plan.direction.lines[0]!.text).toBe(beat.narration);
-    expect(plan.legacy).toBe(beat);
+    expect(BeatDirectionSchema.safeParse(plan.direction).success).toBe(true);
+  });
+
+  it('shows the catalog object a built-in beat names, by id, with its action and the part she points at', () => {
+    const beat = templateById('water-cycle')!.beats[1]!;
+    const plan = planFromBeat(beat);
+    expect(plan.direction.objectId).toBe('water_cycle');
+    expect(plan.direction.lines[0]!.equipment).toEqual([{ action: 'evaporate' }, { action: 'highlight', part: 'part_evaporation' }]);
+    expect(BeatDirectionSchema.safeParse(plan.direction).success).toBe(true);
+  });
+
+  it('shows the board only for a built-in beat without an object', () => {
+    const beat = templateById('gravity')!.beats[1]!;
+    expect(beat.equipment).toBeUndefined();
+    const plan = planFromBeat(beat);
     expect(plan.direction.objectId).toBeUndefined();
+    expect(plan.direction.lines[0]!.equipment).toEqual([]);
+  });
+
+  it('reads the id of a lesson saved with a name from before catalog v2, and never searches', () => {
+    const beat = { ...templateById('water-cycle')!.beats[0]!, equipment: { query: 'Water cycle', actions: [] } };
+    expect(objectIdOf(beat)).toBe('water_cycle');
+    expect(objectIdOf({ ...beat, equipment: { query: '  ', actions: [] } })).toBeUndefined();
+    expect(objectIdOf({ ...beat, equipment: undefined })).toBeUndefined();
   });
 
   it('directs an outline beat by rules into a valid direction with at most four lines', () => {
@@ -51,7 +73,6 @@ describe('plan adapters', () => {
     const plan = openerPlan(openerBeat('gravity'));
     expect(plan.direction.lighting).toBe('warm_welcome');
     expect(plan.direction.lines[0]).toMatchObject({ zone: 'home', look: 'student', emotion: 'warm_welcome' });
-    expect(plan.legacy).toBeUndefined();
   });
 
   it('keeps the board for an answer without a slide, and shows the slide of one with it', () => {

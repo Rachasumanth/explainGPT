@@ -2,15 +2,15 @@
 // (showcase and offline templates) and failed agent calls are turned into the same shape here, so one
 // performer plays everything.
 import type { Beat, DoubtAnswer, Slide } from '../lib/schema';
-import type { BeatDirection, BoardImage, Line, OutlineBeat } from '../lib/direction';
+import type { BeatDirection, BoardImage, EquipmentCue, Line, OutlineBeat } from '../lib/direction';
 import type { DoubtDirection } from '../ai/direction-api';
 
 export interface PlannedBeat {
   direction: BeatDirection;
   /** Photo the backend found for `direction.image`. Already host checked. */
   image?: BoardImage;
-  /** A built-in beat that names its equipment by query. Directed beats never set this. */
-  legacy?: Beat;
+  /** Speaking rate of a built-in beat. Directed beats leave it out and the student's setting applies. */
+  speakingRate?: number;
   /** An answer to a doubt: the table, the lighting and (when `keepSlide`) the board stay as the beat left them. */
   answer?: { keepSlide: boolean };
 }
@@ -30,7 +30,7 @@ export function openerPlan(beat: Beat): PlannedBeat {
   const first = plan.direction.lines[0]!;
   const sentences = beat.narration.match(/[^.!?]+[.!?]+/g)?.map((x) => x.trim()) ?? [beat.narration];
   const lines = sentences.map((text) => ({ ...first, text, zone: 'home' as const, look: 'student' as const }));
-  return { direction: { ...plan.direction, lighting: 'warm_welcome', lines }, legacy: undefined };
+  return { direction: { ...plan.direction, lighting: 'warm_welcome', lines } };
 }
 
 /** Sentences of the opener that are always spoken. The ones after them only fill the wait for beat 1, so a quick backend starts the lesson sooner. */
@@ -76,7 +76,35 @@ export function placeholderBeat(ob: OutlineBeat, id: string): Beat {
   };
 }
 
-/** A built-in beat as one line. The whole narration stays one speech call, as it was before the director system. */
+/** The catalog id a built-in beat names. Lessons saved before catalog v2 wrote a name ("water cycle"), which becomes `water_cycle`. */
+export function objectIdOf(beat: Beat): string | undefined {
+  const id = beat.equipment?.query
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return id || undefined;
+}
+
+const COMMON_ONLY = new Set(['highlight', 'rotate', 'explode', 'reset']);
+
+/** What the built-in beat asks the object to do while it is spoken: its own action, then the part she points at. */
+function cuesOf(beat: Beat): EquipmentCue[] {
+  const cues: EquipmentCue[] = [];
+  for (const a of beat.equipment?.actions ?? []) {
+    const id = typeof a.params?.id === 'string' ? a.params.id : undefined;
+    if (a.action === 'effect' && id) cues.push({ action: id });
+    else if (COMMON_ONLY.has(a.action)) cues.push({ action: a.action, ...(typeof a.params?.node === 'string' ? { part: a.params.node.slice(0, 40) } : {}) });
+  }
+  const point = beat.teacher.pointTarget;
+  if (point && objectIdOf(beat)) cues.push({ action: 'highlight', part: point.slice(0, 40) });
+  return cues.slice(0, 3);
+}
+
+/**
+ * A built-in beat as one line. The whole narration stays one speech call, as it was before the director system.
+ * The object is shown by its catalog id. When the id is not in the catalog the performer shows the board only.
+ */
 export function planFromBeat(beat: Beat): PlannedBeat {
   const t = beat.teacher;
   const line: Line = {
@@ -85,16 +113,17 @@ export function planFromBeat(beat: Beat): PlannedBeat {
     gesture: t.gesture,
     zone: t.zone,
     look: t.facing,
-    equipment: [],
+    equipment: cuesOf(beat),
     highlight: beat.slide.highlightIndex,
   };
   const direction: BeatDirection = {
     title: beat.title,
     lighting: 'presentation',
     slide: beat.slide,
+    objectId: objectIdOf(beat),
     lines: [line],
   };
-  return { direction, legacy: beat };
+  return { direction, speakingRate: beat.audio?.speakingRate };
 }
 
 const FALLBACK_EMOTIONS: Line['emotion'][] = ['curious', 'focused', 'enthusiastic', 'happy'];

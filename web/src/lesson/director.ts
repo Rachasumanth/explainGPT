@@ -276,42 +276,6 @@ export function createDirector(deps: DirectorDeps): Director {
     return { text, emotion: 'reassuring', gesture: 'idle', look: 'student', equipment: [] };
   }
 
-  /** Built-in beats name their equipment by query (an authored list, not a model pick). Directed beats use the object id of the plan. */
-  async function setUpEquipment(beat: Beat, id: number) {
-    const plan = beat.equipment;
-    if (!plan) return;
-    try {
-      const shown = await scene.equipment.show(plan.query, 'primary');
-      if (!shown || id !== run) return;
-      for (const a of plan.actions) {
-        switch (a.action) {
-          case 'show':
-            break;
-          case 'highlight':
-            scene.equipment.highlight(true, { node: typeof a.params?.node === 'string' ? a.params.node : undefined });
-            break;
-          case 'rotate':
-            scene.equipment.rotate(true, { speed: typeof a.params?.speed === 'number' ? a.params.speed : undefined });
-            break;
-          case 'explode':
-            scene.equipment.explode(typeof a.params?.amount === 'number' ? a.params.amount : 1);
-            break;
-          case 'effect':
-            if (a.effectId) scene.equipment.effect(a.effectId, { on: true });
-            break;
-          case 'reset':
-            scene.equipment.reset();
-            break;
-        }
-      }
-      const point = beat.teacher.pointTarget;
-      if (point && shown.entry.nodes.includes(point)) scene.equipment.highlight(true, { node: point });
-      if (beat.teacher.facing === 'equipment') teacher.lookAt('equipment');
-    } catch {
-      // A missing model must not stop the lesson. The slide and narration carry on.
-    }
-  }
-
   // ---- directed lessons ---------------------------------------------------------------------------------------
 
   const planFor = (lesson: Lesson, index: number): PlannedBeat | undefined => {
@@ -426,9 +390,8 @@ export function createDirector(deps: DirectorDeps): Director {
       notice = undefined;
       performer.beginBeat(plan, { first: !shotOpened });
       shotOpened = true;
-      if (plan.legacy) void setUpEquipment(plan.legacy, id);
       publish();
-      const rate = plan.legacy?.audio?.speakingRate ?? 1;
+      const rate = plan.speakingRate ?? 1;
       lineOffset = 0;
       const lines = plan.direction.lines;
       for (let i = 0; i < lines.length; i++) {

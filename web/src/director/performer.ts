@@ -79,6 +79,8 @@ export function createPerformer(deps: PerformerDeps): Performer {
   let zone: Zone = 'home';
   let objectId: string | undefined;
   let beatTicket = 0;
+  // The object of this beat while its glb loads. A cue that comes due before it is on the table waits for it.
+  let loading: Promise<unknown> | undefined;
 
   // Staging must never stop a lesson: a call that throws or rejects is dropped.
   const guard = (work: () => unknown) => {
@@ -101,6 +103,7 @@ export function createPerformer(deps: PerformerDeps): Performer {
   async function runEquipment(cue: TimedCue & { action: { kind: 'equipment' } }) {
     const { cue: c } = cue.action;
     const eq = scene.equipment;
+    if (loading) await loading;
     // No object means board only. A cue for something that is not on the table does nothing.
     const shown = eq.current('primary');
     if (!shown) return;
@@ -167,6 +170,7 @@ export function createPerformer(deps: PerformerDeps): Performer {
       }
       scene.setLighting?.(d.lighting);
       objectId = undefined;
+      loading = undefined;
       const slide = slideFor(plan);
       guard(() => scene.board.show(slide));
       if (slide.layout === 'image' && plan.image) {
@@ -174,8 +178,6 @@ export function createPerformer(deps: PerformerDeps): Performer {
       } else {
         scene.board.setImage(undefined);
       }
-      // Built-in beats name their equipment by query and the lesson director sets that up itself.
-      if (plan.legacy) return;
       const want = d.objectId ?? undefined;
       objectId = want;
       if (!want) {
@@ -184,11 +186,21 @@ export function createPerformer(deps: PerformerDeps): Performer {
         return;
       }
       if (scene.equipment.current('primary')?.entry.id === want) return;
-      guard(() =>
-        scene.equipment.showById(want, 'primary').then((shown) => {
+      let started: Promise<unknown>;
+      try {
+        started = Promise.resolve(scene.equipment.showById(want, 'primary'));
+      } catch {
+        started = Promise.resolve(null);
+      }
+      const load = started
+        .then((shown) => {
           if (!shown && ticket === beatTicket) objectId = undefined;
-        }),
-      );
+        })
+        .catch(() => undefined);
+      loading = load;
+      void load.then(() => {
+        if (loading === load) loading = undefined;
+      });
     },
 
     beginLine(line, opts) {

@@ -25,9 +25,11 @@ export interface TemplateBeat {
   emotion: Emotion;
   gesture: Gesture;
   zone: Zone;
-  /** Equipment search query, and an optional effect to start on it. */
-  equip?: string;
-  effect?: string;
+  /** Catalog v2 object id, shown with showById. A beat without one is board only. */
+  obj?: string;
+  /** An action id from that object's manifest, run while the narration plays. */
+  act?: string;
+  /** A part of the object to highlight, with or without the `part_` prefix. */
   point?: string;
 }
 
@@ -50,25 +52,25 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Water never leaves',
         say: 'The water you drink today is the same water that dinosaurs drank. Earth does not make new water or lose it, it just keeps moving it around. That loop is called the water cycle.',
         slide: { title: 'The water cycle', subtitle: 'The same water, used again and again', bullets: ['Water moves between ocean, air and land', 'The Sun provides the energy', 'It never stops'] },
-        emotion: 'warm_welcome', gesture: 'open_welcome', zone: 'home', equip: 'water cycle',
+        emotion: 'warm_welcome', gesture: 'open_welcome', zone: 'home', obj: 'water_cycle',
       },
       {
         title: 'Evaporation',
         say: 'The Sun warms the ocean, rivers and puddles. Warm water turns into an invisible gas called water vapor and rises into the air. This is evaporation, and plants add to it by releasing water through their leaves.',
         slide: { layout: 'diagram', title: 'Evaporation', nodes: ['Sun', 'Ocean', 'Water vapor'], edges: [['Sun', 'Ocean', 'heats'], ['Ocean', 'Water vapor', 'evaporates']] },
-        emotion: 'enthusiastic', gesture: 'point_equipment', zone: 'table_center', equip: 'water cycle', effect: 'vapor_plume', point: 'part_evaporation',
+        emotion: 'enthusiastic', gesture: 'point_equipment', zone: 'table_center', obj: 'water_cycle', act: 'evaporate', point: 'part_evaporation',
       },
       {
         title: 'Condensation',
         say: 'High up, the air is cold. The vapor cools down and turns back into tiny droplets of liquid water. Billions of droplets together make a cloud.',
         slide: { layout: 'diagram', title: 'Condensation', nodes: ['Water vapor', 'Cold air', 'Cloud'], edges: [['Water vapor', 'Cold air', 'rises into'], ['Cold air', 'Cloud', 'condenses']], highlight: 2 },
-        emotion: 'curious', gesture: 'point_equipment', zone: 'table_center', equip: 'water cycle', point: 'part_cloud_0',
+        emotion: 'curious', gesture: 'point_equipment', zone: 'table_center', obj: 'water_cycle', point: 'part_cloud_0',
       },
       {
         title: 'Precipitation',
         say: 'When the droplets in a cloud grow heavy, they fall. Depending on the temperature, that is rain, snow, sleet or hail. This is precipitation.',
         slide: { layout: 'table', title: 'What falls?', headers: ['Air temperature', 'Result'], rows: [['Above freezing', 'Rain'], ['Below freezing', 'Snow'], ['Mixed layers', 'Sleet or hail']] },
-        emotion: 'happy', gesture: 'demonstrate', zone: 'table_center', equip: 'water cycle', effect: 'rain_streaks',
+        emotion: 'happy', gesture: 'demonstrate', zone: 'table_center', obj: 'water_cycle', act: 'precipitate',
       },
       {
         title: 'Collection and the loop',
@@ -88,13 +90,13 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Plants make their own food',
         say: 'Animals have to eat to get energy, but plants make their own food. They do it with light, water and a gas from the air. The process is called photosynthesis.',
         slide: { title: 'Photosynthesis', subtitle: 'Food from light', bullets: ['Plants are producers', 'They need light, water and carbon dioxide', 'They make sugar and oxygen'] },
-        emotion: 'warm_welcome', gesture: 'open_welcome', zone: 'home', equip: 'plant',
+        emotion: 'warm_welcome', gesture: 'open_welcome', zone: 'home', obj: 'plant',
       },
       {
         title: 'The ingredients',
         say: 'Roots pull water up from the soil. Tiny holes in the leaves called stomata let carbon dioxide in from the air. Chlorophyll, the green pigment inside the leaf, catches the sunlight.',
         slide: { layout: 'table', title: 'Ingredients', headers: ['Ingredient', 'Where it comes from'], rows: [['Water', 'Roots, from the soil'], ['Carbon dioxide', 'Air, through stomata'], ['Light', 'The Sun, caught by chlorophyll']] },
-        emotion: 'focused', gesture: 'point_equipment', zone: 'table_center', equip: 'plant', effect: 'highlight_outline',
+        emotion: 'focused', gesture: 'point_equipment', zone: 'table_center', obj: 'plant', act: 'photosynthesis',
       },
       {
         title: 'The recipe',
@@ -120,7 +122,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'What gravity is',
         say: 'Drop a pen and it falls. That is gravity, a pull between any two objects that have mass. The more mass an object has, the stronger its pull.',
         slide: { title: 'Gravity', subtitle: 'A pull between masses', bullets: ['Every object with mass pulls on every other', 'Bigger mass, bigger pull', 'Closer objects pull harder'] },
-        emotion: 'curious', gesture: 'explain', zone: 'home', equip: 'pendulum',
+        emotion: 'curious', gesture: 'explain', zone: 'home', obj: 'pendulum',
       },
       {
         title: 'Why Earth wins',
@@ -144,7 +146,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Try it',
         say: 'A pendulum swings because gravity keeps pulling the bob back down. Watch how it speeds up at the bottom and slows at the top.',
         slide: { title: 'A pendulum', bullets: ['Gravity pulls the bob down', 'Fastest at the bottom', 'Slowest at the top'] },
-        emotion: 'happy', gesture: 'demonstrate', zone: 'table_center', equip: 'pendulum', effect: 'rotate_orbit',
+        emotion: 'happy', gesture: 'demonstrate', zone: 'table_center', obj: 'pendulum', act: 'swing',
       },
     ],
   },
@@ -158,7 +160,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'A loop for charge',
         say: 'An electric circuit is a closed loop that lets charge flow. A battery pushes the charge, wires carry it, and a bulb uses its energy to glow. If the loop has a gap, nothing flows.',
         slide: { layout: 'diagram', title: 'A simple circuit', nodes: ['Battery', 'Switch', 'Bulb'], edges: [['Battery', 'Switch', 'wire'], ['Switch', 'Bulb', 'wire'], ['Bulb', 'Battery', 'wire']] },
-        emotion: 'curious', gesture: 'point_equipment', zone: 'table_center', equip: 'circuit board', effect: 'electron_flow',
+        emotion: 'curious', gesture: 'point_equipment', zone: 'table_center', obj: 'circuit_simple', act: 'current_flow',
       },
       {
         title: 'Voltage, current, resistance',
@@ -176,7 +178,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Series and parallel',
         say: 'In a series circuit there is one path, so if one bulb breaks, all go out. In a parallel circuit each bulb has its own path, so the others keep shining. Houses are wired in parallel.',
         slide: { layout: 'compare', title: 'Two ways to connect', left: { heading: 'Series', items: ['One path', 'Same current everywhere', 'One break stops all'] }, right: { heading: 'Parallel', items: ['Several paths', 'Same voltage on each', 'One break stops one'] } },
-        emotion: 'enthusiastic', gesture: 'compare_hands', zone: 'table_right', equip: 'circuit board parallel',
+        emotion: 'enthusiastic', gesture: 'compare_hands', zone: 'table_right', obj: 'parallel_circuit',
       },
     ],
   },
@@ -190,13 +192,13 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'The unit of life',
         say: 'Every living thing is made of cells. Some organisms are a single cell, and you are made of trillions. Cells are too small to see without a microscope.',
         slide: { title: 'The cell', subtitle: 'The unit of life', bullets: ['All living things are made of cells', 'Cells come from other cells', 'Cells carry out the work of life'] },
-        emotion: 'warm_welcome', gesture: 'open_welcome', zone: 'home', equip: 'cell model',
+        emotion: 'warm_welcome', gesture: 'open_welcome', zone: 'home', obj: 'animal_cell',
       },
       {
         title: 'Parts of a cell',
         say: 'Inside, a cell has small parts called organelles, each with a job. The nucleus holds the instructions. The mitochondria release energy. The membrane is the skin that decides what gets in and out.',
         slide: { layout: 'table', title: 'Organelles', headers: ['Part', 'Job'], rows: [['Nucleus', 'Holds DNA, the instructions'], ['Mitochondria', 'Release energy from food'], ['Membrane', 'Controls what enters and leaves'], ['Cytoplasm', 'Jelly where the parts sit']] },
-        emotion: 'focused', gesture: 'point_equipment', zone: 'table_center', equip: 'cell model', effect: 'highlight_outline',
+        emotion: 'focused', gesture: 'point_equipment', zone: 'table_center', obj: 'animal_cell', act: 'respiration',
       },
       {
         title: 'Plant and animal cells',
@@ -222,7 +224,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Tiny building blocks',
         say: 'Everything around you, from air to apples, is built from atoms. An atom is so small that a million of them fit across the width of a human hair. There are about a hundred different kinds, called elements.',
         slide: { title: 'The atom', subtitle: 'What everything is made of', bullets: ['Matter is made of atoms', 'About 118 known elements', 'A hair is about a million atoms wide'] },
-        emotion: 'amazed', gesture: 'open_welcome', zone: 'home', equip: 'periodic table',
+        emotion: 'amazed', gesture: 'open_welcome', zone: 'home', obj: 'periodic_table',
       },
       {
         title: 'Three particles',
@@ -254,7 +256,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Sour and slippery',
         say: 'Lemon juice and vinegar taste sour because they are acids. Soap and baking soda feel slippery because they are bases. Chemists use the pH scale to say how acidic or basic something is.',
         slide: { layout: 'compare', title: 'Two kinds of solution', left: { heading: 'Acids', items: ['Taste sour', 'Lemon, vinegar', 'pH below 7'] }, right: { heading: 'Bases', items: ['Feel slippery', 'Soap, baking soda', 'pH above 7'] } },
-        emotion: 'curious', gesture: 'compare_hands', zone: 'home', equip: 'beaker indicator',
+        emotion: 'curious', gesture: 'compare_hands', zone: 'home', obj: 'ph_indicator',
       },
       {
         title: 'The pH scale',
@@ -266,7 +268,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Indicators',
         say: 'An indicator is a dye that changes color with pH. Litmus paper turns red in acid and blue in base. Red cabbage juice goes from red to green to yellow as the pH goes up.',
         slide: { layout: 'table', title: 'Litmus paper', headers: ['Solution', 'Red litmus', 'Blue litmus'], rows: [['Acid', 'Stays red', 'Turns red'], ['Neutral', 'No change', 'No change'], ['Base', 'Turns blue', 'Stays blue']] },
-        emotion: 'enthusiastic', gesture: 'demonstrate', zone: 'table_center', equip: 'beaker indicator', effect: 'liquid_wave',
+        emotion: 'enthusiastic', gesture: 'demonstrate', zone: 'table_center', obj: 'ph_indicator', act: 'show_scale',
       },
       {
         title: 'Neutralization',
@@ -286,19 +288,19 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Light travels in lines',
         say: 'Light moves in straight lines, and it is the fastest thing there is, about three hundred thousand kilometers every second. That is why you see a shadow when something blocks the way. Light from the Sun reaches us in about eight minutes.',
         slide: { title: 'Light', subtitle: 'The fastest thing in the universe', bullets: ['Travels in straight lines', '300,000 km every second', 'Sunlight takes about 8 minutes to reach us'] },
-        emotion: 'amazed', gesture: 'open_welcome', zone: 'home', equip: 'optical bench',
+        emotion: 'amazed', gesture: 'open_welcome', zone: 'home', obj: 'optical_bench',
       },
       {
         title: 'Reflection',
         say: 'When light hits a smooth surface like a mirror it bounces off. The angle it comes in at equals the angle it leaves at. That is the law of reflection.',
         slide: { layout: 'formula', title: 'Law of reflection', formula: 'angle in = angle out' },
-        emotion: 'focused', gesture: 'point_equipment', zone: 'table_center', equip: 'mirror', effect: 'light_ray',
+        emotion: 'focused', gesture: 'point_equipment', zone: 'table_center', obj: 'plane_mirror', act: 'reflect',
       },
       {
         title: 'Refraction',
         say: 'Light changes speed when it moves from air into glass or water, and that bends its path. A lens uses this to focus light, and a prism uses it to split white light into a rainbow of colors.',
         slide: { layout: 'compare', title: 'Reflection and refraction', left: { heading: 'Reflection', items: ['Light bounces back', 'Mirrors'] }, right: { heading: 'Refraction', items: ['Light bends', 'Lenses and prisms', 'Rainbows'] } },
-        emotion: 'enthusiastic', gesture: 'demonstrate', zone: 'table_center', equip: 'prism', effect: 'light_ray',
+        emotion: 'enthusiastic', gesture: 'demonstrate', zone: 'table_center', obj: 'prism', act: 'disperse',
       },
       {
         title: 'The colors of white light',
@@ -318,7 +320,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Sound is vibration',
         say: 'Every sound starts with something vibrating. A guitar string, a drum skin, or your vocal cords moves back and forth, and pushes the air next to it. That push travels outward as a wave.',
         slide: { title: 'Sound', subtitle: 'Vibrations in a medium', bullets: ['A vibrating object starts it', 'The vibration pushes on the air', 'The push travels as a wave'] },
-        emotion: 'curious', gesture: 'open_welcome', zone: 'home', equip: 'spring oscillator',
+        emotion: 'curious', gesture: 'open_welcome', zone: 'home', obj: 'spring_oscillator',
       },
       {
         title: 'It needs something to travel through',
@@ -336,7 +338,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Waves on a surface',
         say: 'Watch the ripples spread out from a point. Sound spreads in all directions in a similar way, getting weaker as it goes. When it hits a wall and bounces back, you hear an echo.',
         slide: { title: 'Ripples and echoes', bullets: ['Waves spread from the source', 'They weaken with distance', 'A bounce back is an echo'] },
-        emotion: 'happy', gesture: 'demonstrate', zone: 'table_center', equip: 'ripple tank', effect: 'wave_ripple',
+        emotion: 'happy', gesture: 'demonstrate', zone: 'table_center', obj: 'ripple_tank', act: 'ripples',
       },
     ],
   },
@@ -350,13 +352,13 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'One star, eight planets',
         say: 'Our solar system is the Sun and everything held by its gravity. That includes eight planets, their moons, and countless smaller rocks and ice balls. The Sun holds almost all of the mass.',
         slide: { title: 'The solar system', subtitle: 'The Sun and what orbits it', bullets: ['One star: the Sun', 'Eight planets', 'Moons, asteroids and comets'] },
-        emotion: 'amazed', gesture: 'open_welcome', zone: 'home', equip: 'solar system', effect: 'rotate_orbit',
+        emotion: 'amazed', gesture: 'open_welcome', zone: 'home', obj: 'solar_system', act: 'orbit',
       },
       {
         title: 'The inner planets',
         say: 'Mercury, Venus, Earth and Mars are small and rocky, and they are close to the Sun. Earth is the only one we know has life. Mars is cold and dry, and Venus is hot enough to melt lead.',
         slide: { layout: 'table', title: 'Rocky planets', headers: ['Planet', 'Distance from Sun (AU)', 'Moons'], rows: [['Mercury', '0.4', '0'], ['Venus', '0.7', '0'], ['Earth', '1.0', '1'], ['Mars', '1.5', '2']] },
-        emotion: 'focused', gesture: 'point_equipment', zone: 'table_center', equip: 'solar system', point: 'part_planet',
+        emotion: 'focused', gesture: 'point_equipment', zone: 'table_center', obj: 'solar_system', point: 'part_planet',
       },
       {
         title: 'The giants',
@@ -382,7 +384,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Parts of a whole',
         say: 'A fraction tells you how many equal parts you have out of the whole. If a pizza is cut into four equal slices and you eat one, you ate one quarter. We write that as one over four.',
         slide: { title: 'Fractions', subtitle: 'Equal parts of a whole', bullets: ['The whole is split into equal parts', 'The bottom number counts all the parts', 'The top number counts the parts you have'] },
-        emotion: 'warm_welcome', gesture: 'open_welcome', zone: 'home', equip: 'fraction circle',
+        emotion: 'warm_welcome', gesture: 'open_welcome', zone: 'home', obj: 'fraction_circles',
       },
       {
         title: 'Numerator and denominator',
@@ -394,7 +396,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Equivalent fractions',
         say: 'Different fractions can name the same amount. One half is the same as two quarters and the same as four eighths. Multiply the top and bottom by the same number and the value does not change.',
         slide: { layout: 'table', title: 'Equal to one half', headers: ['Fraction', 'How'], rows: [['1/2', 'Start'], ['2/4', 'Multiply by 2'], ['4/8', 'Multiply by 4'], ['5/10', 'Multiply by 5']] },
-        emotion: 'enthusiastic', gesture: 'count_steps', zone: 'board_center', equip: 'fraction circle',
+        emotion: 'enthusiastic', gesture: 'count_steps', zone: 'board_center', obj: 'fraction_circles',
       },
       {
         title: 'Comparing and adding',
@@ -414,7 +416,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Three rules for motion',
         say: 'Isaac Newton described how forces change motion with three simple laws. They explain why a ball rolls, why a rocket lifts off, and why you should wear a seat belt. Let us take them one at a time.',
         slide: { title: 'Newton\'s three laws', bullets: ['1. Inertia', '2. Force and acceleration', '3. Action and reaction'] },
-        emotion: 'warm_welcome', gesture: 'open_welcome', zone: 'home', equip: 'newtons cradle',
+        emotion: 'warm_welcome', gesture: 'open_welcome', zone: 'home', obj: 'newtons_cradle',
       },
       {
         title: 'First law: inertia',
@@ -432,7 +434,7 @@ export const TEMPLATE_TOPICS: TemplateTopic[] = [
         title: 'Third law: action and reaction',
         say: 'Whenever one object pushes on another, the second pushes back with an equal force in the opposite direction. A rocket pushes gas down, and the gas pushes the rocket up. In the cradle, the swinging ball hits the next one and passes its push along.',
         slide: { layout: 'diagram', title: 'Action and reaction', nodes: ['Object A', 'Object B'], edges: [['Object A', 'Object B', 'pushes'], ['Object B', 'Object A', 'pushes back equally']] },
-        emotion: 'enthusiastic', gesture: 'demonstrate', zone: 'table_center', equip: 'newtons cradle', effect: 'glow_pulse',
+        emotion: 'enthusiastic', gesture: 'demonstrate', zone: 'table_center', obj: 'newtons_cradle', act: 'click_clack',
       },
     ],
   },

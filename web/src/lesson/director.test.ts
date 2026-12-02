@@ -78,12 +78,15 @@ function setup(extra: Partial<Parameters<typeof createDirector>[0]> = {}) {
   const scene = {
     board: { show: vi.fn(async () => undefined), highlight: vi.fn(), clear: vi.fn(), setImage: vi.fn() },
     equipment: {
-      show: vi.fn(async (_q: string) => ({ slot: 'primary', entry: { id: 'x', name: 'x', nodes: ['part_a'], effects: [] } })),
+      // Lessons pick objects by id only. This spy stays uncalled in every test that checks it.
+      show: vi.fn(async () => null),
       showById: vi.fn(async (id: string) => ({ slot: 'primary', entry: { id, name: id, nodes: ['part_a'], effects: [] } })),
       highlight: vi.fn(),
       rotate: vi.fn(),
       explode: vi.fn(),
       effect: vi.fn(() => true),
+      act: vi.fn(async () => true),
+      actions: vi.fn(() => [{ id: 'swing' }]),
       reset: vi.fn(),
       current: vi.fn((): unknown => null),
     },
@@ -92,7 +95,7 @@ function setup(extra: Partial<Parameters<typeof createDirector>[0]> = {}) {
     setLighting: vi.fn(),
   } as unknown as DirectorScene & {
     board: { show: ReturnType<typeof vi.fn>; setImage: ReturnType<typeof vi.fn> };
-    equipment: { show: ReturnType<typeof vi.fn>; showById: ReturnType<typeof vi.fn>; effect: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn>; current: ReturnType<typeof vi.fn> };
+    equipment: { show: ReturnType<typeof vi.fn>; act: ReturnType<typeof vi.fn>; showById: ReturnType<typeof vi.fn>; effect: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn>; current: ReturnType<typeof vi.fn> };
     cameraDirector: { go: ReturnType<typeof vi.fn>; setOrbit: ReturnType<typeof vi.fn> };
     setLighting: ReturnType<typeof vi.fn>;
   };
@@ -533,7 +536,7 @@ describe('director: built-in lessons and shell', () => {
     await settle();
   }
 
-  it('plays a showcase lesson without calling the AI, labels it and loads its equipment by its authored query', async () => {
+  it('plays a showcase lesson without calling the AI, labels it and shows its object by catalog id', async () => {
     const t = setup();
     await showcase(t);
     expect(t.ai.outline).not.toHaveBeenCalled();
@@ -542,7 +545,21 @@ describe('director: built-in lessons and shell', () => {
     expect(t.lines[0]!.text).toBe(lesson.beats[0]!.narration);
     t.lines[0]!.end();
     await settle();
-    expect(t.scene.equipment.show).toHaveBeenCalledWith('pendulum', 'primary');
+    expect(t.scene.equipment.showById).toHaveBeenCalledWith('pendulum', 'primary');
+    expect(t.scene.equipment.show).not.toHaveBeenCalled();
+  });
+
+  it('shows the board only when the object id is not in the catalog, and the lesson goes on', async () => {
+    const t = setup();
+    t.scene.equipment.showById.mockResolvedValue(null);
+    const unknown = { ...lesson, beats: lesson.beats.map((b) => ({ ...b, equipment: b.equipment && { ...b.equipment, query: 'no such object' } })) };
+    t.director.startShowcase(unknown, 'Gravity');
+    await settle();
+    expect(t.scene.equipment.showById).toHaveBeenCalledWith('no_such_object', 'primary');
+    expect(t.scene.equipment.show).not.toHaveBeenCalled();
+    expect(t.scene.board.show).toHaveBeenCalled();
+    expect(t.director.get().state).toMatchObject({ phase: 'playing' });
+    expect(t.lines[0]!.text).toBe(lesson.beats[0]!.narration);
   });
 
   it('goes through every beat of a built-in lesson and finishes with a closing line', async () => {
@@ -555,7 +572,8 @@ describe('director: built-in lessons and shell', () => {
     }
     expect(t.director.get().state.phase).toBe('finished');
     expect(t.lines.at(-1)!.text).toContain(lesson.title);
-    expect(t.scene.equipment.effect).toHaveBeenCalledWith('rotate_orbit', { on: true });
+    expect(t.scene.equipment.showById.mock.calls.map((c) => c[0])).toEqual(['pendulum', 'pendulum']);
+    expect(t.scene.equipment.show).not.toHaveBeenCalled();
   });
 
   it('skips to the next beat and then to the end', async () => {

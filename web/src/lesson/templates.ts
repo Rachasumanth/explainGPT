@@ -1,11 +1,11 @@
-import { BeatSchema, LessonSchema, stripHtml, type Beat, type EffectId, type Lesson } from '../lib/schema';
+import { BeatSchema, LessonSchema, stripHtml, type Beat, type Lesson } from '../lib/schema';
 import { TEMPLATE_TOPICS, type TemplateBeat, type TemplateTopic } from './template-data';
 
 export const OFFLINE_LABEL = 'offline template';
 
 function toBeat(b: TemplateBeat): unknown {
   const s = b.slide;
-  const facing = b.equip && b.zone.startsWith('table') ? 'equipment' : b.zone.startsWith('board') ? 'board' : 'student';
+  const facing = b.obj && b.zone.startsWith('table') ? 'equipment' : b.zone.startsWith('board') ? 'board' : 'student';
   return {
     title: b.title,
     narration: b.say,
@@ -26,8 +26,10 @@ function toBeat(b: TemplateBeat): unknown {
       highlightIndex: s.highlight,
     },
     teacher: { emotion: b.emotion, gesture: b.gesture, zone: b.zone, facing, pointTarget: b.point, intensity: 0.6 },
-    equipment: b.equip
-      ? { query: b.equip, actions: [{ action: 'show' }, ...(b.effect ? [{ action: 'effect', effectId: b.effect as EffectId }] : [])] }
+    // The lesson schema has no field for a catalog id or a v2 action, so `query` carries the id and an `effect` action carries
+    // the action id in `params.id`. `planFromBeat` reads them back.
+    equipment: b.obj
+      ? { query: b.obj, actions: [{ action: 'show' }, ...(b.act ? [{ action: 'effect', params: { id: b.act } }] : [])] }
       : undefined,
   };
 }
