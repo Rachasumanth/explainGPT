@@ -5,6 +5,7 @@
 // Usage: node tools/retarget-anim.mjs [--only=name1,name2] [--keep-going]   (--only writes a manifest only with --force-manifest)
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { armSwing } from './anim/arm-swing.mjs';
 import { authorClip } from './anim/author.mjs';
 import { CLIPS } from './anim/clips.mjs';
 import { clipStats } from './anim/clip-stats.mjs';
@@ -76,7 +77,7 @@ async function main() {
       const src = SOURCES[spec.pack];
       const anim = (await getDoc(spec.pack)).getRoot().listAnimations().find((a) => a.getName() === spec.src);
       if (!anim) throw new Error(`${spec.name}: no clip ${spec.src} in ${spec.pack}`);
-      clip = retargetClip(ctxs[src.rig], anim, { t0: spec.t0 ?? 0, t1: spec.t1 ?? clipDuration(anim), speed: spec.speed ?? 1, mirror: !!spec.mirror, neutralLegs: !!spec.neutralLegs, fps: 30 });
+      clip = retargetClip(ctxs[src.rig], anim, { t0: spec.t0 ?? 0, t1: spec.t1 ?? clipDuration(anim), speed: spec.speed ?? 1, mirror: !!spec.mirror, neutralLegs: !!spec.neutralLegs, modify: spec.swing ? armSwing(ctxs[src.rig], spec.swing) : undefined, fps: 30 });
       if (spec.measureSpeed) speedMps = await measureSpeed(spec, ctxs[src.rig], getDoc);
       if (spec.loop) closeLoop(clip);
       const meta = PACKS.find((p) => p.id === src.pack);

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { retargetClip, closeLoop, desiredWorld, carryArms, plantLegs } from './retarget.mjs';
 import { clipDuration } from './skeleton.mjs';
 import { poseFingers } from './fingers.mjs';
+import { armSwing } from './arm-swing.mjs';
 
 const V = (a) => new THREE.Vector3(...a).normalize();
 const ease = (x) => x * x * (3 - 2 * x);
@@ -63,6 +64,7 @@ export async function authorClip(spec, env) {
   }
   const blendDur = blendAnim ? clipDuration(blendAnim) : 1;
 
+  const swing = spec.swing ? armSwing(ctx, spec.swing) : null;
   const modify = (desired, { tOut }) => {
     if (blendAnim) {
       const k = Math.min(1, Math.max(0, (tOut - spec.blendTo.from) / (spec.blendTo.to - spec.blendTo.from)));
@@ -72,6 +74,7 @@ export async function authorClip(spec, env) {
         for (const [name, q] of other) if (desired.has(name)) desired.set(name, desired.get(name).clone().slerp(q, ease(k)));
       }
     }
+    swing?.(desired);
     // The spine bones the source rig drives itself (the rest are interpolated later), the upper ones carry body turn and lean.
     const chest = ['spine_02', 'spine_03', 'spine_04', 'spine_05'].filter((n) => desired.has(n));
     const chestBase = desired.get('spine_05');

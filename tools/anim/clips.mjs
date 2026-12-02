@@ -27,13 +27,13 @@ const sourced = [
   { name: 'affirm_yes', intent: 'affirm', pack: 'ual2', src: 'Yes' },
   { name: 'affirm_cheer', intent: 'affirm', pack: 'kaykit-sim', src: 'Cheering' },
   // walk
-  { name: 'walk_formal', intent: 'walk', pack: 'ual1', src: 'Walk_Formal_Loop', loop: true, measureSpeed: true },
-  { name: 'walk_formal_slow', intent: 'walk', pack: 'ual1', src: 'Walk_Formal_Loop', loop: true, speed: 0.75, measureSpeed: true },
-  { name: 'walk_casual', intent: 'walk', pack: 'ual1', src: 'Walk_Loop', loop: true, measureSpeed: true },
+  { name: 'walk_formal', intent: 'walk', pack: 'ual1', src: 'Walk_Formal_Loop', loop: true, swing: {}, measureSpeed: true },
+  { name: 'walk_formal_slow', intent: 'walk', pack: 'ual1', src: 'Walk_Formal_Loop', loop: true, speed: 0.75, swing: {}, measureSpeed: true },
+  { name: 'walk_casual', intent: 'walk', pack: 'ual1', src: 'Walk_Loop', loop: true, swing: {}, measureSpeed: true },
   { name: 'walk_a', intent: 'walk', pack: 'kaykit-move', src: 'Walking_A', loop: true },
   { name: 'walk_b', intent: 'walk', pack: 'kaykit-move', src: 'Walking_B', loop: true },
-  { name: 'walk_c', intent: 'walk', pack: 'kaykit-move', src: 'Walking_C', loop: true },
-  { name: 'walk_backwards', intent: 'walk', pack: 'kaykit-adv', src: 'Walking_Backwards', loop: true },
+  { name: 'walk_c', intent: 'walk', pack: 'kaykit-move', src: 'Walking_C', loop: true, swing: {} },
+  { name: 'walk_backwards', intent: 'walk', pack: 'kaykit-adv', src: 'Walking_Backwards', loop: true, swing: {} },
 ];
 
 export const CLIPS = [...sourced, ...GESTURES];
