@@ -170,7 +170,8 @@ export function createActionRunner(item: EquipItem, host: ActionHost): ActionRun
     const merged = { ...def.params, ...params };
     const prev = active.get(def.id);
     const clip = item.clips.get(`act_${def.id}`);
-    const seconds = clip ? Math.max(clip.duration, def.durationSec) : def.durationSec;
+    // A looping action resolves once it has settled in, its clip may run for minutes.
+    const seconds = clip && !def.loop ? Math.max(clip.duration, def.durationSec) : def.durationSec;
 
     if (merged.off === true || merged.reverse === true) {
       if (!prev) return Promise.resolve(true);

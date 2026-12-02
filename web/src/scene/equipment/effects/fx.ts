@@ -330,13 +330,16 @@ export const electronFlow: EffectDef = {
     const inx = (base.max.x - base.min.x) * 0.08;
     const inz = (base.max.z - base.min.z) * 0.1;
     const y = base.max.y + s * 0.012;
-    const loop = [
+    // A catalog action can give the route as `path` ([x, y, z] points in metres of the model). Without one the flow circles the board.
+    const given = Array.isArray(ctx.params.path) ? (ctx.params.path as unknown[]).filter((p): p is number[] => Array.isArray(p) && p.length === 3 && p.every((n) => typeof n === 'number')) : [];
+    const loop = given.length >= 2 ? given.map(([x, py, z]) => new Vector3(x, py, z)) : [
       new Vector3(base.min.x + inx, y, base.min.z + inz), new Vector3(base.max.x - inx, y, base.min.z + inz),
       new Vector3(base.max.x - inx, y, base.max.z - inz), new Vector3(base.min.x + inx, y, base.max.z - inz),
     ];
     const segLen = loop.map((p, i) => p.distanceTo(loop[(i + 1) % loop.length] as Vector3));
     const total = segLen.reduce((a, b) => a + b, 0) || 1;
     const N = 26;
+    const speed = typeof ctx.params.speed === 'number' ? ctx.params.speed : 0.22;
     const geo = new BufferGeometry();
     geo.setAttribute('position', new Float32BufferAttribute(new Float32Array(N * 3), 3));
     const mat = new PointsMaterial({ map: softTexture(), color: '#7fd1ff', size: s * 0.045 * item.fit, transparent: true, depthWrite: false, blending: AdditiveBlending });
@@ -347,7 +350,7 @@ export const electronFlow: EffectDef = {
       update(_dt, t) {
         const attr = geo.getAttribute('position');
         for (let i = 0; i < N; i++) {
-          let d = ((((t * 0.22 + i / N) % 1) + 1) % 1) * total;
+          let d = ((((t * speed + i / N) % 1) + 1) % 1) * total;
           let k = 0;
           while (k < loop.length - 1 && d > (segLen[k] as number)) { d -= segLen[k] as number; k++; }
           const a = loop[k] as Vector3;
