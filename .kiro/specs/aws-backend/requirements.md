@@ -56,7 +56,7 @@ The baseline applies to every route, handler and stack resource added later. A c
 
 ## Property-based invariants
 
-- **INV-RL-1** For any limit L and any number N of calls by one identity inside one window, THE SYSTEM SHALL admit exactly min(N, L) of them.
+- **INV-RL-1** WHEN any number N of calls by one identity arrive inside one window under any limit L THE SYSTEM SHALL admit exactly min(N, L) of them.
 - **INV-RL-2** WHEN a caller has been refused in a window THE SYSTEM SHALL refuse every later call from that caller in the same window.
 - **INV-RL-3** WHEN two identities use different IPs THE SYSTEM SHALL keep their budgets independent, and WHEN they share an IP THE SYSTEM SHALL share one IP budget.
 - **INV-RL-4** WHEN a new window starts THE SYSTEM SHALL give every caller a fresh budget, and a refusal SHALL carry a retry-after between 1 and 60 seconds.

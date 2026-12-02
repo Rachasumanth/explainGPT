@@ -1,7 +1,0 @@
-{
-  "name": "Tests when the agent finishes",
-  "description": "Run the unit tests after each agent run and report failures.",
-  "version": "1",
-  "when": { "type": "agentStop" },
-  "then": { "type": "runCommand", "command": "npm test --silent" }
-}

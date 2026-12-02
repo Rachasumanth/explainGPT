@@ -1,0 +1,21 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Secret scan when the agent stops",
+      "description": "Fail the turn if a key-shaped string is in any tracked or untracked file.",
+      "trigger": "Stop",
+      "action": { "type": "command", "command": "node tools/scan-secrets.mjs" },
+      "timeout": 60,
+      "enabled": true
+    },
+    {
+      "name": "Spec drift check when the agent stops",
+      "description": "Each spec has requirements, design and tasks, steering references resolve, requirements are in EARS form.",
+      "trigger": "Stop",
+      "action": { "type": "command", "command": "node tools/spec-drift-check.mjs" },
+      "timeout": 30,
+      "enabled": true
+    }
+  ]
+}

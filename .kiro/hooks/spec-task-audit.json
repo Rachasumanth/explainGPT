@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Spec task audit",
+      "description": "When a spec task finishes, typecheck and test only the workspaces with uncommitted changes.",
+      "trigger": "PostTaskExecution",
+      "action": { "type": "command", "command": "node tools/spec-task-audit.mjs" },
+      "timeout": 600,
+      "enabled": true
+    }
+  ]
+}

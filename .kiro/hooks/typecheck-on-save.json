@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Typecheck on save",
+      "description": "Fast typecheck of the workspace that contains the saved file.",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(ts|mts)$",
+      "action": { "type": "command", "command": "npm run typecheck --silent --workspaces --if-present" },
+      "timeout": 120,
+      "enabled": true
+    }
+  ]
+}

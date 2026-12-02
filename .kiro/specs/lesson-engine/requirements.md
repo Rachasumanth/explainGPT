@@ -44,15 +44,15 @@ Notation: EARS, `WHEN <event/condition> THE SYSTEM SHALL <behavior>`. `SEC-` cla
 
 ## Property-based invariants
 
-- **INV-JR-1** For any JSON object v, THE SYSTEM SHALL return a value equal to v from `parseModelJson(JSON.stringify(v))`, including when strings contain braces, brackets, code fences, `<think>` text or backslashes.
+- **INV-JR-1** WHEN `parseModelJson` receives the text of any JSON object v THE SYSTEM SHALL return a value equal to v, including when strings contain braces, brackets, code fences, `<think>` text or backslashes.
 - **INV-JR-2** WHEN valid JSON is wrapped in prose, a code fence, or a leading reasoning block THE SYSTEM SHALL return the same object as the bare JSON.
-- **INV-JR-3** For any input string, THE SYSTEM SHALL either return a value or throw `JsonRepairError`, and no other error type.
-- **INV-JR-4** For any prefix of a JSON object, THE SYSTEM SHALL either return an object or throw `JsonRepairError`.
-- **INV-JR-5** WHEN `repairJson` produces parseable text THE SYSTEM SHALL return the same text when it is applied to its own output (idempotence).
-- **INV-SC-1** For any integer n, THE SYSTEM SHALL reject a lesson with fewer than 4 beats and SHALL keep at most 8 beats, with ids `b1..bN` in order.
-- **INV-SC-2** For any text, `stripHtml` SHALL leave no complete tag, SHALL be idempotent, and SHALL never make the text longer.
-- **INV-SC-3** For any length n, THE SYSTEM SHALL accept a question of n characters if and only if n is between 1 and 4000, and a topic if and only if it is 1 to 500 characters after trimming.
-- **INV-SC-4** For any beat index, THE SYSTEM SHALL accept it in a doubt request if and only if it is an integer from 0 to 8.
-- **INV-SC-5** For any model narration, THE SYSTEM SHALL output at most 1200 characters with no tag and no markdown marker.
+- **INV-JR-3** WHEN `parseModelJson` receives any string THE SYSTEM SHALL either return a value or throw `JsonRepairError`, and no other error type.
+- **INV-JR-4** WHEN `parseModelJson` receives any prefix of a JSON object THE SYSTEM SHALL either return an object or throw `JsonRepairError`.
+- **INV-JR-5** WHEN `repairJson` produces parseable text and receives that text again THE SYSTEM SHALL return the same text (idempotence).
+- **INV-SC-1** WHEN a lesson with any number n of beats is validated THE SYSTEM SHALL reject it if n is under 4, keep at most 8 beats, and number the kept beats `b1..bN` in order.
+- **INV-SC-2** WHEN `stripHtml` receives any text THE SYSTEM SHALL leave no complete tag, return the same result when applied again, and never make the text longer.
+- **INV-SC-3** WHEN a request carries a question of any length n THE SYSTEM SHALL accept it if and only if n is between 1 and 4000, and WHEN it carries a topic THE SYSTEM SHALL accept it if and only if it is 1 to 500 characters after trimming.
+- **INV-SC-4** WHEN a doubt request carries any beat index THE SYSTEM SHALL accept it if and only if it is an integer from 0 to 8.
+- **INV-SC-5** WHEN the schema receives any model narration THE SYSTEM SHALL output at most 1200 characters with no tag and no markdown marker.
 
 Tests: `backend/src/lib/json-repair.property.test.ts`, `backend/src/lib/schema.property.test.ts`, plus the example tests next to them.
