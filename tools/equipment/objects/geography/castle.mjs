@@ -232,7 +232,6 @@ export async function build(b) {
 
   // ---- clips
   b.clip('lower_drawbridge', [{ node: bridge.pivot, rotate: [[0, [-1.6, 0, 0]], [1.4, [0, 0, 0]]] }]);
-  b.clip('raise_drawbridge', [{ node: bridge.pivot, rotate: [[0, [0, 0, 0]], [1.4, [-1.6, 0, 0]]] }]);
   b.clip('raise_portcullis', [{ node: port.pivot, move: [[0, [0, 0, 0]], [1.6, [0, 1.0, 0]]] }]);
   const wave = Array.from({ length: 9 }, (_, k) => [(k / 8) * 3, [0, Math.sin((k / 8) * Math.PI * 2) * 0.35, 0]]);
   b.clip('banners_wave', flagPivots.map((node, i) => ({ node, rotate: wave.map(([tm, [x, y, z]], k) => [tm, [x, Math.sin(((k / 8) + i * 0.2) * Math.PI * 2) * 0.35, z]]) })));
