@@ -1,3 +1,4 @@
+import { ampToIntensity, readAmplitude, SILENCE_LEVEL } from '../audio/amplitude';
 import { estimateTotalMs, estimateWords, wordIndexAt, type TimedWord } from '../audio/timing';
 
 // The spec names 13 visemes. Nine mouth shapes are enough to read on this rig, so
@@ -253,8 +254,10 @@ export function createLipSync(text: string, rate = 1, initialStartMs = 0): LipSy
     update(nowMs, dtSec) {
       if (!active) return { weights: smoother.step({}, dtSec), stress: [], charIndex };
       const est = toEst(nowMs);
-      const v = visemeAt(timeline, est + LOOKAHEAD_MS);
-      const weights = smoother.step(poseFor(v), dtSec);
+      // With real audio playing, its loudness decides how far the mouth opens and when it closes.
+      const amp = readAmplitude();
+      const v = amp !== null && amp < SILENCE_LEVEL ? 'sil' : visemeAt(timeline, est + LOOKAHEAD_MS);
+      const weights = smoother.step(poseFor(v, amp === null ? 1 : ampToIntensity(amp)), dtSec);
       const stress = timeline.stress.filter((s) => {
         const start = timeline.words[s.wordIndex]!.startMs;
         return start > lastEst && start <= est;
