@@ -10,7 +10,12 @@ export interface SettingsDeps {
   checkBackend(): Promise<boolean>;
   /** Provider that answered last, or undefined. */
   lastProvider(): string | undefined;
+  /** Render quality tier of the scene, for example `high` or `low shadows, scaled 0.7x`. */
+  renderQuality?(): string;
 }
+
+// The tier and the voice engine change while the modal is open (a slow frame, a fallback), so the block is re-read.
+const STATUS_REFRESH_MS = 1000;
 
 function toggle(label: string, on: boolean, set: (v: boolean) => void, hint?: string): HTMLElement {
   const sw = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(on), 'aria-label': label });
@@ -36,11 +41,16 @@ function slider(label: string, value: number, min: number, max: number, step: nu
 
 export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps: SettingsDeps) {
   const { prefs, voice } = deps;
+  let refreshTimer: ReturnType<typeof setInterval> | undefined;
   layers.open({
     id: 'settings',
     kind: 'modal',
     title: 'Settings',
     opener,
+    onClose() {
+      if (refreshTimer !== undefined) clearInterval(refreshTimer);
+      refreshTimer = undefined;
+    },
     build(body) {
       const p = prefs.get();
 
@@ -86,14 +96,26 @@ export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps
       const backend = h('dd', { class: 'wait' }, 'checking…');
       const provider = h('dd', {});
       const engine = h('dd', {});
-      body.append(h('dl', { class: 'status-block', 'aria-label': 'Status' }, h('dt', {}, 'Backend reachable'), backend, h('dt', {}, 'Provider'), provider, h('dt', {}, 'Voice engine'), engine));
+      const quality = h('dd', {});
+      body.append(
+        h(
+          'dl',
+          { class: 'status-block', 'aria-label': 'Status' },
+          h('dt', {}, 'Backend reachable'), backend,
+          h('dt', {}, 'Provider'), provider,
+          h('dt', {}, 'Voice engine'), engine,
+          h('dt', {}, 'Render quality'), quality,
+        ),
+      );
 
       function refreshStatus() {
         provider.textContent = deps.lastProvider() ?? 'none yet';
         const s = voice.status();
         engine.textContent = s.detail ? `${s.engine} (${s.detail})` : s.engine;
+        quality.textContent = deps.renderQuality?.() ?? 'unknown';
       }
       refreshStatus();
+      refreshTimer = setInterval(refreshStatus, STATUS_REFRESH_MS);
       void deps.checkBackend().then((ok) => {
         if (!backend.isConnected) return;
         backend.textContent = ok ? 'yes' : 'no';

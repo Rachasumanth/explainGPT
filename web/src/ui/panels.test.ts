@@ -131,8 +131,9 @@ describe('settings (UI-22)', () => {
       choose: vi.fn(),
     };
     const checkBackend = vi.fn(async () => true);
-    openSettings(layers, opener(), { prefs, voice, checkBackend, lastProvider: () => 'groq' });
-    return { prefs, voice, checkBackend };
+    const tier = { value: 'high' };
+    openSettings(layers, opener(), { prefs, voice, checkBackend, lastProvider: () => 'groq', renderQuality: () => tier.value });
+    return { prefs, voice, checkBackend, tier };
   }
 
   it('lists every control of the spec', () => {
@@ -158,11 +159,29 @@ describe('settings (UI-22)', () => {
     expect(voice.preview).toHaveBeenCalled();
   });
 
-  it('shows the read-only status block with backend, provider and voice engine', async () => {
+  it('shows the read-only status block with backend, provider, voice engine and render quality', async () => {
     setup();
     await flush();
     const dd = [...root.querySelectorAll('.status-block dd')].map((e) => e.textContent);
-    expect(dd).toEqual(['yes', 'groq', 'browser voice (local service not reachable)']);
+    expect(dd).toEqual(['yes', 'groq', 'browser voice (local service not reachable)', 'high']);
+  });
+
+  it('follows the render quality tier while open and stops when closed', () => {
+    vi.useFakeTimers();
+    try {
+      const { tier } = setup();
+      const shown = () => root.querySelectorAll('.status-block dd')[3]!.textContent;
+      tier.value = 'low shadows, scaled 0.7x';
+      expect(shown()).toBe('high');
+      vi.advanceTimersByTime(1000);
+      expect(shown()).toBe('low shadows, scaled 0.7x');
+      layers.close();
+      // The layer host removes the element after its close animation, which is its own timer.
+      vi.advanceTimersByTime(1000);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('disables the voice engine that is not available', () => {

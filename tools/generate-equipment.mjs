@@ -1,81 +1,89 @@
-// Procedural teaching-equipment catalog: web/public/models/equipment/<id>.glb + catalog.json
-// Usage: node tools/generate-equipment.mjs [--family=beaker,flask] [--total=1500] [--no-clean]
-import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+// Catalog v2 generator: one glb per concept in tools/equipment/concepts.json that has an object module.
+// Usage: node tools/generate-objects.mjs [--only=rocket,heart]
+import { mkdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { dedup, prune, quantize } from '@gltf-transform/functions';
+import { dedup, getBounds, meshopt, prune, quantize, weld } from '@gltf-transform/functions';
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { createIO } from './lib/gltf-io.mjs';
-import { modelsOut } from './lib/paths.mjs';
 import { createItem } from './equipment/kit.mjs';
-import { assertTotal, expandFamily } from './equipment/expand.mjs';
-import { deriveEffects, CATEGORIES, GRADE_BANDS } from './equipment/effects.mjs';
-import { families } from './equipment/families/index.mjs';
-import { WATER_CYCLE_CONTROLS } from './equipment/families/dioramas.mjs';
-import { fingerprint } from './equipment/fingerprint.mjs';
+import { loadConcepts } from './equipment/concepts.mjs';
+import { actionEntry, entryV2 } from './equipment/catalog-schema.mjs';
+import { CATALOG_FILE, findObjectFiles, importObject, outDir } from './equipment/output.mjs';
+import { SLOT_FIT } from './equipment/display.mjs';
 
-const MAX_BYTES = 150 * 1024;
-const outDir = join(modelsOut, 'equipment');
-const arg = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
-const only = arg('family')?.split(',');
-const TOTAL = Number(arg('total') ?? 1500);
+const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
 
 function collectParts(node, out = []) {
-  if (node.getName().startsWith('part_')) out.push(node.getName());
+  const n = node.getName();
+  if (n.startsWith('part_')) out.push({ id: n, label: node.getExtras()?.label ?? n.slice(5), description: node.getExtras()?.info ?? node.getExtras()?.label ?? n.slice(5) });
   node.listChildren().forEach((c) => collectParts(c, out));
   return out;
 }
 
-async function main() {
-  for (const f of families) {
-    if (!CATEGORIES.includes(f.category)) throw new Error(`${f.id}: bad category ${f.category}`);
-  }
-  if (!only) assertTotal(families, TOTAL);
-  mkdirSync(outDir, { recursive: true });
-  const io = createIO();
-  const catalog = [];
-  const ids = new Set();
-  const prints = new Map();
-  const dupes = [];
-  let biggest = { id: '', bytes: 0 };
-
-  for (const family of families.filter((f) => !only || only.includes(f.id))) {
-    for (const v of expandFamily(family)) {
-      if (ids.has(v.id)) throw new Error(`duplicate id ${v.id}`);
-      ids.add(v.id);
-      const item = createItem(v.id);
-      family.build(item, Object.fromEntries(Object.entries(v.params).map(([k, x]) => [k, x.value])), v);
-      await item.doc.transform(dedup(), prune(), quantize({ quantizePosition: 14, quantizeNormal: 8 }));
-      const fp = fingerprint(item.doc);
-      if (prints.has(fp)) dupes.push(`${v.id} looks identical to ${prints.get(fp)}`);
-      else prints.set(fp, v.id);
-      const parts = [...new Set(collectParts(item.root))];
-      const grade = v.grade;
-      if (!GRADE_BANDS.includes(grade)) throw new Error(`${v.id}: bad grade band ${grade}`);
-      const glb = await io.writeBinary(item.doc);
-      if (glb.byteLength > MAX_BYTES) throw new Error(`${v.id} is ${glb.byteLength} bytes, limit ${MAX_BYTES}`);
-      if (glb.byteLength > biggest.bytes) biggest = { id: v.id, bytes: glb.byteLength };
-      writeFileSync(join(outDir, `${v.id}.glb`), glb);
-      catalog.push({
-        id: v.id,
-        name: v.name,
-        family: family.id,
-        tags: v.tags,
-        subjects: family.subjects,
-        gradeBand: grade,
-        nodes: parts,
-        effects: deriveEffects(family, parts),
-      });
-    }
-  }
-
-  if (dupes.length) { console.error(`${dupes.length} visually identical variants:\n` + dupes.slice(0, 40).join('\n')); process.exit(1); }
-  if (!only || only.includes('water_cycle')) writeFileSync(join(outDir, 'water_cycle.controls.json'), JSON.stringify(WATER_CYCLE_CONTROLS, null, 2) + '\n');
-  if (!only) {
-    const keep = new Set(catalog.map((c) => `${c.id}.glb`));
-    for (const f of readdirSync(outDir)) if (f.endsWith('.glb') && !keep.has(f)) rmSync(join(outDir, f));
-    writeFileSync(join(outDir, 'catalog.json'), JSON.stringify(catalog) + '\n');
-  }
-  const total = readdirSync(outDir).filter((f) => f.endsWith('.glb')).reduce((s, f) => s + statSync(join(outDir, f)).size, 0);
-  console.log(`${catalog.length} items, ${families.filter((f) => !only || only.includes(f.id)).length} families, ${(total / 1e6).toFixed(1)} MB on disk, largest ${biggest.id} ${(biggest.bytes / 1024).toFixed(0)} KB`);
+// Same rule the web runtime uses to fit an item into a slot, so the catalog can state the factor.
+export function displayScaleFor(size) {
+  const foot = Math.max(size[0], size[2], 1e-9);
+  const raw = Math.min(SLOT_FIT.footprint / foot, SLOT_FIT.height / Math.max(size[1], 1e-9));
+  return Number(raw.toPrecision(3));
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+export async function buildObject(concept, file, io) {
+  const mod = await importObject(file);
+  const b = createItem(concept.id, { unit: mod.meta.unit });
+  await mod.build(b);
+  await b.doc.transform(dedup(), weld(), prune({ keepLeaves: true }), quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12, quantizeColor: 8 }), meshopt({ encoder: MeshoptEncoder, level: 'medium' }));
+  const scene = b.doc.getRoot().listScenes()[0];
+  const bounds = getBounds(scene);
+  const size = bounds.max.map((v, i) => v - bounds.min[i]);
+  const glb = await io.writeBinary(b.doc);
+  const parts = [];
+  const seen = new Set();
+  for (const p of scene.listChildren().flatMap((n) => collectParts(n))) if (!seen.has(p.id)) { seen.add(p.id); parts.push(p); }
+  const actions = (mod.actions ?? []).map((a) => actionEntry.parse({ params: {}, effects: [], ...a }));
+  const entry = entryV2.parse({
+    id: concept.id,
+    name: concept.name,
+    aliases: concept.aliases,
+    description: mod.meta.description,
+    category: concept.category,
+    subjects: concept.subjects,
+    gradeBand: mod.meta.grade,
+    tier: concept.tier,
+    displayScale: mod.meta.displayScale ?? displayScaleFor(size),
+    parts,
+    actions,
+    file: `${concept.id}.glb`,
+    bytes: glb.byteLength,
+  });
+  return { entry, glb, sidecars: mod.sidecars ?? {}, bounds: { min: bounds.min, max: bounds.max } };
+}
+
+async function main() {
+  const concepts = loadConcepts();
+  const files = findObjectFiles(concepts);
+  mkdirSync(outDir, { recursive: true });
+  await MeshoptEncoder.ready;
+  await MeshoptDecoder.ready;
+  const io = createIO().registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
+  const catalogPath = join(outDir, CATALOG_FILE);
+  const previous = new Map(existsSync(catalogPath) ? JSON.parse(readFileSync(catalogPath, 'utf8')).map((e) => [e.id, e]) : []);
+  const entries = new Map();
+  let total = 0;
+  for (const c of concepts) {
+    const file = files.get(c.id);
+    if (!file) continue;
+    if (only && !only.includes(c.id)) { if (previous.has(c.id)) entries.set(c.id, previous.get(c.id)); continue; }
+    const { entry, glb, sidecars } = await buildObject(c, file, io);
+    writeFileSync(join(outDir, entry.file), glb);
+    for (const [name, data] of Object.entries(sidecars)) writeFileSync(join(outDir, name), JSON.stringify(data, null, 2) + '\n');
+    entries.set(c.id, entry);
+    total += glb.byteLength;
+    console.log(`${c.id.padEnd(22)} tier ${c.tier}  ${String(entry.parts.length).padStart(3)} parts  ${String(entry.actions.length).padStart(2)} actions  ${(glb.byteLength / 1024).toFixed(0).padStart(4)} KB`);
+  }
+  // Catalog order follows concepts.json, so two runs give the same file (EC-10).
+  const list = concepts.filter((c) => entries.has(c.id)).map((c) => entries.get(c.id));
+  writeFileSync(catalogPath, JSON.stringify(list) + '\n');
+  console.log(`${list.length} of ${concepts.length} concepts built, ${(total / 1e6).toFixed(2)} MB written this run`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e); process.exit(1); });

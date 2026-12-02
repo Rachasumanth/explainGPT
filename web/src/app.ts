@@ -147,6 +147,7 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
                 return false;
               }
             },
+            renderQuality: () => scene.stats.tier,
             lastProvider: () => {
               const t = chat.get().telemetry;
               return t.kind === 'ai' ? t.provider : undefined;
