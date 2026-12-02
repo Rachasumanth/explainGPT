@@ -16,6 +16,7 @@ import { PACKS } from './anim/packs.mjs';
 import { planPacks } from './anim/pack-plan.mjs';
 import { closeLoop, retargetClip } from './anim/retarget.mjs';
 import { clipDuration, readSkeleton, sampleAnimation, worldPose } from './anim/skeleton.mjs';
+import { startPose } from './anim/start-pose.mjs';
 import { strokeTime } from './anim/stroke.mjs';
 import { packDocument } from './anim/write-clip.mjs';
 import { createIO } from './lib/gltf-io.mjs';
@@ -136,6 +137,9 @@ async function main() {
   }
   const manifest = built.map((b) => b.entry);
   if (!only || process.argv.includes('--force-manifest')) writeFileSync(join(outDir, 'body_manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
+  // Shown from the first frame, before any pack has arrived (web/src/scene/teacher.ts).
+  const idle = built.find((b) => b.entry.name === 'idle_relaxed');
+  if (!only && idle) writeFileSync(join(outDir, 'start_pose.json'), JSON.stringify(startPose(idle.clip, 'idle_relaxed')) + '\n');
   const total = Object.values(sizes).reduce((a, b) => a + b, 0);
   console.log(`${manifest.length} clips in ${plan.length} packs, ${(total / 1e6).toFixed(1)} MB`);
   for (const [f, s] of Object.entries(sizes)) console.log(` ${f.padEnd(28)} ${(s / 1e3).toFixed(0).padStart(6)} KB`);

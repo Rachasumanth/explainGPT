@@ -1,6 +1,7 @@
 import { AnimationAction, AnimationClip, AnimationMixer, LoopRepeat, Object3D, SkinnedMesh } from 'three';
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { BodyClipMeta, LoadedBodyClip, StageSpot, TeacherHandle } from './api';
+import { applyStartPose, loadStartPose } from './start-pose';
 
 export interface TeacherRuntime extends TeacherHandle {
   update(dt: number): void;
@@ -10,9 +11,11 @@ export interface TeacherRuntime extends TeacherHandle {
 export const EAGER_PACKS = ['core', 'lesson_gestures', 'lesson_walk'] as const;
 
 export async function loadTeacher(loader: GLTFLoader, modelsUrl: string, animUrl: string, spot: StageSpot): Promise<TeacherRuntime> {
-  const gltf = await loader.loadAsync(`${modelsUrl}/teacher/teacher.glb`);
+  // The pose file is a few KB and loads next to the model, so the character is never shown in the model's own A-pose.
+  const [gltf, startPose] = await Promise.all([loader.loadAsync(`${modelsUrl}/teacher/teacher.glb`), loadStartPose(`${animUrl}/start_pose.json`)]);
   const root: Object3D = gltf.scene;
   root.name = 'teacher';
+  if (startPose) applyStartPose(root, startPose);
   root.traverse((o) => {
     if ((o as SkinnedMesh).isSkinnedMesh) {
       const m = o as SkinnedMesh;
@@ -24,7 +27,7 @@ export async function loadTeacher(loader: GLTFLoader, modelsUrl: string, animUrl
   });
 
   const clips = new Map<string, LoadedBodyClip>();
-  const failed: string[] = [];
+  const failed: string[] = startPose ? [] : ['start_pose.json'];
   const library: BodyClipMeta[] = [];
   const byName = new Map<string, BodyClipMeta>();
   const mixer = new AnimationMixer(root);
