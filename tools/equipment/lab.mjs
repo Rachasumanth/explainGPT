@@ -98,3 +98,12 @@ export function travelTrack(pv, pts, { phase = 0, dur = 3, steps = 36, fade = 0.
   }
   return { node: pv, move, scale };
 }
+
+/** Round-bottom flask profile, outside, bottom up: a sphere of radius R on a neck. */
+export function roundBottomProfile(R = 0.07, neckR = 0.0165, neckLen = 0.12) {
+  const pts = [];
+  for (let a = -90; a <= 60; a += 15) pts.push([Math.max(0, R * Math.cos((a * Math.PI) / 180)), R + R * Math.sin((a * Math.PI) / 180)]);
+  const top = R + R * Math.sin(Math.PI / 3);
+  pts.push([neckR * 1.12, top + R * 0.35], [neckR, top + R * 0.55], [neckR, top + R * 0.55 + neckLen], [neckR * 1.15, top + R * 0.55 + neckLen + 0.008]);
+  return pts;
+}

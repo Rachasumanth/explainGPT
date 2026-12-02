@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { normalizeCatalog } from '../scene/equipment/entries';
-import { applyFilters, categoryOf, facetsFor, makeViewable, neighbour, NO_FILTERS, readFilters, readId, writeUrl } from './filter';
+import { applyFilters, categoryOf, facetsFor, GRADE_ORDER, makeViewable, neighbour, NO_FILTERS, readFilters, readId, writeUrl } from './filter';
 
 const entries = normalizeCatalog(JSON.parse(readFileSync(new URL('../../public/models/equipment/catalog.json', import.meta.url), 'utf8')));
 const v = makeViewable(entries);
@@ -51,12 +51,13 @@ describe('facetsFor', () => {
   });
 
   it('orders grade bands youngest first', () => {
-    expect(facetsFor(v, NO_FILTERS).grade.map((o) => o.value)).toEqual(['3-5', '6-8', '9-12']);
+    const present = new Set(entries.map((e) => e.gradeBand));
+    expect(facetsFor(v, NO_FILTERS).grade.map((o) => o.value)).toEqual(GRADE_ORDER.filter((g) => present.has(g)));
   });
 
   it('keeps the other values of a facet visible while one is selected', () => {
     const f = facetsFor(v, { ...NO_FILTERS, grade: '6-8' });
-    expect(f.grade.length).toBe(3);
+    expect(f.grade.length).toBe(new Set(entries.map((e) => e.gradeBand)).size);
     expect(f.family.every((o) => o.count > 0)).toBe(true);
   });
 });

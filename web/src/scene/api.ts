@@ -9,8 +9,8 @@ export type { EffectId, Emotion, LightingPreset, Slide, Zone };
 /** The classic five plus the shots of the stage shot menu and the slow 360 orbit. Pose definitions are in camera.ts. */
 export type CameraPreset =
   | 'wide' | 'board' | 'table' | 'teacher_close' | 'student_pov'
-  | 'overview' | 'two_shot' | 'hero_angle' | 'face_closeup' | 'board_focus' | 'ots_board' | 'ots_tool' | 'lab_bench'
   | 'front' | 'object_closeup'
+  | 'overview' | 'two_shot' | 'hero_angle' | 'face_closeup' | 'board_focus' | 'ots_board' | 'ots_tool' | 'lab_bench'
   | 'orbit_360';
 export type SlotName = 'primary' | 'secondary';
 
@@ -179,6 +179,8 @@ export interface CameraApi {
   go(preset: CameraPreset, opts?: { durationMs?: number }): Promise<void>;
   /** Allow a small clamped orbit around the current preset. The lesson turns this on while paused. */
   setOrbit(enabled: boolean): void;
+  /** Slight handheld drift for close shots. Optional so a test double can leave it out. */
+  setHandheld?(on: boolean): void;
 }
 
 export interface PickEvent {
@@ -197,8 +199,6 @@ export interface FrameInfo {
 }
 
 export interface ClassroomScene {
-  /** Slight handheld drift for close shots. Optional so a test double can leave it out. */
-  setHandheld?(on: boolean): void;
   renderer: WebGLRenderer;
   scene: Scene;
   camera: Camera;

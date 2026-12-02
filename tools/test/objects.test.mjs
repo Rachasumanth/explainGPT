@@ -19,14 +19,10 @@ describe('concepts.json', () => {
 
   it('names every object of the template lessons', () => {
     const src = readFileSync(new URL('../../web/src/lesson/template-data.ts', import.meta.url), 'utf8');
-    const queries = [...src.matchAll(/equip: '([^']+)'/g)].map((m) => m[1]);
-    expect(queries.length).toBeGreaterThan(8);
-    const text = (c) => [c.name, ...c.aliases, c.id.replace(/_/g, ' ')].join(' | ').toLowerCase().replace(/'/g, '');
-    for (const q of new Set(queries)) {
-      const words = q.split(' ');
-      const head = words[words.length - 1];
-      expect(concepts.some((c) => text(c).includes(head.replace(/s$/, ''))), `no concept for "${q}"`).toBe(true);
-    }
+    const ids = [...src.matchAll(/obj: '([^']+)'/g)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThan(8);
+    const known = new Set(concepts.map((c) => c.id));
+    for (const id of new Set(ids)) expect(known.has(id), `no concept with id "${id}"`).toBe(true);
   });
 
   it('keeps every built object module tied to a concept', () => {
