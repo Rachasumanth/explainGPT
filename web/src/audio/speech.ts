@@ -1,223 +1,203 @@
-import { estimateTotalMs, estimateWords, wordIndexAt, type TimedWord } from './timing';
+import { createBrowserEngine, type BrowserEngineDeps } from './browser-engine';
+import { createLocalEngine, type LocalDeps, type LocalEngine } from './local-engine';
+import { createTimerEngine } from './timer-engine';
+import type {
+  EngineLine,
+  EngineName,
+  SpeakOptions,
+  SpeakResult,
+  Speaking,
+  SpeechEngine,
+  SpeechMode,
+  SpeechStatus,
+  VoiceSpeech,
+} from './types';
 
-// The slice of the Web Speech API this module uses, so tests can fake it.
-export interface UtteranceLike {
-  text: string;
-  rate: number;
-  pitch: number;
-  lang: string;
-  voice: unknown;
-  onstart: ((e: unknown) => void) | null;
-  onend: ((e: unknown) => void) | null;
-  onerror: ((e: unknown) => void) | null;
-  onboundary: ((e: { name?: string; charIndex: number }) => void) | null;
+export { pickVoice, type SynthLike, type UtteranceLike } from './browser-engine';
+export type { EngineName, SpeakOptions, SpeakResult, Speaking, Speech, SpeechMode, SpeechStatus, VoiceSpeech } from './types';
+
+export interface SpeechDeps extends BrowserEngineDeps {
+  /** A ready-made local engine, or `false` to run without one. By default one is built when Web Audio exists. */
+  local?: LocalEngine | false;
+  localDeps?: LocalDeps;
+  /** How often to ask the voice service whether it is up. */
+  healthIntervalMs?: number;
 }
 
-export interface SynthLike {
-  speak(u: UtteranceLike): void;
-  cancel(): void;
-  getVoices(): Array<{ lang: string; name: string; localService?: boolean; default?: boolean }>;
+export const HEALTH_INTERVAL_MS = 30_000;
+// The first line waits this long for the first health check, so it does not race the service and lose.
+const FIRST_CHECK_WAIT_MS = 1500;
+
+function hasWebAudio(): boolean {
+  const g = globalThis as { AudioContext?: unknown; webkitAudioContext?: unknown };
+  return !!(g.AudioContext ?? g.webkitAudioContext);
 }
 
-export interface SpeechDeps {
-  synth?: SynthLike | null;
-  makeUtterance?: (text: string) => UtteranceLike;
-  now?: () => number;
-}
-
-export interface SpeakOptions {
-  rate?: number;
-  pitch?: number;
-  lang?: string;
-  /** Called at every word start. `nowMs` is the clock of `deps.now`. */
-  onWord?: (charIndex: number, nowMs: number) => void;
-  /** Called once when audio (or the timer fallback) begins. */
-  onStart?: (nowMs: number) => void;
-}
-
-export type SpeakResult = 'ended' | 'cancelled';
-export type SpeechMode = 'engine' | 'engine-timed' | 'timer';
-
-export interface Speaking {
-  readonly done: Promise<SpeakResult>;
-  readonly mode: () => SpeechMode;
-  /** Index of the first character of the last word that started. */
-  readonly spokenChars: () => number;
-  cancel(): void;
-}
-
-export interface Speech {
-  speak(text: string, opts?: SpeakOptions): Speaking;
-  cancel(): void;
-  readonly available: boolean;
-}
-
-// Headless Chrome and some Linux setups accept speak() and then say nothing, with no events at all.
-const START_GRACE_MS = 1200;
-// Some voices (mostly network voices) speak but never send boundary events.
-const BOUNDARY_GRACE_MS = 900;
-
-export function pickVoice<T extends { lang: string; localService?: boolean; default?: boolean }>(voices: readonly T[], lang: string): T | undefined {
-  const base = lang.toLowerCase().split('-')[0];
-  const score = (v: T) =>
-    (v.lang.toLowerCase() === lang.toLowerCase() ? 4 : 0) +
-    (v.lang.toLowerCase().startsWith(`${base}-`) || v.lang.toLowerCase() === base ? 2 : 0) +
-    (v.localService ? 1 : 0);
-  let best: T | undefined;
-  for (const v of voices) if (score(v) > 0 && (!best || score(v) > score(best))) best = v;
-  return best;
-}
-
-function browserSynth(): SynthLike | null {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window ? (window.speechSynthesis as unknown as SynthLike) : null;
-}
-
-function browserUtterance(text: string): UtteranceLike {
-  return new SpeechSynthesisUtterance(text) as unknown as UtteranceLike;
-}
-
-export function createSpeech(deps: SpeechDeps = {}): Speech {
-  const synth = deps.synth === undefined ? browserSynth() : deps.synth;
-  const makeUtterance = deps.makeUtterance ?? browserUtterance;
+/**
+ * Local neural voice first, browser speech second, timed captions last. A line that fails part way is
+ * carried on by the next engine from the word where the first one stopped.
+ */
+export function createSpeech(deps: SpeechDeps = {}): VoiceSpeech {
   const now = deps.now ?? (() => performance.now());
+  const browser = createBrowserEngine(deps);
+  const timer = createTimerEngine(now);
+  const local: LocalEngine | null = deps.local === false ? null : deps.local ?? (hasWebAudio() ? createLocalEngine({ now, ...deps.localDeps }) : null);
+
+  let voice: 'local' | 'browser' = 'local';
+  let muted = false;
+  let localUp: boolean | null = local ? null : false;
+  let checking: Promise<boolean> | null = null;
+  let activeEngine: EngineName | null = null;
   let current: Speaking | null = null;
+  let disposed = false;
+  const listeners = new Set<(s: SpeechStatus) => void>();
+
+  const order = (): SpeechEngine[] => {
+    const out: SpeechEngine[] = [];
+    if (local && voice === 'local' && localUp !== false) out.push(local);
+    if (browser.available) out.push(browser);
+    out.push(timer);
+    return out;
+  };
+
+  const status = (): SpeechStatus => ({
+    engine: activeEngine ?? order()[0]!.name,
+    voice,
+    localReachable: localUp === true,
+    browserAvailable: browser.available,
+    muted,
+  });
+
+  let last = '';
+  const notify = () => {
+    const s = status();
+    const key = JSON.stringify(s);
+    if (key === last) return;
+    last = key;
+    for (const fn of listeners) fn(s);
+  };
+
+  function recheck(): Promise<boolean> {
+    if (!local) return Promise.resolve(false);
+    if (checking) return checking;
+    checking = local
+      .ping()
+      .catch(() => false)
+      .then((up) => {
+        localUp = up;
+        checking = null;
+        notify();
+        return up;
+      });
+    return checking;
+  }
+
+  let interval: ReturnType<typeof setInterval> | null = null;
+  if (local) {
+    void recheck();
+    interval = setInterval(() => void recheck(), deps.healthIntervalMs ?? HEALTH_INTERVAL_MS);
+  }
 
   function speak(text: string, opts: SpeakOptions = {}): Speaking {
     current?.cancel();
 
-    const rate = opts.rate ?? 1;
-    const lang = opts.lang ?? 'en-US';
-    const words: TimedWord[] = estimateWords(text, rate);
-    const totalMs = estimateTotalMs(words);
-
-    let mode: SpeechMode = synth ? 'engine-timed' : 'timer';
-    let settled = false;
-    let started = false;
-    let gotBoundary = false;
-    let spoken = 0;
-    let utterance: UtteranceLike | null = null;
-    const timers = new Set<ReturnType<typeof setTimeout>>();
+    let cancelled = false;
+    let offset = 0;
+    let line: EngineLine | null = null;
+    let lineEngine: EngineName = 'timer';
+    let startedOnce = false;
     let resolve!: (r: SpeakResult) => void;
     const done = new Promise<SpeakResult>((r) => (resolve = r));
 
-    const later = (fn: () => void, ms: number) => {
-      const id = setTimeout(() => {
-        timers.delete(id);
-        if (!settled) fn();
-      }, Math.max(0, ms));
-      timers.add(id);
-    };
-
-    const finish = (result: SpeakResult) => {
-      if (settled) return;
-      settled = true;
-      for (const id of timers) clearTimeout(id);
-      timers.clear();
-      if (utterance) {
-        utterance.onstart = utterance.onend = utterance.onerror = utterance.onboundary = null;
-        // After a normal end this is a no-op. It matters for cancel and for an engine that hung without an end event.
-        if (mode !== 'timer') synth?.cancel();
-      }
-      if (current === handle) current = null;
-      resolve(result);
-    };
-
-    const word = (charIndex: number) => {
-      spoken = charIndex;
-      opts.onWord?.(charIndex, now());
-    };
-
-    // Fires the word callbacks from the estimate, offset so it lines up with when audio began.
-    const runTimer = (fromMs: number) => {
-      for (const w of words) {
-        if (w.startMs < fromMs) continue;
-        later(() => word(w.start), w.startMs - fromMs);
-      }
-    };
-
-    const begin = () => {
-      if (started) return;
-      started = true;
-      opts.onStart?.(now());
-    };
-
-    const runTimerOnly = () => {
-      mode = 'timer';
-      if (utterance) {
-        utterance.onstart = utterance.onend = utterance.onerror = utterance.onboundary = null;
-        synth?.cancel();
-      }
-      begin();
-      runTimer(0);
-      later(() => finish('ended'), totalMs + 100);
-    };
-
     const handle: Speaking = {
       done,
-      mode: () => mode,
-      spokenChars: () => spoken,
-      cancel: () => finish('cancelled'),
+      mode: (): SpeechMode => line?.mode() ?? 'timer',
+      spokenChars: () => offset + (line?.spokenChars() ?? 0),
+      engine: () => (line?.mode() === 'timer' ? 'timer' : lineEngine),
+      cancel: () => {
+        cancelled = true;
+        line?.cancel();
+        settle('cancelled');
+      },
     };
     current = handle;
 
-    if (!synth || !text.trim()) {
-      if (!text.trim()) later(() => finish('ended'), 0);
-      else runTimerOnly();
-      return handle;
-    }
-
-    utterance = makeUtterance(text);
-    utterance.rate = rate;
-    utterance.pitch = opts.pitch ?? 1;
-    utterance.lang = lang;
-    const voice = pickVoice(synth.getVoices(), lang);
-    if (voice) utterance.voice = voice;
-
-    utterance.onstart = () => {
-      begin();
-      later(() => {
-        if (gotBoundary) return;
-        // Audio is playing but we get no word events, so drive the mouth from the estimate.
-        mode = 'engine-timed';
-        runTimer(0);
-      }, BOUNDARY_GRACE_MS);
-      // Chrome sometimes never sends `end`, so give up well after the text should have finished.
-      later(() => finish('ended'), totalMs * 2 + 3000);
-    };
-    utterance.onboundary = (e) => {
-      if (e.name && e.name !== 'word') return;
-      begin();
-      if (!gotBoundary) {
-        gotBoundary = true;
-        mode = 'engine';
-        // Drop any timer-driven word events that already started.
-        for (const id of timers) clearTimeout(id);
-        timers.clear();
-        later(() => finish('ended'), totalMs * 2 + 3000);
+    const settle = (r: SpeakResult) => {
+      if (current === handle) {
+        current = null;
+        activeEngine = null;
+        notify();
       }
-      // Some engines report the middle of a word. Snap to its start so spokenChars is a word boundary.
-      const i = wordIndexAt(words, e.charIndex);
-      word(i >= 0 ? words[i]!.start : e.charIndex);
-    };
-    utterance.onend = () => finish('ended');
-    utterance.onerror = (e) => {
-      const err = (e as { error?: string }).error;
-      // cancel() reports as an error on the old utterance. A real failure falls back to the timer so the lesson goes on.
-      if (err === 'canceled' || err === 'interrupted') return;
-      runTimerOnly();
+      resolve(r);
     };
 
-    later(() => {
-      if (!started) runTimerOnly();
-    }, START_GRACE_MS);
+    void (async () => {
+      if (!text.trim()) return settle('ended');
+      if (local && localUp === null) await Promise.race([recheck(), new Promise((r) => setTimeout(r, FIRST_CHECK_WAIT_MS))]);
+      for (const engine of order()) {
+        if (cancelled) return settle('cancelled');
+        const rest = text.slice(offset);
+        if (!rest.trim()) return settle('ended');
+        lineEngine = engine.name;
+        activeEngine = engine.name;
+        notify();
+        const base = offset;
+        line = engine.speak(rest, {
+          ...opts,
+          onWord: opts.onWord && ((i, t) => opts.onWord!(i + base, t)),
+          // A fallback engine starting mid-line must not look like a fresh line to the lip sync.
+          onStart: (t) => {
+            if (startedOnce && base > 0) return;
+            startedOnce = true;
+            opts.onStart?.(t);
+          },
+        });
+        const result = await line.done;
+        if (cancelled || result === 'cancelled') return settle('cancelled');
+        if (result === 'ended') return settle('ended');
+        // This engine failed. Remember it, and go on from the last word it reached.
+        if (engine.name === 'local') {
+          localUp = false;
+          notify();
+        }
+        offset = base + line.spokenChars();
+      }
+      settle('ended');
+    })();
 
-    synth.speak(utterance);
     return handle;
   }
 
   return {
     speak,
     cancel: () => current?.cancel(),
-    available: !!synth,
+    get available() {
+      return browser.available || localUp === true;
+    },
+    status,
+    subscribe(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    setVoice(v) {
+      voice = v;
+      notify();
+    },
+    setMuted(m) {
+      muted = m;
+      local?.setMuted(m);
+      browser.setMuted(m);
+      notify();
+    },
+    recheck,
+    unlock: () => local?.unlock(),
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      if (interval) clearInterval(interval);
+      current?.cancel();
+      local?.dispose();
+      listeners.clear();
+    },
   };
 }
