@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import blinkJson from '../../public/anim/face_blink.json';
-import happyJson from '../../public/anim/face_happy_bright.json';
+import base from '../../public/anim/face_base.json';
 import manifest from '../../public/anim/face_manifest.json';
 import {
   composeFace,
@@ -11,13 +10,15 @@ import {
   eyeWeights,
   sampleChannel,
   sampleClip,
+  sampleExpression,
   type FaceClip,
   type FaceRuntime,
 } from './face';
 
 const rt = manifest.runtime as unknown as FaceRuntime;
-const blink = blinkJson as unknown as FaceClip;
-const happy = happyJson as unknown as FaceClip;
+const baseClips = base.clips as unknown as FaceClip[];
+const blink = baseClips.find((c) => c.name === 'blink')!;
+const happy = baseClips.find((c) => c.name === 'happy_bright')!;
 const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 
 describe('sampling', () => {
@@ -156,5 +157,78 @@ describe('composeFace', () => {
     });
     expect(w.eyeBlinkLeft).toBe(1);
     expect(w.browInnerUp).toBe(1);
+  });
+});
+
+describe('expression that has played out', () => {
+  const release: FaceClip = {
+    name: 'release',
+    duration: 1,
+    loop: false,
+    additive: false,
+    tracks: { mouthSmileLeft: { times: [0, 1], values: [0.8, 0] }, jawOpen: { times: [0, 1], values: [0.1, 0.1] } },
+  };
+
+  it('settles at a share of its apex instead of going blank', () => {
+    const during = sampleExpression(release, 0.5);
+    expect(during.mouthSmileLeft).toBeCloseTo(0.4);
+    const after = sampleExpression(release, 5);
+    expect(after.mouthSmileLeft).toBeGreaterThan(0.25);
+    expect(after.mouthSmileLeft).toBeLessThan(0.45);
+    expect(after.jawOpen).toBeCloseTo(0.1, 1);
+  });
+
+  it('keeps moving faintly while it holds, and stays in 0..1', () => {
+    const seen = new Set<number>();
+    for (let t = 2; t < 6; t += 0.25) seen.add(Math.round(sampleExpression(release, t).mouthSmileLeft! * 1000));
+    expect(seen.size).toBeGreaterThan(3);
+    for (const v of Object.values(sampleExpression(release, 3))) expect(v >= 0 && v <= 1).toBe(true);
+  });
+});
+
+describe('composeFace conflicts', () => {
+  const runtime = { lipSyncChannels: rt.lipSyncChannels, lipSyncAttenuation: rt.lipSyncAttenuation };
+
+  it('closes wide eyes during a blink and does not keep a pressed mouth under an open jaw', () => {
+    const w = composeFace({
+      expression: { eyeWideLeft: 0.8, mouthPressLeft: 0.6, eyeBlinkLeft: 0 },
+      lip: { jawOpen: 0.5 },
+      eyes: {},
+      additive: [{ eyeBlinkLeft: 1 }],
+      runtime,
+    });
+    expect(w.eyeWideLeft).toBeCloseTo(0);
+    expect(w.mouthPressLeft).toBeLessThan(0.05);
+  });
+
+  it('narrows a smile while the lips are rounded for speech', () => {
+    const w = composeFace({ expression: { mouthSmileLeft: 0.8 }, lip: { mouthFunnel: 1 }, eyes: {}, additive: [], runtime });
+    expect(w.mouthSmileLeft).toBeLessThan(0.5);
+  });
+
+  it('lifts a lowered brow when a brow flash fires', () => {
+    const w = composeFace({ expression: { browDownLeft: 0.6 }, eyes: {}, additive: [{ browOuterUpLeft: 0.7 }], runtime });
+    expect(w.browDownLeft).toBeLessThan(0.1);
+  });
+
+  it('subtracts opposite eye directions instead of lighting both', () => {
+    const w = composeFace({ expression: { eyeLookUpLeft: 0.5 }, eyes: { eyeLookDownLeft: 0.5 }, additive: [], runtime });
+    expect((w.eyeLookUpLeft ?? 0) * (w.eyeLookDownLeft ?? 0)).toBe(0);
+    expect(w.eyeLookDownLeft).toBeCloseTo(0.2);
+  });
+
+  it('keeps the gaze when the expression looks elsewhere only by a share', () => {
+    const w = composeFace({ expression: { eyeLookOutLeft: 1 }, eyes: { eyeLookOutLeft: 0.4 }, additive: [], runtime });
+    expect(w.eyeLookOutLeft).toBeCloseTo(1);
+    const calm = composeFace({ expression: {}, eyes: { eyeLookOutLeft: 0.4 }, additive: [], runtime });
+    expect(calm.eyeLookOutLeft).toBeCloseTo(0.4);
+  });
+
+  it('never leaves 0..1 with every layer at full strength', () => {
+    const all: Record<string, number> = {};
+    for (const k of Object.keys(manifest.runtime.lookAt.channels)) all[k] = 1;
+    const full = Object.fromEntries(['jawOpen', 'mouthSmileLeft', 'browInnerUp', 'eyeBlinkLeft', 'eyeLookUpLeft', 'mouthFunnel'].map((k) => [k, 1]));
+    const w = composeFace({ expression: full, lip: full, eyes: full, additive: [full, full], runtime });
+    for (const v of Object.values(w)) expect(v >= 0 && v <= 1).toBe(true);
   });
 });

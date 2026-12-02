@@ -7,6 +7,8 @@ export interface FaceClip {
   duration: number;
   loop: boolean;
   additive: boolean;
+  /** Time of the strongest pose. Used for the pose a one-shot clip settles into. */
+  apex?: number;
   tracks: Record<string, { times: number[]; values: number[] }>;
 }
 
@@ -57,6 +59,70 @@ export function blend(a: Weights, b: Weights, t: number): Weights {
   return out;
 }
 
+// A one-shot expression (an onset, a release, a full arc) that has played out settles here until the next emotion:
+// the end pose, but never weaker than this share of the apex. Otherwise a release clip would leave a blank face.
+const SETTLE_SHARE = 0.45;
+const SETTLE_SECONDS = 0.5;
+
+interface Resting {
+  channels: Array<{ name: string; value: number; freq: number; phase: number }>;
+}
+const resting = new WeakMap<FaceClip, Resting>();
+
+function hash01(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return ((h >>> 0) % 100000) / 100000;
+}
+
+function apexTime(clip: FaceClip): number {
+  if (clip.apex !== undefined) return clip.apex;
+  const stamps = new Set<number>();
+  for (const tr of Object.values(clip.tracks)) for (const t of tr.times) stamps.add(t);
+  let best = 0;
+  let bestSum = -1;
+  for (const t of stamps) {
+    const sum = Object.values(sampleClip({ ...clip, loop: false }, t)).reduce((a, b) => a + b, 0);
+    if (sum > bestSum) {
+      bestSum = sum;
+      best = t;
+    }
+  }
+  return best;
+}
+
+function restingPose(clip: FaceClip): Resting {
+  let r = resting.get(clip);
+  if (!r) {
+    const end = sampleClip({ ...clip, loop: false }, clip.duration);
+    const apex = sampleClip({ ...clip, loop: false }, apexTime(clip));
+    r = {
+      channels: Object.keys(end).map((name) => ({
+        name,
+        value: Math.max(end[name]!, (apex[name] ?? 0) * SETTLE_SHARE),
+        freq: 0.35 + 0.45 * hash01(`${clip.name}:f:${name}`),
+        phase: Math.PI * 2 * hash01(`${clip.name}:p:${name}`),
+      })),
+    };
+    resting.set(clip, r);
+  }
+  return r;
+}
+
+/** Weights of an expression clip at time `t`: loops wrap, one-shots play out and then settle with a faint drift. */
+export function sampleExpression(clip: FaceClip, t: number): Weights {
+  if (clip.loop || t <= clip.duration) return sampleClip(clip, t);
+  const end = sampleClip(clip, clip.duration);
+  const k = Math.min(1, (t - clip.duration) / SETTLE_SECONDS);
+  const ease = k * k * (3 - 2 * k);
+  const out: Weights = {};
+  for (const c of restingPose(clip).channels) {
+    const drift = 1 + 0.07 * Math.sin(Math.PI * 2 * c.freq * t + c.phase) * ease;
+    out[c.name] = clamp01(lerp(end[c.name] ?? 0, c.value, ease) * drift);
+  }
+  return out;
+}
+
 export interface ExpressionLayer {
   /** Crossfade to a clip. Passing the clip already playing does nothing. */
   set(clip: FaceClip, fadeSec?: number): void;
@@ -84,10 +150,10 @@ export function createExpressionLayer(): ExpressionLayer {
     step(dt) {
       if (!to) return {};
       to.t += dt;
-      if (!from) return sampleClip(to.clip, to.t);
+      if (!from) return sampleExpression(to.clip, to.t);
       from.t += dt;
       fade = Math.min(1, fade + dt / fadeLen);
-      const w = blend(sampleClip(from.clip, from.t), sampleClip(to.clip, to.t), fade);
+      const w = blend(sampleExpression(from.clip, from.t), sampleExpression(to.clip, to.t), fade);
       if (fade >= 1) from = undefined;
       return w;
     },
@@ -224,7 +290,28 @@ export interface ComposeInput {
   runtime: Pick<FaceRuntime, 'lipSyncChannels' | 'lipSyncAttenuation'>;
 }
 
-/** Expression, then lip sync on its channels, then the additive layers (blink, brows) and eyes on top. */
+// The expression may look somewhere (pondering looks up, shy looks down). Gaze owns the eyes, so the expression's share is reduced.
+const EXPRESSION_GAZE_SHARE = 0.6;
+const SIDES = ['Left', 'Right'] as const;
+
+function mergeGaze(out: Weights, expression: Weights, eyes: Weights) {
+  // Opposite directions subtract. Lighting eyeLookUp from the expression and eyeLookDown from the gaze would send the eye nowhere.
+  for (const s of SIDES) {
+    const get = (w: Weights, k: string) => w[`${k}${s}`] ?? 0;
+    const pitch = (get(expression, 'eyeLookUp') - get(expression, 'eyeLookDown')) * EXPRESSION_GAZE_SHARE + get(eyes, 'eyeLookUp') - get(eyes, 'eyeLookDown');
+    const yaw = (get(expression, 'eyeLookOut') - get(expression, 'eyeLookIn')) * EXPRESSION_GAZE_SHARE + get(eyes, 'eyeLookOut') - get(eyes, 'eyeLookIn');
+    out[`eyeLookUp${s}`] = Math.max(0, pitch);
+    out[`eyeLookDown${s}`] = Math.max(0, -pitch);
+    out[`eyeLookOut${s}`] = Math.max(0, yaw);
+    out[`eyeLookIn${s}`] = Math.max(0, -yaw);
+  }
+}
+
+/**
+ * Expression, then lip sync on its channels, then the additive layers (blink, brows) and eyes on top.
+ * Layers add, and a few pairs that cannot be shown together are resolved so they do not fight: a blink closes
+ * the wide eyes, open lips release a pressed mouth, rounded lips narrow a smile, and a raised brow flash lifts the lowered brow.
+ */
 export function composeFace(input: ComposeInput): Weights {
   const out: Weights = { ...input.expression };
   if (input.lip) {
@@ -234,8 +321,31 @@ export function composeFace(input: ComposeInput): Weights {
     }
     for (const [k, v] of Object.entries(input.lip)) out[k] = (out[k] ?? 0) + v;
   }
-  for (const [k, v] of Object.entries(input.eyes)) out[k] = (out[k] ?? 0) + v;
-  for (const layer of input.additive) for (const [k, v] of Object.entries(layer)) out[k] = (out[k] ?? 0) + v;
+  const extra: Weights = {};
+  for (const layer of input.additive) for (const [k, v] of Object.entries(layer)) extra[k] = (extra[k] ?? 0) + v;
+  for (const [k, v] of Object.entries(input.eyes)) if (!k.startsWith('eyeLook')) out[k] = (out[k] ?? 0) + v;
+  for (const [k, v] of Object.entries(extra)) out[k] = (out[k] ?? 0) + v;
+  mergeGaze(out, input.expression, input.eyes);
+
+  const g = (k: string) => clamp01(out[k] ?? 0);
+  const scale = (k: string, f: number) => {
+    if (out[k] !== undefined) out[k] = out[k]! * f;
+  };
+  const open = clamp01(g('jawOpen') * 2.5);
+  const round = Math.max(g('mouthFunnel'), g('mouthPucker'));
+  const browUp = Math.max(extra.browInnerUp ?? 0, extra.browOuterUpLeft ?? 0, extra.browOuterUpRight ?? 0);
+  for (const s of SIDES) {
+    const blink = g(`eyeBlink${s}`);
+    scale(`eyeWide${s}`, 1 - blink);
+    scale(`eyeSquint${s}`, 1 - 0.4 * blink);
+    scale(`mouthPress${s}`, 1 - open);
+    scale(`mouthSmile${s}`, 1 - 0.5 * round);
+    scale(`mouthStretch${s}`, 1 - 0.7 * g('mouthFunnel'));
+    scale(`browDown${s}`, 1 - clamp01(browUp * 1.5));
+  }
+  scale('mouthClose', 1 - clamp01(g('jawOpen') * 3));
+  scale('mouthRollLower', 1 - open);
+  scale('mouthRollUpper', 1 - open);
   for (const k of Object.keys(out)) out[k] = clamp01(out[k]!);
   return out;
 }
