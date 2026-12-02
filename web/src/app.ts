@@ -206,6 +206,9 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
     chatUi.focusComposer();
   });
 
+  // Dev builds only: lets headless checks drive the teacher directly.
+  if (import.meta.env.DEV) (window as unknown as { __teacher?: unknown }).__teacher = teacher;
+
   return {
     director,
     dispose() {
