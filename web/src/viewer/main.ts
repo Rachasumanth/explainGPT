@@ -1,4 +1,5 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { h } from '../ui/dom';
 import type { CatalogEntry } from '../scene/api';
 import { loadCatalog } from './catalog-load';
@@ -15,7 +16,7 @@ const FACET_LABELS = { category: 'Category', family: 'Family', subject: 'Subject
 type FacetKey = keyof typeof FACET_LABELS;
 
 async function start(root: HTMLElement) {
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   let viewable: Viewable;
   try {
     viewable = makeViewable(await loadCatalog(MODELS));

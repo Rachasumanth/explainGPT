@@ -73,6 +73,13 @@ export function createDetail(o: Opts): Detail {
   const panel = createPanel({
     onHoverNode(name) { hovered = name; syncNode(); },
     onPickNode(name, on) { picked = on ? name : null; syncNode(); },
+    async onAction(id, off) {
+      if (!gl) return false;
+      const ok = (await gl.runtime.act?.(SLOT, id, { part: picked ?? undefined, params: off ? { off: true } : undefined })) ?? false;
+      // Reset and assemble undo the toolbar toggles too.
+      if (ok && (id === 'reset' || id === 'assemble')) { state.explode = false; press(explodeBtn, false); panel.setEffect('explode_parts', false); }
+      return ok;
+    },
     onToggleEffect(id, on) {
       if (!gl) return false;
       if (id === 'explode_parts') { setExplode(on, false); return true; }
@@ -146,6 +153,7 @@ export function createDetail(o: Opts): Detail {
   function ensureGl() {
     if (gl) return gl;
     const renderer = new WebGLRenderer({ canvas, antialias: true });
+    renderer.localClippingEnabled = true;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     const scene = new Scene();
     const free = lightStudio(scene, renderer);
@@ -158,6 +166,8 @@ export function createDetail(o: Opts): Detail {
     const runtime = createEquipment({ anchors: origin(), modelsUrl: o.modelsUrl, loader: o.loader, goCamera() {} });
     scene.add(runtime.group);
     gl = { renderer, scene, camera, controls, runtime, free };
+    // Handle for headless checks, like window.__explain in the classroom.
+    if (import.meta.env.DEV) (window as unknown as { __viewer?: unknown }).__viewer = { runtime, camera, controls, renderer };
     new ResizeObserver(resize).observe(stage);
     return gl;
   }
@@ -233,9 +243,10 @@ export function createDetail(o: Opts): Detail {
     if (mine !== ticket) return;
     if (!shown) { status.textContent = 'The classroom loader could not show this item'; return; }
     status.hidden = true;
+    panel.setActions(g.runtime.actions?.(SLOT) ?? []);
 
     // The classroom scales every item to fit its slot, so frame the scaled box.
-    const fit = fitScale(stats.bounds.getSize(new Vector3()));
+    const fit = entry.displayScale ?? fitScale(stats.bounds.getSize(new Vector3()));
     const scaled = new Box3(stats.bounds.min.clone().multiplyScalar(fit), stats.bounds.max.clone().multiplyScalar(fit));
     g.camera.aspect = stage.clientWidth / Math.max(1, stage.clientHeight);
     const centre = frameBox(g.camera, scaled);

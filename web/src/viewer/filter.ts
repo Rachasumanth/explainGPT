@@ -15,8 +15,9 @@ export const NO_FILTERS: Filters = { query: '', category: '', family: '', subjec
 
 export const GRADE_ORDER = ['K-2', '3-5', '6-8', '9-12'];
 
-/** The catalog entry has no category field (its schema is strict), so the viewer maps the family to it. */
+/** v2 entries carry their category. v1 entries have none (their schema is strict), so the viewer maps the family to it. */
 export function categoryOf(entry: CatalogEntry): string {
+  if (entry.category) return entry.category;
   return (familyCategories as Record<string, string>)[entry.family] ?? 'other';
 }
 

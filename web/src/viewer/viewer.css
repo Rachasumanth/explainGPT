@@ -163,3 +163,10 @@ dl { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+.panel .actions h4 { margin: 8px 0 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #9aa0a6; }
+.panel .action-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.panel .action-item { display: inline-flex; align-items: center; gap: 4px; }
+.panel .btn.action { padding: 4px 10px; font-size: 12px; }
+.panel .btn.action[aria-pressed='true'] { background: #a8c7fa; color: #062e6f; }
+.panel .node .node-id { display: block; font-size: 10px; color: #9aa0a6; }
