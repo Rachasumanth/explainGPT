@@ -41,6 +41,19 @@ To add a family: write a `{ id, name, category, subjects, grade, tags, effects, 
 
 `water_cycle.controls.json` lists, for each button, which nodes to show, which to dim, which effect to run on which node and a caption. Reset clears everything. The web side still has to implement the buttons and the effects registry.
 
+## Viewer
+
+A standalone page for checking the 1500 items without the classroom or the backend:
+
+```
+npm run viewer -w web      # http://localhost:5174
+```
+
+- Left: search (same index the classroom uses) and filters for category, family, subject, grade band and effect. The category is not in `catalog.json`, so the viewer maps the family to it with `web/src/viewer/family-categories.json`. A test compares that map with `tools/equipment/families`; regenerate the JSON if you add a family.
+- Grid: windowed cards, thumbnails from one offscreen WebGL context, kept as `ImageBitmap`s in an LRU of 300.
+- Detail (`?id=<id>`, Left/Right arrows step through the filtered list, Esc closes): orbit view, file size, triangle count, bounds in metres, node list (hover or click highlights the node) and one toggle per effect. Effects, explode, spin and the water cycle buttons run through `createEquipment` from `web/src/scene/equipment`, so they are the classroom code, not a copy.
+- Check all: loads every item of the filtered list four at a time and reports load failures, nodes missing from the file or from the catalog entry, files over 150 KB and empty geometry. "Download report" saves the JSON.
+
 ## Known limits
 
 - Some variants differ only slightly (a coil angle, a pupil size, which slice is shaded). They pass the identical-geometry check but are not obviously different at thumbnail size.
