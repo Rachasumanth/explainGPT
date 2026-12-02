@@ -40,3 +40,40 @@ export function wingFan(G, { base = [0, 0], th0, th1, R, side = 1, colorAt, lift
 }
 
 export { mixc, smooth, hexRGB };
+
+import * as THREE from 'three';
+
+/** Value of a smooth envelope from knots [[t, v], ...], t in 0..1. */
+export const envelope = (knots) => (t) => {
+  for (let i = 1; i < knots.length; i++) if (t <= knots[i][0]) { const [t0, v0] = knots[i - 1]; const [t1, v1] = knots[i]; const u = (t - t0) / (t1 - t0); return v0 + (v1 - v0) * u * u * (3 - 2 * u); }
+  return knots.at(-1)[1];
+};
+
+/**
+ * Skin of a streamlined animal lying along X with its nose at +L/2, centred on y = cy. `env(t)` is the size from 0 at the nose to 1 at
+ * the deepest point, `hh` the half height above the axis, `belly` the ratio below it, `hw` the half width. `paint(x, y, z, t, u)` gives
+ * the colour with u from -1 (belly) to 1 (back).
+ */
+export function streamBody(G, { L, cy, env, hh, hw, belly = 0.88, ns = 64, nr = 24, paint }) {
+  const pos = [];
+  const idx = [];
+  for (let i = 0; i <= ns; i++) {
+    const t = i / ns;
+    const e = Math.max(env(t), 0.0001);
+    for (let k = 0; k < nr; k++) {
+      const a = (k / nr) * Math.PI * 2;
+      const s = Math.sin(a);
+      pos.push(L / 2 - L * t, cy + (s > 0 ? hh : hh * belly) * e * s, hw * e * Math.cos(a));
+    }
+  }
+  for (let i = 0; i < ns; i++) for (let k = 0; k < nr; k++) { const a = i * nr + k; const c = i * nr + ((k + 1) % nr); idx.push(a, a + nr, c, c, a + nr, c + nr); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  if (paint) G.paint(g, (x, y, z) => { const t = (L / 2 - x) / L; const e = Math.max(env(t), 0.05); const u = Math.max(-1, Math.min(1, (y - cy) / (hh * e * ((y - cy) > 0 ? 1 : belly)))); return paint(x, y, z, t, u); });
+  return g;
+}
+
+/** A thin fin or fluke from a 2D outline in the XY plane, thickness `d`, bevelled. */
+export const fin = (G, outline, d = 0.3) => G.extrudeB(outline, d, { bevel: d * 0.3 });
