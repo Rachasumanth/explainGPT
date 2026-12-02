@@ -1,9 +1,9 @@
 // Authored gestures. Directions are in the character frame (out/up/fwd, see author.mjs); angles in degrees.
 // R / L are the character's own right and left arm. `mirror: true` plays the same keys on the other arm.
-const D = (out, up, fwd) => ({ out, up, fwd });
-const arm = (up, lo, o = {}) => ({ up, lo, ...o });
-const both = (a) => ({ L: a, R: a });
-const hold = (t0, t1, pose, extra = {}) => [{ t: t0, ...pose, ...extra }, { t: t1, ...pose, ...extra }];
+export const D = (out, up, fwd) => ({ out, up, fwd });
+export const arm = (up, lo, o = {}) => ({ up, lo, ...o });
+export const both = (a) => ({ L: a, R: a });
+export const hold = (t0, t1, pose, extra = {}) => [{ t: t0, ...pose, ...extra }, { t: t1, ...pose, ...extra }];
 
 const POINT = arm(D(0.25, -0.25, 0.9), D(0.15, 0.1, 1), { fingers: 'point' });
 const FLAT_OUT = arm(D(0.6, -0.2, 0.7), D(0.5, 0.3, 0.8), { roll: 70, fingers: 'flat' });

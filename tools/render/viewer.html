@@ -113,6 +113,7 @@ window.renderGrid = async (urls, cols, cell, labels = []) => {
   return { failed, png: out.toDataURL('image/png') };
 };
 // Poses the teacher with many clips at once. items: [{ anim, time?, frac?, label }]
+const animCache = new Map();
 window.renderPoseGrid = async (model, items, cols, cell, cam = {}) => {
   const base = await load(model);
   const rows = Math.ceil(items.length / cols);
@@ -128,8 +129,10 @@ window.renderPoseGrid = async (model, items, cols, cell, cam = {}) => {
       lights(scene);
       const m = cloneSkinned(base.scene);
       scene.add(m);
-      const a = await load(items[i].anim);
-      const clip = a.animations[0];
+      const a = animCache.get(items[i].anim) ?? await load(items[i].anim);
+      animCache.set(items[i].anim, a);
+      const clip = items[i].clip ? a.animations.find((x) => x.name === items[i].clip) : a.animations[0];
+      if (!clip) throw new Error(`no clip ${items[i].clip}`);
       const mixer = new THREE.AnimationMixer(m);
       mixer.clipAction(clip).play();
       mixer.setTime(items[i].time ?? (items[i].frac ?? 0.5) * clip.duration);

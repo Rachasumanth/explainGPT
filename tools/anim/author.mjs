@@ -72,6 +72,8 @@ export async function authorClip(spec, env) {
         for (const [name, q] of other) if (desired.has(name)) desired.set(name, desired.get(name).clone().slerp(q, ease(k)));
       }
     }
+    // The spine bones the source rig drives itself (the rest are interpolated later), the upper ones carry body turn and lean.
+    const chest = ['spine_02', 'spine_03', 'spine_04', 'spine_05'].filter((n) => desired.has(n));
     const chestBase = desired.get('spine_05');
     const chestDelta = chestBase.clone().multiply(ctx.tgtCanon.get('spine_05').clone().invert());
     for (const s of ['l', 'r']) {
@@ -98,10 +100,22 @@ export async function authorClip(spec, env) {
       desired.set('head', e.multiply(desired.get('head')));
     }
     const by = sampleKeys(spec.keys.map((k) => ({ t: k.t, yaw: k.body?.yaw ?? 0 })), tOut, (a, c, k) => a.yaw + (c.yaw - a.yaw) * k);
-    if (by) for (const n of ['spine_03', 'spine_05']) desired.set(n, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (by / 2) * DEG * (mirror ? -1 : 1)).multiply(desired.get(n)));
+    if (by) for (const n of chest) desired.set(n, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (by / chest.length) * DEG * (mirror ? -1 : 1)).multiply(desired.get(n)));
     const sh = sampleKeys(spec.keys.map((k) => ({ t: k.t, shrug: k.shrug ?? 0 })), tOut, (a, c, k) => a.shrug + (c.shrug - a.shrug) * k);
     if (sh > 0.001) for (const s of ['l', 'r']) { const c = `clavicle_${s}`; desired.set(c, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -sideOf(s) * sh * 10 * DEG).multiply(desired.get(c))); }
-    if (spec.lean) { const l = spec.lean * DEG; for (const n of ['spine_03', 'spine_05']) desired.set(n, new THREE.Quaternion().setFromEuler(new THREE.Euler(l, 0, 0)).multiply(desired.get(n))); }
+    if (spec.legs) {
+      // Leg keys are { hip, knee } in degrees: the thigh swings forward about the left-right axis and the knee bends back.
+      for (const s of ['l', 'r']) {
+        const keyed = spec.legs.map((k) => ({ t: k.t, ...((mirror ? (s === 'l' ? k.R : k.L) : (s === 'l' ? k.L : k.R)) ?? { hip: 0, knee: 0 }) }));
+        const lk = sampleKeys(keyed, tOut, (a, c, k) => ({ hip: (a.hip ?? 0) + ((c.hip ?? 0) - (a.hip ?? 0)) * k, knee: (a.knee ?? 0) + ((c.knee ?? 0) - (a.knee ?? 0)) * k }));
+        if (!lk || (Math.abs(lk.hip) < 0.01 && Math.abs(lk.knee) < 0.01)) continue;
+        const thigh = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -lk.hip * DEG);
+        const shin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (-lk.hip + lk.knee) * DEG);
+        desired.set(`thigh_${s}`, thigh.multiply(desired.get(`thigh_${s}`)));
+        for (const n of [`calf_${s}`, `foot_${s}`, `ball_${s}`]) if (desired.has(n)) desired.set(n, shin.clone().multiply(desired.get(n)));
+      }
+    }
+    if (spec.lean) { const l = (spec.lean * DEG) / chest.length * 2; for (const n of chest) desired.set(n, new THREE.Quaternion().setFromEuler(new THREE.Euler(l, 0, 0)).multiply(desired.get(n))); }
   };
 
   const clip = retargetClip(ctx, anim, { t0: 0, t1: clipDuration(anim), duration: spec.duration, wrap: true, speed: base.speed ?? 1, modify, neutralLegs: spec.neutralLegs ?? !/walk/i.test(base.src), fps: 30 });

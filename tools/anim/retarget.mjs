@@ -38,7 +38,8 @@ export function canonicalPose(skel, rest, frame, toTgt) {
     if (next) return byTgt.get(`${next}_${side}`);
     const i = SPINE_CHAIN.indexOf(tgt);
     if (i < 0 || tgt === 'head') return undefined;
-    for (const c of SPINE_CHAIN.slice(i + 1)) if (byTgt.has(c)) return byTgt.get(c);
+    // Skip children that sit exactly at the bone's own origin (CMU's root and its lower back), they give no direction.
+    for (const c of SPINE_CHAIN.slice(i + 1)) if (byTgt.has(c) && rest.has(byTgt.get(c)) && rest.get(byTgt.get(c)).p.distanceTo(rest.get(byTgt.get(tgt)).p) > 1e-3) return byTgt.get(c);
     return undefined;
   };
   for (const bone of skel.order) {
@@ -55,6 +56,8 @@ export function canonicalPose(skel, rest, frame, toTgt) {
       canon.set(bone.name, new THREE.Quaternion().setFromUnitVectors(now, goal).multiply(me.q));
       continue;
     }
+    // The sole decides how a foot is turned, not the ankle to toe line, so a flat foot in the rest pose stays flat.
+    if (base === 'foot' || base === 'ball') { canon.set(bone.name, me.q.clone()); continue; }
     let anc = bone.parent;
     while (anc && !canon.has(anc.name)) anc = anc.parent;
     canon.set(bone.name, anc ? canon.get(anc.name).clone().multiply(inv(rest.get(anc.name).q)).multiply(me.q) : me.q.clone());
@@ -66,7 +69,7 @@ export function canonicalPose(skel, rest, frame, toTgt) {
 // difference between the two canonical rotations, so it depends on the rigs only and never on a frame of any animation.
 // `restPelvis` overrides the source pelvis position that pelvis movement is measured from (for sources whose rest pose is
 // not a standing pose).
-export function prepareRetarget({ srcSkel, tgtSkel, map, between, restPelvis }) {
+export function prepareRetarget({ srcSkel, tgtSkel, map, between, restPelvis, mocap = false }) {
   const srcRest = worldPose(srcSkel);
   const tgtRest = worldPose(tgtSkel);
   const srcByTgt = Object.fromEntries(Object.entries(map).map(([s, t]) => [t, s]));
@@ -84,7 +87,12 @@ export function prepareRetarget({ srcSkel, tgtSkel, map, between, restPelvis }) 
   const srcPelvis = Object.keys(map).find((k) => map[k] === 'pelvis');
   const pelvisRest = restPelvis ?? srcRest.get(srcPelvis).p;
   const heightRatio = tgtRest.get('pelvis').p.y / pelvisRest.clone().applyQuaternion(H).y;
-  return { srcSkel, tgtSkel, map, between, srcRest, tgtRest, srcCanon, tgtCanon, H, offsets, srcPelvis, pelvisRest, heightRatio };
+  // Height of the hips above the lowest foot joint while standing, on both rigs, used to keep mocap feet on the floor.
+  const footY = (rest, names) => Math.min(...names.map((n) => rest.get(n)?.p.y ?? Infinity));
+  const srcFeet = ['foot_l', 'foot_r', 'ball_l', 'ball_r'].map((n) => srcByTgt[n]).filter(Boolean);
+  const srcStand = pelvisRest.y - footY(srcRest, srcFeet);
+  const tgtStand = tgtRest.get('pelvis').p.y - footY(tgtRest, ['foot_l', 'foot_r', 'ball_l', 'ball_r']);
+  return { srcSkel, tgtSkel, map, between, srcRest, tgtRest, srcCanon, tgtCanon, H, offsets, srcPelvis, pelvisRest, heightRatio, mocap, srcFeet, srcStand, standRatio: tgtStand / srcStand };
 }
 
 // Reflect a world-space rotation across the character's YZ plane (left becomes right).
@@ -115,12 +123,13 @@ export function solveLocals(ctx, desired, pelvisDelta) {
 }
 
 // Desired world rotations (Map target bone -> Quaternion) of the teacher for a source animation at source time t.
-export function desiredWorld(ctx, animation, t, mirror = false) {
+export function desiredWorld(ctx, animation, t, mirror = false, pre = null) {
   const sw = worldPose(ctx.srcSkel, sampleAnimation(animation, t));
   const desired = new Map();
   for (const [src, tgt] of Object.entries(ctx.map)) {
     if (!ctx.offsets.has(src)) continue;
     const wq = ctx.H.clone().multiply(sw.get(src).q).multiply(ctx.offsets.get(src));
+    if (pre) wq.premultiply(pre);
     if (mirror) {
       const dW = wq.clone().multiply(inv(ctx.tgtCanon.get(tgt)));
       const mt = mirrorName(tgt);
@@ -130,21 +139,52 @@ export function desiredWorld(ctx, animation, t, mirror = false) {
   return { desired, sw };
 }
 
+// Where the source character faces at time t, as a turn about the vertical axis that brings it to face +Z.
+function headingFix(ctx, sw) {
+  const byTgt = Object.fromEntries(Object.entries(ctx.map).map(([s, t]) => [t, s]));
+  const frame = characterFrame((n) => sw.get(byTgt[n])?.p);
+  const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(ctx.H.clone().multiply(frame));
+  return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.atan2(fwd.x, fwd.z));
+}
+
+// Floor level of a mocap clip: a low percentile of the lowest foot joint, so a jump or a roll does not move the floor.
+function floorLevel(ctx, animation, times) {
+  const lows = times.map((t) => {
+    const sw = worldPose(ctx.srcSkel, sampleAnimation(animation, t));
+    return Math.min(...ctx.srcFeet.map((n) => sw.get(n).p.y));
+  }).sort((a, b) => a - b);
+  return lows[Math.floor(lows.length * 0.05)];
+}
+
 // Retarget one source animation window onto the teacher. Returns uniformly sampled local rotations per bone.
-export function retargetClip(ctx, animation, { t0 = 0, t1, fps = 30, speed = 1, mirror = false, duration: forced, wrap = false, modify, carriage = true, neutralLegs = false }) {
+// Mocap sources (ctx.mocap) are brought to face +Z at the start of the window, played in place, and kept on the floor.
+// `travel` keeps their horizontal movement of the pelvis (used by none of the clips today).
+export function retargetClip(ctx, animation, { t0 = 0, t1, fps = 30, speed = 1, mirror = false, duration: forced, wrap = false, modify, carriage = !ctx.mocap, neutralLegs = false, travel = false }) {
   const span = t1 - t0;
   const duration = forced ?? span / speed;
   const n = Math.max(2, Math.round(duration * fps) + 1);
   const rot = new Map(); const pos = new Float32Array(n * 3);
   const names = new Set([...Object.values(ctx.map), ...ctx.between.map((b) => b[0])]);
   for (const nm of names) rot.set(nm, new Float32Array(n * 4));
+  const srcTime = (tOut) => t0 + (wrap ? (tOut * speed) % span : Math.min(tOut * speed, span));
+  let heading = new THREE.Quaternion(); let floor = 0;
+  if (ctx.mocap) {
+    heading = headingFix(ctx, worldPose(ctx.srcSkel, sampleAnimation(animation, t0)));
+    floor = floorLevel(ctx, animation, Array.from({ length: Math.max(8, Math.round(span * 10)) }, (_, i) => t0 + (span * i) / Math.max(7, Math.round(span * 10) - 1)));
+  }
   for (let i = 0; i < n; i++) {
     const tOut = Math.min(duration, i / fps);
-    const { desired, sw } = desiredWorld(ctx, animation, t0 + (wrap ? (tOut * speed) % span : Math.min(tOut * speed, span)), mirror);
+    const { desired, sw } = desiredWorld(ctx, animation, srcTime(tOut), mirror, ctx.mocap ? heading : null);
     if (carriage) carryArms(ctx, desired);
     if (neutralLegs) plantLegs(ctx, desired);
     if (modify) modify(desired, { ctx, tOut, i, n });
-    const dp = sw.get(ctx.srcPelvis).p.clone().sub(ctx.pelvisRest).applyQuaternion(ctx.H).multiplyScalar(ctx.heightRatio);
+    const src = sw.get(ctx.srcPelvis).p;
+    let dp;
+    if (ctx.mocap) {
+      // Height above the floor relative to standing height, scaled to the teacher. Horizontal drift is dropped unless asked for.
+      dp = new THREE.Vector3(travel ? src.x - ctx.pelvisRest.x : 0, ((src.y - floor) - ctx.srcStand) * ctx.standRatio, travel ? src.z - ctx.pelvisRest.z : 0);
+      if (travel) dp.applyQuaternion(heading);
+    } else dp = src.clone().sub(ctx.pelvisRest).applyQuaternion(ctx.H).multiplyScalar(ctx.heightRatio);
     if (neutralLegs) dp.set(0, 0, 0);
     if (mirror) dp.x = -dp.x;
     const { locals: out } = solveLocals(ctx, desired, dp);

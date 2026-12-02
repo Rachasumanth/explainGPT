@@ -1,6 +1,7 @@
 // Renders the teacher in many body clips at once, one labelled cell per clip.
 //   node tools/anim-sheet.mjs --dir assets-src/anim-preview --out assets-src/sheets/anim --cols 8 --cell 200 [--match=regex] [--frac=0.5] [--per-sheet=40]
 //   node tools/anim-sheet.mjs --manifest web/public/anim/body_manifest.json ...   (uses each clip's strokeTime)
+//   add --triple for three cells per clip: first frame, stroke time, last frame
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { repoRoot } from './lib/paths.mjs';
@@ -14,9 +15,13 @@ const out = resolve(arg('out', 'assets-src/sheets/anim'));
 const cols = Number(arg('cols', '8')); const cell = Number(arg('cell', '200')); const per = Number(arg('per-sheet', '40'));
 let items;
 if (arg('manifest')) {
-  const man = JSON.parse(readFileSync(arg('manifest'), 'utf8'));
+  const skip = arg('skip-category');
+  const man = JSON.parse(readFileSync(arg('manifest'), 'utf8')).filter((m) => !skip || m.category !== skip);
   const dir = dirname(resolve(arg('manifest')));
-  items = man.map((m) => ({ anim: rel(join(dir, m.file)), time: m.strokeTime, label: `${m.name} ${m.strokeTime}s` }));
+  const one = (m, time, tag) => ({ anim: rel(join(dir, m.file)), clip: m.name, time, label: `${m.name}${tag}` });
+  items = process.argv.includes('--triple')
+    ? man.flatMap((m) => [one(m, 0.02, ' first'), one(m, m.strokeTime, ` stroke ${m.strokeTime}s`), one(m, Math.max(0, m.duration - 0.03), ' last')])
+    : man.map((m) => one(m, m.strokeTime, ` ${m.strokeTime}s`));
 } else {
   const dir = arg('dir');
   items = readdirSync(dir).filter((f) => f.endsWith('.glb')).sort().map((f) => ({ anim: rel(join(dir, f)), frac: Number(arg('frac', '0.5')), label: basename(f, '.glb').replace(/^body_/, '') }));

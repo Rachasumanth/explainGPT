@@ -23,11 +23,34 @@ function kaykitMap() {
   return m;
 }
 
-export const SOURCE_MAPS = { ual: ualMap(), kaykit: kaykitMap() };
+// Bandai Namco Research Motion Dataset: Hips, Spine, Chest, Neck, Head, arms from Shoulder, legs from UpperLeg.
+function bandaiMap() {
+  const m = { Hips: 'pelvis', Spine: 'spine_02', Chest: 'spine_05', Neck: 'neck_01', Head: 'head' };
+  for (const s of sides) {
+    const S = s.toUpperCase();
+    Object.assign(m, { [`Shoulder_${S}`]: `clavicle_${s}`, [`UpperArm_${S}`]: `upperarm_${s}`, [`LowerArm_${S}`]: `lowerarm_${s}`, [`Hand_${S}`]: `hand_${s}`,
+      [`UpperLeg_${S}`]: `thigh_${s}`, [`LowerLeg_${S}`]: `calf_${s}`, [`Foot_${S}`]: `foot_${s}`, [`Toes_${S}`]: `ball_${s}` });
+  }
+  return m;
+}
+
+// CMU Acclaim skeleton. The hand bones carry the wrist turn as well, because lwrist is their parent.
+function cmuMap() {
+  const m = { root: 'pelvis', lowerback: 'spine_01', upperback: 'spine_03', thorax: 'spine_05', lowerneck: 'neck_01', upperneck: 'neck_02', head: 'head' };
+  for (const s of sides) {
+    Object.assign(m, { [`${s}clavicle`]: `clavicle_${s}`, [`${s}humerus`]: `upperarm_${s}`, [`${s}radius`]: `lowerarm_${s}`, [`${s}hand`]: `hand_${s}`,
+      [`${s}femur`]: `thigh_${s}`, [`${s}tibia`]: `calf_${s}`, [`${s}foot`]: `foot_${s}`, [`${s}toes`]: `ball_${s}` });
+  }
+  return m;
+}
+
+export const SOURCE_MAPS = { ual: ualMap(), kaykit: kaykitMap(), bandai: bandaiMap(), cmu: cmuMap() };
 
 // Target bones that get a rotation interpolated between two neighbours that do have one.
 export const BETWEEN = {
   ual: [['spine_02', 'spine_01', 'spine_03', 0.5], ['spine_04', 'spine_03', 'spine_05', 0.5], ['neck_02', 'neck_01', 'head', 0.5]],
+  bandai: [['spine_01', 'pelvis', 'spine_02', 0.5], ['spine_03', 'spine_02', 'spine_05', 0.33], ['spine_04', 'spine_02', 'spine_05', 0.66], ['neck_02', 'neck_01', 'head', 0.5]],
+  cmu: [['spine_02', 'spine_01', 'spine_03', 0.5], ['spine_04', 'spine_03', 'spine_05', 0.5]],
   kaykit: [['spine_01', 'pelvis', 'spine_02', 0.5], ['spine_03', 'spine_02', 'spine_05', 0.33], ['spine_04', 'spine_02', 'spine_05', 0.66], ['neck_01', 'spine_05', 'head', 0.4], ['neck_02', 'spine_05', 'head', 0.75]],
 };
 
