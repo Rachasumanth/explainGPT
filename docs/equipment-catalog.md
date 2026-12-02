@@ -41,7 +41,7 @@ export const actions = [{ id: 'open', label: 'Open', description: '...', parts: 
 - Effect params the runtime understands: `scale` (particle size and speed), `down` (flame_flicker points down), `path` and `speed` (electron_flow follows the points, in metres). Looping actions set `loop: true`, and `params.clipLoop: false` when the clip is a one-off start-up.
 - A cutaway lists the shell parts. They are clipped by a plane through the object centre (`axis` x, y or z), shown double-sided. List the layers you want cut, solid parts inside stay whole.
 - Material strings: `steel`, `chrome`, `brass`, `copper`, `aluminium`, `gold`, `glass`, `wood`, `rubber`, `ceramic`, `tissue`, `lava`, `ice`, or `kind:#hex` with kind `paint`, `plastic`, `metal`, `brushed`, `ceramic`, `rubber`, `fabric`, `organic`, `liquid`, `glow`, `translucent`, `glass`. A trailing `!` makes it double-sided.
-- Kit helpers beyond the primitives: `G.rbox`, `G.rcyl` (bevelled), `G.profile` (lathe with spline smoothing, `[r, y, 1]` marks a corner), `G.extrudeB` (bevelled extrude with holes), `G.sweep` (tube along a curve with a radius function), `G.blob`, `G.terrain`, `G.displace`, `G.paint` (vertex colours), `G.text` and `G.bend` (text as geometry, wrapped round a cylinder), `b.decal` (small baked PNG), `tools/equipment/recipes.mjs` (plate, glass wall, liquid, scale marks).
+- Kit helpers beyond the primitives: `G.rbox`, `G.rcyl` (bevelled), `G.profile` (lathe with spline smoothing, `[r, y, 1]` marks a corner), `G.extrudeB` (bevelled extrude with holes), `G.sweep` (tube along a curve with a radius function), `G.blob`, `G.terrain`, `G.displace`, `G.paint` (vertex colours), `G.text` and `G.bend` (text as geometry, wrapped round a cylinder), `b.decal` (small baked PNG), `tools/equipment/recipes.mjs` (plate, glass wall, liquid, scale marks), `planets.mjs` (a true-size planet with tilt, layers, cutaway and spin, plus spot patches, rings and an axis rod), `animalkit.mjs` (ellipsoids, limbs, wing fans, streamlined bodies and fins).
 
 ### Runtime
 
@@ -72,4 +72,4 @@ npm run viewer -w web      # http://localhost:5174
 - Decals are small baked PNGs of stripes, grids and checks. There are no photographic textures.
 - Cutaways clip a shell with a plane, so the cut edge of a shell has no thickness.
 - `quantize` is lossy at 14 bits for positions and normals are 8 bit.
-- 222 of 710 concepts are built, which is all 156 tier 1 concepts and 66 tier 2 ones. The other 488 tier 2 concepts need an object file.
+- 265 of 710 concepts are built, which is all 156 tier 1 concepts and 109 tier 2 ones. The other 445 tier 2 concepts need an object file.
