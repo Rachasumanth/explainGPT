@@ -55,3 +55,20 @@ describe('parseModelJson', () => {
     expect(() => parseModelJson('')).toThrow(JsonRepairError);
   });
 });
+
+describe('literal markup inside string values', () => {
+  const data = { note: 'wrap it in <think>tags</think> like so', code: '```js\nlet a = {};```' };
+
+  it('keeps <think> text and code fences in well-formed JSON', () => {
+    expect(parseModelJson(JSON.stringify(data))).toEqual(data);
+  });
+
+  it('keeps them when the output also needs repair', () => {
+    expect(parseModelJson(JSON.stringify(data).replace(/}$/, ',}'))).toEqual(data);
+  });
+
+  it('still drops a reasoning block that comes before the answer', () => {
+    expect(parseModelJson('<think>maybe {"x":0}</think>{"a":1}')).toEqual({ a: 1 });
+    expect(() => parseModelJson('<thinking>unfinished {"x":0}')).toThrow(JsonRepairError);
+  });
+});

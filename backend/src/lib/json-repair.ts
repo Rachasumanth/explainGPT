@@ -11,19 +11,29 @@ export class JsonRepairError extends Error {
   }
 }
 
+const THINK_OPEN = /<think(?:ing)?>/i;
+
 // Reasoning models emit <think> blocks before the answer, and those may contain braces.
+// Only blocks that start before the first brace outside a block are removed. A literal
+// "<think>" inside a JSON string value belongs to the data and must survive.
 function stripNoise(raw: string): string {
-  return raw
-    .replace(/^\uFEFF/, '')
-    .replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '')
-    .replace(/<think(?:ing)?>[\s\S]*$/i, '');
+  let text = raw.replace(/^\uFEFF/, '');
+  for (;;) {
+    const open = THINK_OPEN.exec(text);
+    if (!open) return text;
+    const brace = text.indexOf('{');
+    if (brace >= 0 && brace < open.index) return text;
+    const close = /<\/think(?:ing)?>/i.exec(text.slice(open.index + open[0].length));
+    if (!close) return text.slice(0, open.index);
+    text = text.slice(0, open.index) + text.slice(open.index + open[0].length + close.index + close[0].length);
+  }
 }
 
+// A code fence only counts when it opens the JSON, so "```" inside a string value is left alone.
 function startOfJson(text: string): number {
-  const fence = text.match(/```(?:json|JSON)?\s*\n?/);
+  const fence = text.match(/```(?:json|JSON)?\s*(?=\{)/);
   const from = fence ? (fence.index ?? 0) + fence[0].length : 0;
-  const brace = text.indexOf('{', from);
-  return brace;
+  return text.indexOf('{', from);
 }
 
 interface Snapshot {
@@ -138,15 +148,16 @@ function isParseable(s: string): boolean {
   }
 }
 
-// Strict parse first so well-formed output is never touched.
+// Strict parse first, on the untouched text, so well-formed output is never rewritten.
 export function parseModelJson(raw: string): unknown {
-  const stripped = stripNoise(raw).trim();
-  const fenced = stripped.match(/^```(?:json|JSON)?\s*\n?([\s\S]*?)\n?```\s*$/);
-  const direct = fenced ? fenced[1]! : stripped;
-  try {
-    return JSON.parse(direct);
-  } catch {
-    // fall through to repair
+  const trimmed = raw.replace(/^\uFEFF/, '').trim();
+  const fenced = trimmed.match(/^```(?:json|JSON)?\s*\n?([\s\S]*?)\n?```\s*$/);
+  for (const candidate of fenced ? [trimmed, fenced[1]!] : [trimmed]) {
+    try {
+      return JSON.parse(candidate);
+    } catch {
+      // try the next candidate, then repair
+    }
   }
   const repaired = repairJson(raw);
   try {
