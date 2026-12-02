@@ -131,3 +131,23 @@ export function arrowGeo(len, r = 0.004) {
   const head = Math.min(len * 0.35, r * 6);
   return G.merge([G.at(G.cyl(r, r, len - head, 8), { p: [0, (len - head) / 2, 0] }), G.at(G.cone(r * 2.2, head, 10), { p: [0, len - head / 2, 0] })]);
 }
+
+/**
+ * Centres a network of atoms on a display stand and returns where they ended up. `points` are [x, y, z] in angstroms.
+ * The caller adds the atoms and bonds as parts, because each network groups them differently.
+ */
+export function networkStand(b, points, { gap = 0.9 } = {}) {
+  const cen = [0, 1, 2].map((k) => (Math.max(...points.map((p) => p[k])) + Math.min(...points.map((p) => p[k]))) / 2);
+  const rel = points.map((p) => [p[0] - cen[0], p[1] - cen[1], p[2] - cen[2]]);
+  const lowest = Math.min(...rel.map((p) => p[1]));
+  const lift = 0.4 + gap - lowest;
+  const at = rel.map((p) => [p[0], p[1] + lift, p[2]]);
+  const ext = Math.max(...rel.map((p) => Math.hypot(p[0], p[2])));
+  const stand = b.part('stand', b.root, { label: 'Stand', info: 'A base that holds the model up. The real thing has no stand and is far too small to see.', fixed: true });
+  b.add(stand, G.rcyl(Math.max(1.8, ext * 0.8), 0.4, 0.08, 40), 'iron', { p: [0, 0.2, 0] });
+  b.add(stand, G.cyl(0.08, 0.08, gap + 0.2, 10), 'steel', { p: [0, 0.4 + (gap + 0.2) / 2 - 0.1, 0] });
+  return { at, lift, stand, top: Math.max(...at.map((p) => p[1])), ext };
+}
+
+export const atomMat = (b, el = 'C') => b.std(ELEMENTS[el].color, { rough: 0.3, coat: 0.6, name: `atom_${el}` });
+export const stickMat = (b) => b.std('#b9bec6', { rough: 0.35, metal: 0.4, name: 'bond' });
