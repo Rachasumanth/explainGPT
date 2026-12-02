@@ -16,6 +16,11 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(times, sorted(times))
         self.assertGreater(times[0], 0)
 
+    def test_word_offsets_index_the_text_as_sent(self):
+        # The client splits long lines and indexes into what it sent, whitespace included.
+        out = fake_engine().synthesize("  Water   moves.", PRESETS["neutral"])
+        self.assertEqual([c for c, _ in out.word_times], [2, 10])
+
     def test_second_sentence_starts_after_the_first_plus_the_pause(self):
         out = fake_engine().synthesize("Hi. Go.", PRESETS["neutral"])
         first_len = SAMPLES_PER_CHAR * (len("Hi.") + 2)

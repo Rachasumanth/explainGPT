@@ -111,6 +111,7 @@ class Engine:
     def synthesize(self, text: str, preset: Preset, speed: float = 1.0) -> Synthesis:
         from piper import SynthesisConfig
 
+        original = text
         text = clean_text(text)
         cfg = SynthesisConfig(
             length_scale=preset.length_scale / speed,
@@ -122,7 +123,8 @@ class Engine:
         with self._lock:
             chunks = list(self.voice.synthesize(text, cfg, include_alignments=self.alignments))
         sentences = [sentence_from_chunk(c) for c in chunks if len(c.audio_float_array)]
-        return assemble(text, sentences, preset, speed, sr)
+        # Word offsets are reported against the text as the caller sent it, whitespace included.
+        return assemble(original, sentences, preset, speed, sr)
 
 
 def assemble(text: str, sentences: list[Sentence], preset: Preset, speed: float, sr: int) -> Synthesis:
