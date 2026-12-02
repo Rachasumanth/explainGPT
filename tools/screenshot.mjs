@@ -1,5 +1,5 @@
 // Headless screenshots. Two modes:
-//   node tools/screenshot.mjs --model web/public/models/teacher/teacher.glb --out shot.png [--cam=x,y,z --target=x,y,z --size=800x800 --weights=jawOpen:1,mouthSmileLeft:0.5 --clip=name --anim=web/public/anim/body_x.glb --time=0.5]
+//   node tools/screenshot.mjs --model web/public/models/teacher/teacher.glb --out shot.png [--cam=x,y,z --target=x,y,z --size=800x800 --weights=jawOpen:1,mouthSmileLeft:0.5 --clip=name --cut=part_a,part_b --axis=z --anim=web/public/anim/body_x.glb --time=0.5]
 //   node tools/screenshot.mjs --url http://localhost:5173 --out shot.png [--wait=ms]   (the running web app)
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -47,7 +47,7 @@ async function main() {
       const weights = arg('weights') ? Object.fromEntries(arg('weights').split(',').map((p) => { const [k, v] = p.split(':'); return [k, Number(v)]; })) : undefined;
       const info = await page.evaluate((o) => window.renderOne(o), {
         model: '/' + resolve(model).slice(repoRoot.length + 1),
-        cam: nums(arg('cam')), target: nums(arg('target')), weights, clip: arg('clip'), animUrl: arg('anim') ? '/' + resolve(arg('anim')).slice(repoRoot.length + 1) : undefined, time: Number(arg('time', '0')),
+        cam: nums(arg('cam')), target: nums(arg('target')), weights, clip: arg('clip'), cut: arg('cut')?.split(','), axis: arg('axis', 'z'), animUrl: arg('anim') ? '/' + resolve(arg('anim')).slice(repoRoot.length + 1) : undefined, time: Number(arg('time', '0')),
       });
       await page.screenshot({ path: out });
       if (process.argv.includes('--list-clips')) console.log(info.animations.join('\n'));

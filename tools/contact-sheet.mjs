@@ -26,7 +26,7 @@ async function main() {
   const fromCatalog = arg('catalog')
     ? JSON.parse(readFileSync(arg('catalog'), 'utf8')).filter((e) => !arg('ids') || arg('ids').split(',').includes(e.id)).map((e) => join(dirname(arg('catalog')), e.file))
     : null;
-  let files = fromCatalog ?? arg('files') ? arg('files').split(',') : readdirSync(arg('dir')).filter((f) => f.endsWith('.glb')).sort().map((f) => join(arg('dir'), f));
+  let files = fromCatalog ?? (arg('files') ? arg('files').split(',') : readdirSync(arg('dir')).filter((f) => f.endsWith('.glb')).sort().map((f) => join(arg('dir'), f)));
   files = files.slice(Number(arg('offset', '0')));
   const stride = Number(arg('stride', '1'));
   if (stride > 1) files = files.filter((_, i) => i % stride === 0);

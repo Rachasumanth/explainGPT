@@ -15,6 +15,7 @@ const W = +params.get('w') || 800, H = +params.get('h') || 800;
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H);
 renderer.setScissorTest(true);
+renderer.localClippingEnabled = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.body.appendChild(renderer.domElement);
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -68,6 +69,13 @@ window.renderOne = async (opts) => {
     mixer.setTime(opts.time ?? 0);
   }
   gltf.scene.updateMatrixWorld(true);
+  if (opts.cut) {
+    // Same clipping the web runtime does for the cutaway action: the +axis half of the named parts disappears.
+    const box = new THREE.Box3().setFromObject(gltf.scene), c = box.getCenter(new THREE.Vector3());
+    const ax = new THREE.Vector3(opts.axis === 'x' ? 1 : 0, opts.axis === 'y' ? 1 : 0, opts.axis === 'x' || opts.axis === 'y' ? 0 : 1);
+    const plane = new THREE.Plane(ax.clone().negate(), ax.dot(c));
+    gltf.scene.traverse((o) => { if (opts.cut.includes(o.name)) o.traverse((m) => { if (m.isMesh) for (const mat of [].concat(m.material)) { mat.clippingPlanes = [plane]; mat.side = THREE.DoubleSide; } }); });
+  }
   if (opts.cam) { cam.position.set(...opts.cam); cam.lookAt(...(opts.target ?? [0, 1, 0])); }
   else frame(cam, gltf.scene);
   renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H);
