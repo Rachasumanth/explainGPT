@@ -20,9 +20,30 @@ const { dispatch } = await import('./routes');
 const { MAX_BODY_BYTES } = await import('./lib/http');
 type ApiEvent = import('./lib/http').ApiEvent;
 
+const { createCatalogPort, loadCatalogFile } = await import('./director/catalog');
+const { existsSync } = await import('node:fs');
+const { resolve } = await import('node:path');
+
 const PORT = Number(process.env.PORT ?? 8787);
 const ALLOWED_ORIGINS = new Set(['http://localhost:5173']);
-const deps = createDeps(process.env);
+
+// Catalog v2 entries (parts and actions) for the director. Until the deployed bundle has them, only the dev server looks.
+function devCatalog() {
+  const dir = resolve(import.meta.dirname, '../../web/public/models/equipment');
+  for (const name of ['catalog.json', 'catalog.v2.json']) {
+    const file = resolve(dir, name);
+    if (!existsSync(file)) continue;
+    const entries = loadCatalogFile(file);
+    if (entries.length) {
+      console.log(`catalog for the director: ${entries.length} entries from ${name}`);
+      return createCatalogPort(entries);
+    }
+  }
+  console.log('catalog for the director: none with parts and actions, object beats are board only');
+  return undefined;
+}
+
+const deps = createDeps(process.env, { catalog: devCatalog() });
 
 function corsHeaders(origin: string | undefined): Record<string, string> {
   if (!origin || !ALLOWED_ORIGINS.has(origin)) return {};
