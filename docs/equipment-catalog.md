@@ -4,7 +4,7 @@ The catalog has one entry per distinct thing (a rocket, a heart, a battery), not
 
 ## One object per concept
 
-`tools/equipment/concepts.json` is the list of things the catalog should cover: 710 concepts, `{ id, name, aliases[], category, subjects[], tier }`, 166 of them tier 1 (hero objects). A concept becomes an object when `tools/equipment/objects/<category>/<id>.mjs` exists. Output goes to `web/public/models/equipment/` as `<id>.glb` plus `catalog.json`.
+`tools/equipment/concepts.json` is the list of things the catalog should cover: 710 concepts, `{ id, name, aliases[], category, subjects[], tier }`, 156 of them tier 1 (hero objects). A concept becomes an object when `tools/equipment/objects/<category>/<id>.mjs` exists. Output goes to `web/public/models/equipment/` as `<id>.glb` plus `catalog.json`.
 
 ```
 npm run equipment -w tools                     # build every object that has a file, or -- --only=rocket,heart
@@ -72,4 +72,4 @@ npm run viewer -w web      # http://localhost:5174
 - Decals are small baked PNGs of stripes, grids and checks. There are no photographic textures.
 - Cutaways clip a shell with a plane, so the cut edge of a shell has no thickness.
 - `quantize` is lossy at 14 bits for positions and normals are 8 bit.
-- 190 of 710 concepts are built. The rest need an object file.
+- 222 of 710 concepts are built, which is all 156 tier 1 concepts and 66 tier 2 ones. The other 488 tier 2 concepts need an object file.
