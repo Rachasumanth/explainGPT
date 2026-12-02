@@ -41,9 +41,11 @@ const direction = fc.record(
 const anything = fc.oneof(direction, noise);
 const objects = fc.constantFrom(undefined, ROCKET);
 
-function run(raw: unknown, object: typeof ROCKET | undefined) {
+const positions = fc.constantFrom(undefined, { index: 0, total: 5 }, { index: 3, total: 5 });
+
+function run(raw: unknown, object: typeof ROCKET | undefined, position?: { index: number; total: number }) {
   try {
-    return { ok: validateDirection(raw, { object }) };
+    return { ok: validateDirection(raw, { object, position }) };
   } catch (err) {
     return { err };
   }
@@ -89,11 +91,11 @@ describe('validateDirection properties', () => {
 
   it('INV-DS-3: dropped never exceeds cues, and validating the output again changes nothing', () => {
     fc.assert(
-      fc.property(direction, objects, (raw, object) => {
-        const r = run(raw, object);
+      fc.property(direction, objects, positions, (raw, object, position) => {
+        const r = run(raw, object, position);
         if ('err' in r) return;
         expect(r.ok.stats.dropped).toBeLessThanOrEqual(r.ok.stats.cues);
-        const again = validateDirection(r.ok.value, { object });
+        const again = validateDirection(r.ok.value, { object, position });
         expect(again.value).toEqual(r.ok.value);
         expect(again.stats.dropped).toBe(0);
       }),

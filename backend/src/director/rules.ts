@@ -54,7 +54,7 @@ export function rulesDirection(beat: OutlineBeat, ctx: RulesContext): BeatDirect
 
   if (first) add({ text: `Hi there, I'm glad you're here. Let's explore ${phrase(ctx.lessonTitle)} together.`, emotion: 'warm_welcome', gesture: 'wave_greet', look: 'student', shot: 'two_shot' });
   else add({ text: `Next up: ${clip(beat.title, 80)}.`, emotion: 'curious', gesture: 'explain', look: 'student' });
-  if (beat.goal) add({ text: clip(beat.goal, 200), emotion: 'focused', gesture: 'point_board', look: 'board' });
+  // The goal is written for the planner ("Student understands..."), so it is not read aloud.
 
   const parts = ctx.object?.parts ?? [];
   beat.keyPoints.slice(0, 5).forEach((point, i) => {

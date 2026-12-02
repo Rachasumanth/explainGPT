@@ -15,7 +15,7 @@ describe('model routing', () => {
   it('picks the small model for the fast tier and the normal model for the strong tier', () => {
     expect(modelFor('groq', 'fast', 'openai/gpt-oss-120b', {})).toBe('openai/gpt-oss-20b');
     expect(modelFor('groq', 'strong', 'openai/gpt-oss-120b', {})).toBe('openai/gpt-oss-120b');
-    expect(modelFor('google', 'fast', 'gemini-2.5-flash', {})).toBe('gemini-2.5-flash-lite');
+    expect(modelFor('google', 'fast', 'gemini-2.5-flash', {})).toBe('gemini-3.1-flash-lite');
   });
 
   it('keeps the provider model where the table has no entry', () => {

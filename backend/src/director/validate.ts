@@ -202,6 +202,26 @@ function cleanLine(raw: unknown, i: number, resolver: Resolver | undefined, tall
   return line;
 }
 
+// Greetings belong to the first line of the first beat. Anywhere else they are fixed quietly, because a model that
+// opens every beat with a wave makes the teacher greet the student six times.
+function demoteGreetings(lines: Rec[], position: BeatContext['position']): void {
+  if (!position) return;
+  lines.forEach((line, i) => {
+    if (position.index === 0 && i === 0) return;
+    if (line.emotion === 'warm_welcome') line.emotion = 'happy';
+    if (line.gesture === 'open_welcome' || line.gesture === 'wave_greet') line.gesture = 'explain';
+  });
+}
+
+// "Stay where you are" is the default, so naming the zone she is already in says nothing.
+function dropRepeatedZones(lines: Rec[]): void {
+  let last: unknown;
+  for (const line of lines) {
+    if (line.zone !== undefined && line.zone === last) delete line.zone;
+    else if (line.zone !== undefined) last = line.zone;
+  }
+}
+
 function cleanLines(raw: unknown, max: number, resolver: Resolver | undefined, tally: Tally): Rec[] {
   if (!Array.isArray(raw) || raw.length === 0) throw new DirectionError('lines: must be an array of 1 to 8 line objects');
   const lines: Rec[] = [];
@@ -231,6 +251,8 @@ function describe(err: z.ZodError): string {
 }
 
 export interface BeatContext {
+  /** Where the beat sits in the lesson. Without it the greeting rules below are not applied. */
+  position?: { index: number; total: number };
   /** The object the finder chose. Undefined means board only. */
   object?: CatalogObject;
   /** Used to fill in what a weak model left out. */
@@ -242,12 +264,14 @@ export function validateDirection(raw: unknown, ctx: BeatContext = {}): Validate
   const tally = new Tally();
   const resolver = resolverFor(ctx.object);
   const lines = cleanLines(raw.lines, 8, resolver, tally);
+  demoteGreetings(lines, ctx.position);
+  dropRepeatedZones(lines);
 
   let lighting = raw.lighting;
   const lightingName = norm(lighting);
   if (inList(LIGHTING_PRESETS, lightingName)) {
     tally.keep();
-    lighting = lightingName;
+    lighting = ctx.position && ctx.position.index > 0 && lightingName === 'warm_welcome' ? 'presentation' : lightingName;
   } else {
     if (lighting !== undefined && lighting !== null) tally.drop(`lighting: ${shown(lighting)} is not a preset`);
     lighting = undefined;

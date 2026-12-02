@@ -60,6 +60,23 @@ describe('validateDirection', () => {
     expect(value.lines[0]).toMatchObject({ shot: 'board_focus', emotion: 'warm_welcome', zone: 'table_center' });
   });
 
+  it('keeps greetings to the first line of the first beat', () => {
+    const lines = [line({ emotion: 'warm_welcome', gesture: 'wave_greet' }), line({ emotion: 'warm_welcome', gesture: 'open_welcome' })];
+    const first = validateDirection(base(lines, { lighting: 'warm_welcome' }), { position: { index: 0, total: 5 } }).value;
+    expect(first.lighting).toBe('warm_welcome');
+    expect(first.lines.map((l) => [l.emotion, l.gesture])).toEqual([['warm_welcome', 'wave_greet'], ['happy', 'explain']]);
+    const later = validateDirection(base(lines, { lighting: 'warm_welcome' }), { position: { index: 2, total: 5 } }).value;
+    expect(later.lighting).toBe('presentation');
+    expect(later.lines.map((l) => [l.emotion, l.gesture])).toEqual([['happy', 'explain'], ['happy', 'explain']]);
+    // Without a position nothing is touched, for callers that validate a single line out of context.
+    expect(validateDirection(base(lines)).value.lines[1]!.emotion).toBe('warm_welcome');
+  });
+
+  it('drops a zone that repeats the one before it, since staying put is the default', () => {
+    const { value } = validateDirection(base([line({ zone: 'board_center' }), line({ zone: 'board_center' }), line({ zone: 'table_left' }), line({ zone: 'board_center' })]));
+    expect(value.lines.map((l) => l.zone)).toEqual(['board_center', undefined, 'table_left', 'board_center']);
+  });
+
   it('keeps at most 3 cues per line instead of losing all of them', () => {
     const cues = Array.from({ length: 5 }, () => ({ action: 'rotate' }));
     expect(validateDirection(base([line({ equipment: cues })]), { object: ROCKET }).value.lines[0]!.equipment).toHaveLength(3);

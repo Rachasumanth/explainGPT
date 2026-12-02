@@ -3,6 +3,7 @@
 // at most 8 s, and nothing starts when less than a second and a half of the 26 s budget is left.
 import type { Cascade } from '../providers/cascade';
 import type { BoardImage, BeatDirection } from '../lib/direction';
+import { logEvent } from '../lib/http';
 import { parseModelJson } from '../lib/json-repair';
 import type { MediaService } from '../lib/media';
 import { buildMeta, failureList, rulesMeta, runAgent, skippedMeta } from './agent';
@@ -19,7 +20,8 @@ import { needsRetry, validateDirection, validateDoubtDirection } from './validat
 export const TOTAL_BUDGET_MS = 26_000;
 // Below this there is no point starting another model call.
 const MIN_CALL_MS = 1500;
-const IMAGE_BUDGET_MS = 6000;
+// A photo is a nice extra. The beat does not wait long for one that the first beat or a slow search cannot deliver.
+const IMAGE_BUDGET_MS = 3500;
 
 export interface DirectorDeps {
   cascade: Cascade;
@@ -76,7 +78,7 @@ export async function directBeat(deps: DirectorDeps, req: BeatRequest): Promise<
 
   // DS-5, DS-6: one director call, and one retry when validation removed more than half of the cues.
   const input = { topic: req.topic, level: req.level, outline: req.outline, index: req.index, object, objectMissing };
-  const ctx = { object, outlineBeat: beat };
+  const ctx = { object, outlineBeat: beat, position: { index: req.index, total: req.outline.beats.length } };
   let chosen: BeatAttempt | undefined;
   const directorStart = deps.now();
   if (callBudget() >= MIN_CALL_MS) {
@@ -85,12 +87,15 @@ export async function directBeat(deps: DirectorDeps, req: BeatRequest): Promise<
       agents.push(first.meta);
       chosen = first;
       if (needsRetry(first.stats) && callBudget() >= 3000) {
+        logEvent('beat_retry', { dropped: first.stats.dropped, cues: first.stats.cues });
+        const retryStart = deps.now();
         try {
           const second = await runBeatDirector(deps.cascade, { ...input, problems: first.stats.problems }, callBudget());
           agents.push(second.meta);
           if (ratio(second) < ratio(first)) chosen = second;
-        } catch {
-          // The first answer is still usable, with its bad cues already dropped.
+        } catch (err) {
+          // The first answer is still usable, with its bad cues already dropped. The failed call stays visible in the meta.
+          agents.push({ agent: 'beat', source: 'skipped', provider: 'none', model: 'retry failed', latencyMs: deps.now() - retryStart, fallbackFrom: failureList(err) });
         }
       }
     } catch (err) {

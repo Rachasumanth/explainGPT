@@ -104,6 +104,15 @@ describe('beat with an object (DS-3 to DS-6)', () => {
     expect(out.meta.agents.filter((a) => a.agent === 'beat')).toHaveLength(2);
   });
 
+  it('keeps a failed retry visible in the meta and still plays the first answer', async () => {
+    const bad = directionJson({}, [{ shot: 'nope', equipment: [{ action: 'x' }] }, { equipment: [{ action: 'y' }] }, { equipment: [{ action: 'z' }] }]);
+    const { d } = deps(by({ finder: finderSays('rocket'), beat: (c) => (c.user.problems ? failing() : bad) }));
+    const out = await directBeat(d, beatReq(1));
+    expect(out.direction.lines.length).toBeGreaterThan(1);
+    expect(out.meta.usedRules).toBe(false);
+    expect(out.meta.agents.at(-1)).toMatchObject({ agent: 'beat', source: 'skipped', model: 'retry failed' });
+  });
+
   it('never makes more than finder + director + retry calls for one beat (SEC-503)', async () => {
     const bad = directionJson({}, [{ equipment: [{ action: 'x' }, { action: 'y' }, { action: 'z' }] }]);
     const { d, calls } = deps(by({ finder: finderSays('rocket'), beat: bad }));
@@ -189,14 +198,14 @@ describe('board images (DS-7)', () => {
     expect(out.direction.image).toBeUndefined();
   });
 
-  it('does not wait more than 6 seconds on a slow image search', async () => {
+  it('does not wait more than 3.5 seconds on a slow image search', async () => {
     vi.useFakeTimers();
     try {
       const { cascade } = scriptedCascade(by({ beat: boardOnly() }));
       const media = { findBoardImage: () => new Promise<null>(() => undefined) };
       let done = false;
       const run = directBeat({ cascade, catalog: fakeCatalog(), media, now: Date.now }, beatReq(3)).then((r) => { done = true; return r; });
-      await vi.advanceTimersByTimeAsync(5900);
+      await vi.advanceTimersByTimeAsync(3400);
       expect(done).toBe(false);
       await vi.advanceTimersByTimeAsync(200);
       expect((await run).image).toBeNull();
