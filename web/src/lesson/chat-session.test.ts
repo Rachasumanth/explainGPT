@@ -1,0 +1,278 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { AiFailure } from '../ai/client';
+import type { ThreadMeta } from '../ai/sessions';
+import type { DoubtAnswer, ResponseMeta, SessionBody } from '../lib/schema';
+import { createChatSession, type ChatDirector } from './chat-session';
+import type { DirectorView } from './director';
+import { initialState, reduce, type LessonEvent, type LessonState } from './machine';
+import { templateById } from './templates';
+
+const lesson = templateById('gravity')!;
+const meta: ResponseMeta = { provider: 'groq', model: 'm', latencyMs: 2334, totalMs: 2400, usage: { totalTokens: 1953 }, fallbackFrom: [] };
+const answer: DoubtAnswer = { answer: 'Because of mass.', emotion: 'happy', gesture: 'explain' };
+
+function states(...events: LessonEvent[]): LessonState {
+  return events.reduce(reduce, initialState);
+}
+const planning = () => states({ type: 'start', topic: 'gravity' });
+const playing = () => reduce(planning(), { type: 'planReady', seq: 1, lesson, source: 'ai' });
+
+function setup() {
+  let view: DirectorView = { state: initialState, status: { kind: 'none' }, caption: '', captionSentence: '', turns: [] };
+  const subs = new Set<(v: DirectorView) => void>();
+  const set = (patch: Partial<DirectorView>) => {
+    view = { ...view, ...patch };
+    for (const fn of subs) fn(view);
+  };
+  const director = {
+    get: () => view,
+    subscribe: (fn: (v: DirectorView) => void) => { subs.add(fn); fn(view); return () => subs.delete(fn); },
+    start: vi.fn((topic: string) => set({ state: reduce(view.state, { type: 'start', topic }), caption: 'Good choice.' })),
+    ask: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
+    stop: vi.fn(() => set({ state: initialState, caption: '' })),
+    next: vi.fn(),
+    startShowcase: vi.fn(),
+    playReply: vi.fn(),
+    clearTarget: vi.fn(() => set({ target: undefined })),
+  } satisfies ChatDirector;
+  const chat = vi.fn();
+  const saved: Array<{ id: string; body: SessionBody; title?: string }> = [];
+  const threads = {
+    save: vi.fn(async (id: string, body: SessionBody, title?: string) => { saved.push({ id, body, title }); return 'remote' as const; }),
+    load: vi.fn(async (): Promise<SessionBody | undefined> => undefined),
+    list: vi.fn((): ThreadMeta[] => []),
+  };
+  let t = 0;
+  const session = createChatSession({ director, ai: { chat }, threads, now: () => ++t });
+  return { session, director, chat, threads, saved, set, view: () => view };
+}
+
+const ok = (text: string, extra: Record<string, unknown> = {}) => ({ ok: true, reply: { text, suggestions: [], ...extra }, meta });
+const fail = (kind: AiFailure['kind'] = 'network', status?: number) => ({ ok: false, error: { kind, message: 'x', status } });
+const flush = () => new Promise<void>((r) => setTimeout(r, 0));
+
+describe('routing a message', () => {
+  it('sends plain text to /api/chat, shows it, and plays the reply with its action', async () => {
+    const t = setup();
+    t.chat.mockResolvedValue(ok('Watch this!', { action: { bodyQuery: 'dance', hold: true }, suggestions: ['Another one'] }));
+    t.session.submit('  dance for me ');
+    expect(t.chat).toHaveBeenCalledWith({ message: 'dance for me' });
+    expect(t.session.get().thinking).toBe(true);
+    expect(t.session.get().telemetry).toEqual({ kind: 'pending', what: 'chat' });
+    await flush();
+    const v = t.session.get();
+    expect(v.messages.map((m) => [m.role, m.paragraphs.join(' ')])).toEqual([['student', 'dance for me'], ['teacher', 'Watch this!']]);
+    expect(v.thinking).toBe(false);
+    expect(t.director.playReply).toHaveBeenCalledWith({ text: 'Watch this!', action: { bodyQuery: 'dance', hold: true } });
+    expect(v.chips).toEqual(['Another one']);
+    expect(v.telemetry).toMatchObject({ kind: 'ai', provider: 'groq', latencyMs: 2334 });
+  });
+
+  it('starts a lesson straight away for lesson requests, without calling chat', () => {
+    const t = setup();
+    t.session.submit('Explain the water cycle');
+    expect(t.director.start).toHaveBeenCalledWith('Explain the water cycle');
+    expect(t.chat).not.toHaveBeenCalled();
+    expect(t.session.get().messages[0]).toMatchObject({ role: 'student' });
+    // The opener shows as the first paragraph of the teacher message.
+    expect(t.session.get().messages[1]).toMatchObject({ role: 'teacher', kind: 'lesson', paragraphs: ['Good choice.'] });
+  });
+
+  it('starts the lesson the chat reply asks for and does not talk over the opener', async () => {
+    const t = setup();
+    t.chat.mockResolvedValue(ok('Sure, let us look at volcanoes.', { action: { startLesson: 'volcanoes' } }));
+    t.session.submit('I want to learn about volcanoes');
+    await flush();
+    expect(t.director.start).toHaveBeenCalledWith('volcanoes');
+    expect(t.director.playReply).not.toHaveBeenCalled();
+  });
+
+  it('treats text typed during a lesson as a doubt and keeps it out of /api/chat', () => {
+    const t = setup();
+    t.set({ state: playing() });
+    t.session.submit('why does it fall?');
+    expect(t.director.ask).toHaveBeenCalledWith('why does it fall?');
+    expect(t.chat).not.toHaveBeenCalled();
+    expect(t.session.get().messages.find((m) => m.role === 'student')?.paragraphs).toEqual(['why does it fall?']);
+  });
+
+  it('queues a doubt asked while another is being answered and sends it afterwards, in order', () => {
+    const t = setup();
+    const answering = states({ type: 'start', topic: 'g' }, { type: 'planReady', seq: 1, lesson, source: 'ai' }, { type: 'pause', spokenChars: 0 }, { type: 'ask', question: 'one' });
+    t.set({ state: answering });
+    t.session.submit('two');
+    t.session.submit('three');
+    expect(t.director.ask).not.toHaveBeenCalled();
+    t.set({ state: reduce(answering, { type: 'answerReady', seq: answering.seq, answer }) });
+    expect(t.director.ask).toHaveBeenCalledTimes(1);
+    expect(t.director.ask).toHaveBeenLastCalledWith('two');
+  });
+
+  it('holds plain chat until the plan has loaded, then treats it as a doubt', () => {
+    const t = setup();
+    t.set({ state: planning(), caption: 'Good choice.' });
+    t.session.submit('thanks');
+    expect(t.chat).not.toHaveBeenCalled();
+    t.set({ state: playing() });
+    expect(t.director.ask).toHaveBeenCalledWith('thanks');
+  });
+
+  it('ignores blank text', () => {
+    const t = setup();
+    t.session.submit('   ');
+    expect(t.session.get().messages).toHaveLength(0);
+    expect(t.chat).not.toHaveBeenCalled();
+  });
+
+  it('sends the clicked object and recent turns as data, then clears the target', async () => {
+    const t = setup();
+    t.set({ target: 'part_lens' });
+    t.chat.mockResolvedValueOnce(ok('First.'));
+    t.session.submit('hello');
+    await flush();
+    t.chat.mockResolvedValueOnce(ok('Second.'));
+    t.session.submit('what is this part?');
+    expect(t.chat.mock.calls[0]![0]).toEqual({ message: 'hello', target: 'part_lens' });
+    expect(t.chat.mock.calls[1]![0]).toEqual({ message: 'what is this part?', history: [{ role: 'student', text: 'hello' }, { role: 'teacher', text: 'First.' }] });
+    expect(t.director.clearTarget).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('when the chat route is unreachable (UI-27)', () => {
+  it.each([['Dance & celebrate in 3D', 'dance'], ['Say hi & tell a fun joke', 'wave hello'], ['Zoom closeup & switch to cozy lights', undefined]])(
+    'answers the starter "%s" locally with an action',
+    async (label, body) => {
+      const t = setup();
+      t.chat.mockResolvedValue(fail('http', 404));
+      t.session.submit(label);
+      await flush();
+      const played = t.director.playReply.mock.calls[0]![0];
+      expect(played.action).toBeDefined();
+      if (body) expect(played.action?.bodyQuery).toBe(body);
+      else expect(played.action).toMatchObject({ camera: 'face_closeup', lighting: 'cozy' });
+      expect(t.session.get().telemetry).toMatchObject({ kind: 'local', label: 'built-in reply' });
+      expect(t.session.get().messages.at(-1)?.paragraphs[0]).toBe(played.text);
+    },
+  );
+
+  it('says it cannot help for other text, and does not freeze', async () => {
+    const t = setup();
+    t.chat.mockResolvedValue(fail('timeout'));
+    t.session.submit('what is the capital of peru');
+    await flush();
+    expect(t.session.get().thinking).toBe(false);
+    expect(t.session.get().telemetry).toMatchObject({ kind: 'offline' });
+    expect(t.session.get().messages.at(-1)?.paragraphs[0]).toContain('cannot reach');
+    expect(t.director.playReply).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('transcript from the lesson', () => {
+  it('adds each beat narration once as its own paragraph and not again when a beat replays', () => {
+    const t = setup();
+    t.session.submit('Explain gravity');
+    t.set({ state: playing() });
+    const lessonMsg = () => t.session.get().messages.find((m) => m.kind === 'lesson')!;
+    expect(lessonMsg().paragraphs).toEqual(['Good choice.', lesson.beats[0]!.narration]);
+    const again = reduce(playing(), { type: 'pause', spokenChars: 3 });
+    t.set({ state: again });
+    t.set({ state: reduce(again, { type: 'resume' }) });
+    expect(lessonMsg().paragraphs).toHaveLength(2);
+    t.set({ state: reduce(playing(), { type: 'next' }) });
+    expect(lessonMsg().paragraphs).toEqual(['Good choice.', lesson.beats[0]!.narration, lesson.beats[1]!.narration]);
+  });
+
+  it('shows the answer as a teacher message, with chips and the resume banner', () => {
+    const t = setup();
+    const answering = states({ type: 'start', topic: 'g' }, { type: 'planReady', seq: 1, lesson, source: 'ai' }, { type: 'pause', spokenChars: 0 }, { type: 'ask', question: 'why' });
+    t.set({ state: answering });
+    expect(t.session.get().thinking).toBe(true);
+    t.set({ state: reduce(answering, { type: 'answerReady', seq: answering.seq, answer }) });
+    const v = t.session.get();
+    expect(v.messages.at(-1)).toMatchObject({ role: 'teacher', kind: 'answer', paragraphs: ['Because of mass.'] });
+    expect(v.showResumeBanner).toBe(true);
+    expect(v.chips.length).toBeGreaterThanOrEqual(2);
+    expect(v.thinking).toBe(false);
+  });
+
+  it('reports the failed doubt once, as a notice', () => {
+    const t = setup();
+    const answering = states({ type: 'start', topic: 'g' }, { type: 'planReady', seq: 1, lesson, source: 'ai' }, { type: 'pause', spokenChars: 0 }, { type: 'ask', question: 'why' });
+    const failed = reduce(answering, { type: 'answerFailed', seq: answering.seq, message: 'busy' });
+    t.set({ state: failed, notice: 'busy' });
+    t.set({ state: failed, notice: 'busy' });
+    expect(t.session.get().messages.filter((m) => m.kind === 'notice')).toHaveLength(1);
+    expect(t.session.get().showResumeBanner).toBe(true);
+  });
+
+  it('takes the lesson telemetry from the director and labels it', () => {
+    const t = setup();
+    t.set({ status: { kind: 'ai', provider: 'groq', model: 'm', latencyMs: 700, totalTokens: 900, fallbackFrom: [] } });
+    expect(t.session.get().telemetry).toMatchObject({ kind: 'ai', provider: 'groq' });
+  });
+});
+
+describe('transport view', () => {
+  it('labels the beat and enables the right buttons per phase', () => {
+    const t = setup();
+    expect(t.session.get()).toMatchObject({ beatLabel: 'Ready', lessonActive: false, canPause: false, canNext: false });
+    t.set({ state: playing() });
+    expect(t.session.get()).toMatchObject({ beatLabel: `Beat 1/${lesson.beats.length}`, lessonActive: true, canPause: true, canNext: true, canResume: false });
+    expect(t.session.get().slide).toEqual(lesson.beats[0]!.slide);
+    t.set({ state: reduce(playing(), { type: 'pause', spokenChars: 0 }) });
+    expect(t.session.get()).toMatchObject({ canPause: false, canResume: true });
+  });
+
+  it('pause and resume go to the director by phase', () => {
+    const t = setup();
+    t.set({ state: playing() });
+    t.session.pauseOrResume();
+    expect(t.director.pause).toHaveBeenCalledTimes(1);
+    t.set({ state: reduce(playing(), { type: 'pause', spokenChars: 0 }) });
+    t.session.pauseOrResume();
+    expect(t.director.resume).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('threads', () => {
+  it('saves the transcript under the thread id with the first student message as title', async () => {
+    const t = setup();
+    t.chat.mockResolvedValue(ok('Hi there!'));
+    t.session.submit('hello Ms. Nova');
+    await flush();
+    const last = t.saved.at(-1)!;
+    expect(last.id).toBe(t.session.get().threadId);
+    expect(last.title).toBe('hello Ms. Nova');
+    expect(last.body.turns.map((x) => x.role)).toEqual(['student', 'teacher']);
+  });
+
+  it('starts a fresh thread on new chat and stops the lesson', async () => {
+    const t = setup();
+    t.chat.mockResolvedValue(ok('Hi!'));
+    t.session.submit('hello');
+    await flush();
+    const first = t.session.get().threadId;
+    t.session.newChat();
+    expect(t.session.get().messages).toEqual([]);
+    expect(t.session.get().threadId).not.toBe(first);
+    expect(t.director.stop).toHaveBeenCalled();
+  });
+
+  it('reopens a saved thread as messages', async () => {
+    const t = setup();
+    t.threads.load.mockResolvedValueOnce({ topic: 'Old chat', turns: [{ role: 'student', text: 'hi', at: 5 }, { role: 'teacher', text: 'one\n\ntwo', at: 6 }] });
+    await t.session.openThread('thread-0001');
+    const v = t.session.get();
+    expect(v.threadId).toBe('thread-0001');
+    expect(v.messages.map((m) => m.paragraphs)).toEqual([['hi'], ['one', 'two']]);
+  });
+
+  it('keeps the thread when a missing one is opened', async () => {
+    const t = setup();
+    const id = t.session.get().threadId;
+    await t.session.openThread('nope-nope-1');
+    expect(t.session.get().threadId).toBe(id);
+  });
+});
