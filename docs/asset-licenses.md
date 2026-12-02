@@ -51,3 +51,9 @@ These are dev dependencies of the scripts, not shipped in the app.
 | puppeteer | headless Chrome for screenshots and contact sheets | Apache-2.0 |
 | zod | schema checks for catalog and manifests | MIT |
 | vitest | tests | MIT |
+
+## Fonts
+
+| Font | Author | Source | License |
+| --- | --- | --- | --- |
+| Inter (variable) | The Inter Project Authors | npm package `@fontsource-variable/inter`, bundled by Vite so it is served from our own origin | SIL Open Font License 1.1 |
