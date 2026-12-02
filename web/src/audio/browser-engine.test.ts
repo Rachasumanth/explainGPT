@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createBrowserEngine, pickVoice, START_GRACE_MS, VOICES_WAIT_MS, type SynthLike, type UtteranceLike } from './browser-engine';
+import { createBrowserEngine, NO_VOICES_GRACE_MS, pickVoice, START_GRACE_MS, VOICES_WAIT_MS, type SynthLike, type UtteranceLike } from './browser-engine';
 
 class FakeSynth implements SynthLike {
   spoken: UtteranceLike[] = [];
@@ -148,6 +148,7 @@ describe('browser engine', () => {
 
   describe('slow voices (LV-6)', () => {
     it('does not cancel a voice that has not started when the grace runs out', async () => {
+      synth.voices = [{ lang: 'en-US', name: 'x' }];
       const onStart = vi.fn();
       const s = make().speak(text, { onStart });
       const cancelsAtSpeak = synth.cancels;
@@ -160,6 +161,7 @@ describe('browser engine', () => {
     });
 
     it('keeps the audio and resyncs when the voice starts after the timer began', async () => {
+      synth.voices = [{ lang: 'en-US', name: 'x' }];
       const words: number[] = [];
       const onStart = vi.fn();
       const s = make().speak(text, { onWord: (i) => words.push(i), onStart });
@@ -184,6 +186,14 @@ describe('browser engine', () => {
       expect(result).toBeUndefined();
       synth.last.onend?.({});
       await expect(s.done).resolves.toBe('ended');
+    });
+
+    it('starts captions sooner when the browser lists no voices at all', async () => {
+      synth.voices = [];
+      const onStart = vi.fn();
+      make().speak(text, { onStart });
+      await vi.advanceTimersByTimeAsync(NO_VOICES_GRACE_MS + 50);
+      expect(onStart).toHaveBeenCalledTimes(1);
     });
 
     it('ends the line on the timer and cancels the utterance when no voice ever starts', async () => {

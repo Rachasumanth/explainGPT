@@ -40,6 +40,8 @@ export const VOICES_WAIT_MS = 1500;
 // A voice that has not started after this long gets timed captions, but the utterance stays queued: Chrome
 // network voices can take a few seconds on the first line, and they speak when they are ready.
 export const START_GRACE_MS = 1500;
+// With no voices listed at all nothing can be slow, so captions start sooner.
+export const NO_VOICES_GRACE_MS = 500;
 // Some voices (mostly network voices) speak but never send boundary events.
 const BOUNDARY_GRACE_MS = 900;
 
@@ -250,7 +252,7 @@ export function createBrowserEngine(deps: BrowserEngineDeps = {}): BrowserEngine
 
       later(() => {
         if (!audioOn) startTimerCaptions();
-      }, START_GRACE_MS);
+      }, synth.getVoices().length === 0 ? NO_VOICES_GRACE_MS : START_GRACE_MS);
 
       synth.cancel();
       synth.resume?.();
