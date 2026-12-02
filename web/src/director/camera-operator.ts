@@ -38,6 +38,13 @@ const NEXT_TO: Record<Shot, readonly Shot[]> = {
   orbit_360: [],
 };
 
+// Where to cut when a shot has run long. A board shot gives way to the two-shot (teacher and board together), a teacher shot to
+// the other angle on her, so the picture changes the way an operator would change it instead of swapping two board crops.
+const RELIEF: Partial<Record<Shot, Shot>> = {
+  board_focus: 'two_shot', ots_board: 'two_shot', board: 'two_shot', lab_bench: 'two_shot',
+  front: 'hero_angle', hero_angle: 'front', teacher_close: 'front',
+};
+
 const STRONG_EMOTIONS: ReadonlySet<Emotion> = new Set(['amazed', 'enthusiastic', 'empathetic', 'warm_welcome', 'serious']);
 const TEACHER_FACING: ReadonlySet<Shot> = new Set(['front', 'hero_angle', 'teacher_close', 'face_closeup']);
 
@@ -171,7 +178,7 @@ export function createCameraOperator(deps: CameraOperatorDeps): CameraOperator {
       }
       // Only a rule choice is swapped on a long hold. A shot the director asked for stays as asked.
       if (!pending && lastCtx && !lastCtx.explicit && nowMs - since >= LONG_HOLD_MS) {
-        const next = choose(candidates(lastCtx), nowMs);
+        const next = RELIEF[current] ?? choose(candidates(lastCtx), nowMs);
         if (next !== current) move(next, nowMs, false);
         else since = nowMs;
       }

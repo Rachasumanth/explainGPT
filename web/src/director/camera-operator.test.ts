@@ -78,6 +78,16 @@ describe('camera operator (DS-12)', () => {
     expect(moves[2]!.shot).toBe('front');
   });
 
+  it('breaks a long board shot with the two-shot instead of another board crop, and goes back on the next board line', () => {
+    const { op, moves } = setup();
+    op.line(ctx({ cut: true, pointsAtBoard: true }), 0);
+    expect(moves[0]!.shot).toBe('board_focus');
+    op.update(LONG_HOLD_MS + 10);
+    expect(moves[1]!.shot).toBe('two_shot');
+    op.line(ctx({ pointsAtBoard: true }), LONG_HOLD_MS + 10 + MIN_HOLD_MS);
+    expect(moves[2]!.shot).toBe('board_focus');
+  });
+
   it('prefers the candidate nearest to the current shot', () => {
     const { op, moves } = setup();
     op.line(ctx({ cut: true, first: true }), 0);
