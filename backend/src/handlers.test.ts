@@ -332,24 +332,29 @@ describe('sessions', () => {
 
 describe('GET /api/media', () => {
   const upstream = (pages: unknown) => (async () => new Response(JSON.stringify({ query: { pages } }), { status: 200 })) as typeof fetch;
-  const page = (index: number, thumb: string, license = 'CC BY-SA 4.0', pageUrl = 'https://commons.wikimedia.org/wiki/File:A.jpg') => ({
-    index, title: 'File:A.jpg',
+  const page = (index: number, thumb: string, license = 'CC BY-SA 4.0', pageUrl = 'https://commons.wikimedia.org/wiki/File:Plant_cell.jpg') => ({
+    index, title: 'File:Plant cell.jpg',
     imageinfo: [{ thumburl: thumb, thumbwidth: 640, thumbheight: 480, descriptionurl: pageUrl, extmetadata: { LicenseShortName: { value: license }, Artist: { value: '<a href="x">Ann</a>' } } }],
   });
 
-  it('returns only allow-listed hosts and free licenses', async () => {
+  it('falls back to Wikimedia and returns only allow-listed hosts and free licenses', async () => {
     const fetchFn = upstream({
-      a: page(1, 'https://upload.wikimedia.org/a.jpg'),
       b: page(2, 'https://evil.example.com/b.jpg'),
       c: page(3, 'http://upload.wikimedia.org/c.jpg'),
       d: page(4, 'https://upload.wikimedia.org/d.jpg', 'All rights reserved'),
       e: page(5, 'https://upload.wikimedia.org/e.jpg', 'CC0', 'https://evil.example.com/page'),
+      a: page(1, 'https://upload.wikimedia.org/a.jpg'),
     });
     const r = await call(setup({ fetch: fetchFn }), event('GET', '/api/media', { query: { q: 'plant cell' } }));
     expect(r.statusCode).toBe(200);
-    const items = parse(r).items;
-    expect(items.map((i: any) => i.thumbUrl)).toEqual(['https://upload.wikimedia.org/a.jpg']);
-    expect(items[0].artist).toBe('Ann');
+    const { image } = parse(r);
+    expect(image).toMatchObject({ url: 'https://upload.wikimedia.org/a.jpg', provider: 'wikimedia', author: 'Ann, CC BY-SA 4.0' });
+  });
+
+  it('answers image null when nothing matches', async () => {
+    const r = await call(setup({ fetch: upstream({ a: page(1, 'https://upload.wikimedia.org/a.jpg') }) }), event('GET', '/api/media', { query: { q: 'volcano' } }));
+    expect(r.statusCode).toBe(200);
+    expect(parse(r)).toEqual({ image: null });
   });
 
   it('validates the query', async () => {
@@ -359,9 +364,10 @@ describe('GET /api/media', () => {
     expect((await call(deps, event('GET', '/api/media', { query: { q: 'x'.repeat(101) } }))).statusCode).toBe(400);
   });
 
-  it('answers 502 when the upstream is down', async () => {
+  it('keeps answering when every image source is down, so a beat never waits on a picture', async () => {
     const down = (async () => { throw new TypeError('offline'); }) as typeof fetch;
     const r = await call(setup({ fetch: down }), event('GET', '/api/media', { query: { q: 'prism' } }));
-    expect(r.statusCode).toBe(502);
+    expect(r.statusCode).toBe(200);
+    expect(parse(r)).toEqual({ image: null });
   });
 });

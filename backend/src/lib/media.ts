@@ -1,8 +1,16 @@
-import { HttpError } from './http';
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { KeyPool } from '../providers/key-pool';
+import { BoardImageSchema, type BoardImage } from './direction';
+import { HttpError, logEvent } from './http';
 
-// Hosts the browser is ever pointed at. Anything else returned by the upstream API is dropped.
-export const ALLOWED_IMAGE_HOSTS = ['upload.wikimedia.org'] as const;
-export const ALLOWED_PAGE_HOSTS = ['commons.wikimedia.org'] as const;
+// Hosts the browser is ever pointed at. Anything else returned by the upstream API is dropped (SEC-602).
+const WIKIMEDIA_IMAGE_HOSTS = ['upload.wikimedia.org'] as const;
+const WIKIMEDIA_PAGE_HOSTS = ['commons.wikimedia.org'] as const;
+const UNSPLASH_IMAGE_HOSTS = ['images.unsplash.com'] as const;
+const UNSPLASH_PAGE_HOSTS = ['unsplash.com'] as const;
+export const ALLOWED_IMAGE_HOSTS = [...WIKIMEDIA_IMAGE_HOSTS, ...UNSPLASH_IMAGE_HOSTS] as const;
+export const ALLOWED_PAGE_HOSTS = [...WIKIMEDIA_PAGE_HOSTS, ...UNSPLASH_PAGE_HOSTS] as const;
 
 const API = 'https://commons.wikimedia.org/w/api.php';
 const FREE_LICENSE = /^(cc0|public domain|pd\b|cc[ -]by|cc[ -]by-sa|attribution)/i;
@@ -60,7 +68,7 @@ export async function searchMedia(q: string, fetchFn: typeof fetch = fetch, time
     if (!info || !license || !FREE_LICENSE.test(license)) continue;
     const thumbUrl = String(info.thumburl ?? '');
     const pageUrl = String(info.descriptionurl ?? '');
-    if (!hostAllowed(thumbUrl, ALLOWED_IMAGE_HOSTS) || !hostAllowed(pageUrl, ALLOWED_PAGE_HOSTS)) continue;
+    if (!hostAllowed(thumbUrl, WIKIMEDIA_IMAGE_HOSTS) || !hostAllowed(pageUrl, WIKIMEDIA_PAGE_HOSTS)) continue;
     items.push({
       title: (plain(p.title) ?? '').replace(/^File:/, ''),
       thumbUrl,
@@ -73,4 +81,303 @@ export async function searchMedia(q: string, fetchFn: typeof fetch = fetch, time
     if (items.length >= 6) break;
   }
   return items;
+}
+
+// ---- board images (BI-1 to BI-4): Unsplash first, Wikimedia Commons second, cached for 24 h ----
+
+const UTM = 'utm_source=explaingpt&utm_medium=referral';
+const DAY_SEC = 24 * 3600;
+// A miss is cached too, so a query nobody can illustrate does not burn the 50 requests per hour per key.
+const MISS_TTL_SEC = 3600;
+const KEY_COOLDOWN_LIMIT_MS = 10 * 60_000;
+const KEY_COOLDOWN_AUTH_MS = 60 * 60_000;
+
+export interface CacheEntry {
+  image: BoardImage | null;
+  // Unsplash wants a call to this URL each time the photo is used, so it is kept next to the image.
+  download?: string;
+}
+
+export interface MediaCache {
+  get(key: string): Promise<CacheEntry | undefined>;
+  set(key: string, entry: CacheEntry, ttlSec: number): Promise<void>;
+}
+
+export function memoryMediaCache(now: () => number = Date.now, max = 500): MediaCache {
+  const items = new Map<string, { entry: CacheEntry; expires: number }>();
+  return {
+    async get(key) {
+      const hit = items.get(key);
+      if (!hit) return undefined;
+      if (hit.expires <= now()) {
+        items.delete(key);
+        return undefined;
+      }
+      return hit.entry;
+    },
+    async set(key, entry, ttlSec) {
+      if (items.size >= max) items.delete(items.keys().next().value as string);
+      items.set(key, { entry, expires: now() + ttlSec * 1000 });
+    },
+  };
+}
+
+// DynamoDB removes expired items late (up to 48 h), so the expiry is checked on read too.
+export function dynamoMediaCache(table: string, now: () => number = Date.now, client = DynamoDBDocumentClient.from(new DynamoDBClient({}))): MediaCache {
+  return {
+    async get(key) {
+      const res = await client.send(new GetCommand({ TableName: table, Key: { pk: `media#${key}` } }));
+      const item = res.Item;
+      if (!item || typeof item.value !== 'string' || Number(item.expires) <= now()) return undefined;
+      try {
+        const parsed = JSON.parse(item.value) as { image: unknown; download?: unknown };
+        if (parsed.image === null) return { image: null };
+        // Re-validate on the way out. The table is ours, but the rule is "validate what you read back".
+        const image = BoardImageSchema.safeParse(parsed.image);
+        if (!image.success || !imageHostsAllowed(image.data)) return undefined;
+        const download = typeof parsed.download === 'string' && hostAllowed(parsed.download, ['api.unsplash.com']) ? parsed.download : undefined;
+        return { image: image.data, download };
+      } catch {
+        return undefined;
+      }
+    },
+    async set(key, entry, ttlSec) {
+      const expires = now() + ttlSec * 1000;
+      await client.send(new PutCommand({
+        TableName: table,
+        Item: { pk: `media#${key}`, value: JSON.stringify(entry), expires, ttl: Math.ceil(expires / 1000) + 3600 },
+      }));
+    },
+  };
+}
+
+function imageHostsAllowed(img: BoardImage): boolean {
+  const [imageHosts, pageHosts] = img.provider === 'unsplash' ? [UNSPLASH_IMAGE_HOSTS, UNSPLASH_PAGE_HOSTS] : [WIKIMEDIA_IMAGE_HOSTS, WIKIMEDIA_PAGE_HOSTS];
+  return hostAllowed(img.url, imageHosts) && hostAllowed(img.authorUrl, pageHosts) && hostAllowed(img.sourceUrl, pageHosts);
+}
+
+const STOP_WORDS = new Set(['the', 'and', 'for', 'with', 'how', 'what', 'are', 'its', 'close', 'closeup', 'photo', 'image', 'picture', 'view', 'real', 'life']);
+
+// Crude on purpose: "clouds" and "cloud", "melting" and "melt" must meet, nothing cleverer.
+function stem(word: string): string {
+  let w = word;
+  if (w.length > 4 && w.endsWith('ies')) w = `${w.slice(0, -3)}y`;
+  else if (w.length > 4 && w.endsWith('es')) w = w.slice(0, -2);
+  else if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss')) w = w.slice(0, -1);
+  if (w.length > 5 && w.endsWith('ing')) w = w.slice(0, -3);
+  else if (w.length > 4 && w.endsWith('ed')) w = w.slice(0, -2);
+  return w;
+}
+
+export function stemsOf(text: string): Set<string> {
+  const out = new Set<string>();
+  for (const raw of text.toLowerCase().split(/[^a-z0-9]+/)) {
+    if (raw.length < 3 || STOP_WORDS.has(raw)) continue;
+    out.add(stem(raw));
+  }
+  return out;
+}
+
+export function sharesStem(query: string, ...texts: (string | null | undefined)[]): boolean {
+  const q = stemsOf(query);
+  if (!q.size) return false;
+  for (const t of texts) {
+    if (!t) continue;
+    for (const s of stemsOf(t)) if (q.has(s)) return true;
+  }
+  return false;
+}
+
+interface UnsplashPhoto {
+  width?: unknown;
+  height?: unknown;
+  description?: unknown;
+  alt_description?: unknown;
+  sensitive?: unknown;
+  tags?: { title?: unknown }[];
+  urls?: { regular?: unknown };
+  links?: { html?: unknown; download_location?: unknown };
+  user?: { name?: unknown; links?: { html?: unknown } };
+}
+
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+const withUtm = (url: string) => `${url}${url.includes('?') ? '&' : '?'}${UTM}`;
+
+export function toUnsplashImage(p: UnsplashPhoto): BoardImage | undefined {
+  if (p.sensitive === true) return undefined;
+  const width = Number(p.width);
+  const height = Number(p.height);
+  const photoPage = str(p.links?.html);
+  const authorPage = str(p.user?.links?.html);
+  const url = str(p.urls?.regular);
+  if (!hostAllowed(url, UNSPLASH_IMAGE_HOSTS) || !hostAllowed(photoPage, UNSPLASH_PAGE_HOSTS) || !hostAllowed(authorPage, UNSPLASH_PAGE_HOSTS)) return undefined;
+  const parsed = BoardImageSchema.safeParse({
+    url,
+    width: Math.round(width),
+    height: Math.round(height),
+    alt: str(p.alt_description) || str(p.description),
+    author: str(p.user?.name) || 'Unknown',
+    authorUrl: withUtm(authorPage),
+    sourceUrl: withUtm(photoPage),
+    provider: 'unsplash',
+  });
+  return parsed.success ? parsed.data : undefined;
+}
+
+function photoText(p: UnsplashPhoto): string[] {
+  return [str(p.description), str(p.alt_description), ...(p.tags ?? []).map((t) => str(t.title))];
+}
+
+// BI-3: landscape first, never a flagged photo, and the text has to be about the query.
+export function pickUnsplash(photos: UnsplashPhoto[], query: string): { photo: UnsplashPhoto; image: BoardImage } | undefined {
+  const usable: { photo: UnsplashPhoto; image: BoardImage }[] = [];
+  for (const photo of photos) {
+    if (!sharesStem(query, ...photoText(photo))) continue;
+    const image = toUnsplashImage(photo);
+    if (image) usable.push({ photo, image });
+  }
+  return usable.find((u) => u.image.width > u.image.height) ?? usable[0];
+}
+
+class KeyRejected extends Error {
+  constructor(readonly status: number) {
+    super(`unsplash ${status}`);
+  }
+}
+
+export interface MediaService {
+  /** Returns null when nothing suitable was found. Never throws for upstream trouble. */
+  findBoardImage(query: string): Promise<BoardImage | null>;
+}
+
+export interface MediaServiceConfig {
+  keys: () => Promise<string[]>;
+  fetch: typeof fetch;
+  cache: MediaCache;
+  now?: () => number;
+  timeoutMs?: number;
+}
+
+export function createMediaService(cfg: MediaServiceConfig): MediaService {
+  const now = cfg.now ?? Date.now;
+  const timeoutMs = cfg.timeoutMs ?? 4000;
+  let pool: KeyPool | undefined;
+  let lastGoodKey: string | undefined;
+  const inFlight = new Map<string, Promise<CacheEntry>>();
+
+  async function unsplashSearch(query: string, apiKey: string): Promise<UnsplashPhoto[]> {
+    const params = new URLSearchParams({ query, per_page: '12', orientation: 'landscape', content_filter: 'high' });
+    let res: Response;
+    try {
+      res = await cfg.fetch(`https://api.unsplash.com/search/photos?${params}`, {
+        headers: { authorization: `Client-ID ${apiKey}`, 'accept-version': 'v1' },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+    } catch {
+      throw new Error('unsplash unreachable');
+    }
+    // 403 is how Unsplash reports an exhausted hourly quota, 429 is the generic form.
+    if (res.status === 401 || res.status === 403 || res.status === 429) throw new KeyRejected(res.status);
+    if (!res.ok) throw new Error(`unsplash ${res.status}`);
+    const data = (await res.json().catch(() => ({}))) as { results?: unknown };
+    return Array.isArray(data.results) ? (data.results as UnsplashPhoto[]) : [];
+  }
+
+  // The API guidelines ask for one call to download_location each time a photo is used (BI-2).
+  // Failure here is not worth failing the beat.
+  async function trackUse(location: string): Promise<void> {
+    if (!hostAllowed(location, ['api.unsplash.com'])) return;
+    // Any working key will do, and using the last good one leaves the search rotation alone.
+    const apiKey = lastGoodKey ?? (await cfg.keys())[0];
+    if (!apiKey) return;
+    try {
+      const res = await cfg.fetch(location, { headers: { authorization: `Client-ID ${apiKey}`, 'accept-version': 'v1' }, signal: AbortSignal.timeout(2000) });
+      await res.arrayBuffer().catch(() => undefined);
+    } catch {
+      // ignored on purpose
+    }
+  }
+
+  async function fromUnsplash(query: string): Promise<CacheEntry | null> {
+    const keys = await cfg.keys();
+    if (!keys.length) return null;
+    pool ??= new KeyPool(keys, now);
+    const tried = new Set<number>();
+    for (let i = 0; i < keys.length; i++) {
+      const next = pool.next(tried);
+      if (!next) return null;
+      tried.add(next.index);
+      try {
+        const picked = pickUnsplash(await unsplashSearch(query, next.key.value), query);
+        lastGoodKey = next.key.value;
+        if (!picked) return null;
+        const download = str(picked.photo.links?.download_location);
+        return { image: picked.image, download: hostAllowed(download, ['api.unsplash.com']) ? download : undefined };
+      } catch (err) {
+        if (err instanceof KeyRejected) {
+          pool.cool(next.index, err.status === 401 ? KEY_COOLDOWN_AUTH_MS : KEY_COOLDOWN_LIMIT_MS);
+          logEvent('unsplash_key_rejected', { status: err.status, key: next.key.label });
+          continue;
+        }
+        return null;
+      }
+    }
+    return null;
+  }
+
+  async function fromWikimedia(query: string): Promise<BoardImage | null> {
+    let items: MediaItem[];
+    try {
+      items = await searchMedia(query, cfg.fetch, timeoutMs);
+    } catch {
+      return null;
+    }
+    const usable = items.filter((m) => sharesStem(query, m.title));
+    const item = usable.find((m) => m.width > m.height) ?? usable[0];
+    if (!item) return null;
+    const parsed = BoardImageSchema.safeParse({
+      url: item.thumbUrl,
+      width: item.width,
+      height: item.height,
+      alt: item.title,
+      // The credit and license travel in the author string, because the contract has no license field.
+      author: [item.artist || 'Wikimedia Commons', item.license].join(', ').slice(0, 80),
+      authorUrl: item.pageUrl,
+      sourceUrl: item.pageUrl,
+      provider: 'wikimedia',
+    });
+    return parsed.success ? parsed.data : null;
+  }
+
+  async function resolve(query: string, key: string): Promise<CacheEntry> {
+    try {
+      const hit = await cfg.cache.get(key);
+      if (hit) return hit;
+    } catch {
+      // a broken cache only costs an upstream call
+    }
+    let entry = await fromUnsplash(query);
+    if (!entry) {
+      const image = await fromWikimedia(query);
+      entry = { image };
+    }
+    logEvent('media_resolved', { provider: entry.image?.provider ?? 'none' });
+    await cfg.cache.set(key, entry, entry.image ? DAY_SEC : MISS_TTL_SEC).catch(() => undefined);
+    return entry;
+  }
+
+  return {
+    async findBoardImage(query) {
+      const key = [...stemsOf(query)].sort().join(' ') || query.toLowerCase();
+      // Parallel beats of one lesson often ask for the same picture.
+      let pending = inFlight.get(key);
+      if (!pending) {
+        pending = resolve(query, key).finally(() => inFlight.delete(key));
+        inFlight.set(key, pending);
+      }
+      const entry = await pending;
+      if (entry.image && entry.download) await trackUse(entry.download);
+      return entry.image;
+    },
+  };
 }
