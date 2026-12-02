@@ -9,7 +9,7 @@ import {
   type Object3D,
   type SkinnedMesh,
 } from 'three';
-import type { FrameInfo, StageSpot, TeacherHandle } from '../scene/api';
+import type { FrameInfo, LoadedBodyClip, StageSpot, TeacherHandle } from '../scene/api';
 import type { Emotion, Gesture, Zone } from '../lib/schema';
 import type { Intent } from './intents';
 import { loadFaceLibrary, splitClip, upperBodyBones, type FaceLibrary, type JsonFetcher, type SplitClip } from './clips';
@@ -23,6 +23,7 @@ import {
   type Weights,
 } from './face';
 import { createPicker, EMOTION_REACTIONS, pickExpression, planGesture, type ClipMeta, type Rng } from './intents';
+import { pickBodyClip } from './perform';
 import type { LipSyncSession, LipTimeline } from './lipsync';
 
 export type LookTarget = 'board' | 'equipment' | 'student';
@@ -126,7 +127,8 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
   let started = false;
   let clock = 0;
   let base: AnimationAction[] = [];
-  let baseKind: 'idle' | 'gesture' | 'walk' | 'stop' = 'idle';
+  let baseKind: 'idle' | 'gesture' | 'walk' | 'stop' | 'hold' = 'idle';
+  let lastQueryClip: string | undefined;
   let idleUntil = 0;
   let walkUpper: AnimationAction | null = null;
   let overlay: { action: AnimationAction; duration: number; weight: number; releasing: boolean } | null = null;
@@ -415,6 +417,39 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
     }
   }
 
+  /** Queues the clip for a lesson gesture, timed so its stroke lands on a stressed word. Returns the clip, if there is one. */
+  function scheduleGesture(g: Gesture, o: GestureOptions = {}): ClipMeta | undefined {
+    const meta = g === 'idle' ? picker.forIntent(EMOTION_REACTIONS[emotion] ?? 'idle') : picker.forGesture(g, o.intensity);
+    if (!meta || meta.intent === 'idle') return undefined;
+    const minAt = Math.max(0, (lastGestureAt + MIN_GESTURE_GAP_SEC - clock) * 1000);
+    const plan = o.timeline ? planGesture(o.timeline, meta.strokeTime, minAt) : { delayMs: minAt };
+    const at = clock + plan.delayMs / 1000;
+    queue.push({ at, run: () => playGestureNow(meta) });
+    return meta;
+  }
+
+  /** Plays a clip now. With `hold` it loops until the next request (dance, sit), otherwise it plays once and the teacher goes back to idle. */
+  function playRequested(loaded: LoadedBodyClip, hold: boolean) {
+    queue.length = 0;
+    lastGestureAt = clock;
+    if (baseKind === 'walk' && walkUpper) {
+      // Legs are busy walking, so only the upper body can do it, and only once.
+      playGestureNow(loaded.meta as ClipMeta);
+      return;
+    }
+    if (baseKind === 'stop') return;
+    if (hold) {
+      playFull(loaded.clip, true, 'hold');
+      return;
+    }
+    playFull(loaded.clip, false, 'gesture');
+  }
+
+  const setEmotion = (e: Emotion) => {
+    emotion = e;
+    applyEmotion(e);
+  };
+
   function start() {
     // Until an idle clip has loaded the scene keeps its own idle running, so there is no T-pose gap.
     if (!clipFor(picker.forIntent('idle'))) return;
@@ -426,18 +461,10 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
   return {
     ready,
 
-    setEmotion(e) {
-      emotion = e;
-      applyEmotion(e);
-    },
+    setEmotion,
 
     gesture(g, o = {}) {
-      const meta = g === 'idle' ? picker.forIntent(EMOTION_REACTIONS[emotion] ?? 'idle') : picker.forGesture(g, o.intensity);
-      if (!meta || meta.intent === 'idle') return;
-      const minAt = Math.max(0, (lastGestureAt + MIN_GESTURE_GAP_SEC - clock) * 1000);
-      const plan = o.timeline ? planGesture(o.timeline, meta.strokeTime, minAt) : { delayMs: minAt };
-      const at = clock + plan.delayMs / 1000;
-      queue.push({ at, run: () => playGestureNow(meta) });
+      scheduleGesture(g, o);
     },
 
     walkTo(zone) {
@@ -467,13 +494,21 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
     },
 
     async perform(req) {
-      // First version: structured fields only. Keyword matching over the clip library comes with the full library.
-      if (req.emotion) this.setEmotion(req.emotion);
-      if (req.gesture) {
-        this.gesture(req.gesture, { intensity: req.intensity });
-        return req.gesture;
+      if (req.emotion) setEmotion(req.emotion);
+      let meta: ClipMeta | undefined;
+      if (req.bodyQuery?.trim()) {
+        const library: readonly ClipMeta[] = teacher.library?.length ? teacher.library : Array.from(teacher.clips.values(), (c) => c.meta);
+        meta = pickBodyClip(req.bodyQuery, library, rng, lastQueryClip, { hold: !!req.hold });
+        if (meta) lastQueryClip = meta.name;
       }
-      return null;
+      if (!meta && req.gesture) return scheduleGesture(req.gesture, { intensity: req.intensity })?.name ?? null;
+      if (!meta && req.intent) meta = picker.forIntent(req.intent);
+      if (!meta) return null;
+      // A clip from a pack that has not been fetched yet is loaded first, the lesson goes on meanwhile.
+      const loaded = teacher.clips.get(meta.name) ?? (await teacher.ensureClip?.(meta.name));
+      if (!loaded) return null;
+      playRequested(loaded, !!req.hold);
+      return meta.name;
     },
     settle() {
       queue.length = 0;

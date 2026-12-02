@@ -219,6 +219,93 @@ describe('teacher controller body', () => {
   });
 });
 
+describe('teacher controller perform', () => {
+  const lib = (name: string, intent: string, extra: object = {}) => ({
+    name, intent, duration: 1.2, strokeTime: 0.5, loop: false, source: 't', license: 't', file: `${name}.glb`,
+    keywords: name.replace(/_/g, ' '), description: name.replace(/_/g, ' '), category: 'dance', fit: 'good' as const, ...extra,
+  });
+  // A library with one clip that is loaded and two that only exist in the manifest, the way a lazy pack looks.
+  function withLibrary() {
+    const t = make();
+    const lazy = new Map([
+      ['dance_spin', { meta: lib('dance_spin', 'expand', { loop: true, lesson: false }), clip: clip('dance_spin', 1.2, [['spine_03', q(0.9)]]) }],
+      ['sit_floor', { meta: lib('sit_floor', 'idle', { loop: true, category: 'seated', lesson: false }), clip: clip('sit_floor', 1.2, [['spine_03', q(-0.9)]]) }],
+    ]);
+    const asked: string[] = [];
+    Object.assign(t.teacher, {
+      library: [...t.clips.values()].map((c) => c.meta).concat([...lazy.values()].map((c) => c.meta)),
+      ensureClip: async (name: string) => {
+        asked.push(name);
+        const c = lazy.get(name);
+        if (c) t.clips.set(name, c);
+        return t.clips.get(name);
+      },
+    });
+    const bend = () => t.bones.get('spine_03')!.quaternion.angleTo(ID);
+    return { ...t, asked, bend };
+  }
+
+  it('plays the best matching clip, loading its pack first, and returns its name', async () => {
+    const t = withLibrary();
+    t.run(0.3);
+    const name = await t.c.perform({ bodyQuery: 'please dance' });
+    expect(name).toBe('dance_spin');
+    expect(t.asked).toEqual(['dance_spin']);
+    t.run(0.5);
+    expect(t.bend()).toBeGreaterThan(0.5);
+  });
+
+  it('plays a clip once and returns to idle, or loops it while held', async () => {
+    const once = withLibrary();
+    once.run(0.3);
+    await once.c.perform({ bodyQuery: 'dance' });
+    once.run(4);
+    expect(once.bend()).toBeLessThan(0.1);
+
+    const held = withLibrary();
+    held.run(0.3);
+    await held.c.perform({ bodyQuery: 'dance', hold: true });
+    held.run(6);
+    expect(held.bend()).toBeGreaterThan(0.5);
+  });
+
+  it('ends a hold when the next request comes, and keeps it through settle()', async () => {
+    const t = withLibrary();
+    t.run(0.3);
+    await t.c.perform({ bodyQuery: 'sit', hold: true });
+    t.run(3);
+    expect(t.bend()).toBeGreaterThan(0.5);
+    t.c.settle();
+    t.run(1);
+    expect(t.bend()).toBeGreaterThan(0.5);
+    t.c.gesture('explain');
+    t.run(5);
+    expect(t.bend()).toBeLessThan(0.1);
+  });
+
+  it('returns null when nothing matches or the pack cannot be loaded', async () => {
+    const t = withLibrary();
+    t.run(0.3);
+    expect(await t.c.perform({ bodyQuery: 'xyzzy' })).toBeNull();
+    expect(await t.c.perform({})).toBeNull();
+    (t.teacher as { ensureClip?: unknown }).ensureClip = async () => undefined;
+    expect(await t.c.perform({ bodyQuery: 'dance' })).toBeNull();
+  });
+
+  it('works from the loaded clips when the teacher has no library list', async () => {
+    const t = make();
+    t.run(0.3);
+    expect(await t.c.perform({ bodyQuery: 'walk' })).toMatch(/walk/);
+  });
+
+  it('answers a structured gesture request with the clip it chose', async () => {
+    const t = make();
+    t.run(0.3);
+    expect(await t.c.perform({ gesture: 'explain' })).toBe('emphasize_talk_a');
+    expect(await t.c.perform({ intent: 'reassure' })).toBeNull();
+  });
+});
+
 describe('teacher controller face', () => {
   it('shows the emotion on the mesh once the face clips are loaded', async () => {
     const t = make();

@@ -39,6 +39,17 @@ export interface BodyClipMeta {
   file: string;
   /** Ground speed in m/s, walk clips only. */
   speed?: number;
+  /** Library fields, see tools/anim/manifest-schema.mjs. Optional so a test double can leave them out. */
+  pack?: string;
+  category?: string;
+  description?: string;
+  keywords?: string;
+  /** How close the motion is to its description: `weak` clips are kept but never picked for a lesson. */
+  fit?: 'good' | 'approx' | 'weak';
+  /** May be picked for lesson gestures and idle (stays on its feet, fits its description, is not locomotion). */
+  lesson?: boolean;
+  upright?: boolean;
+  armsDown?: boolean;
 }
 
 export interface LoadedBodyClip {
@@ -49,11 +60,15 @@ export interface LoadedBodyClip {
 export interface TeacherHandle {
   /** The skinned character. Add mixers and look-at logic against this. Its position is set through `moveTo` or directly. */
   root: Object3D;
-  /** Body clips by manifest name. Filled in the background after the first frame, idle clips first. */
+  /** Body clips that are loaded so far, by manifest name. The core pack (idle clips) arrives first, then the lesson packs. */
   clips: ReadonlyMap<string, LoadedBodyClip>;
-  /** Resolves when every clip in body_manifest.json is loaded. Never rejects, failed files are skipped and listed in `failedClips`. */
+  /** Resolves when the packs a lesson needs at once (core, lesson gestures, lesson walk) are loaded. Never rejects, failed packs are skipped and listed in `failedClips`. */
   clipsReady: Promise<void>;
   failedClips: readonly string[];
+  /** Every clip of body_manifest.json, loaded or not, for searching the whole library. Empty until the manifest is in. */
+  library?: readonly BodyClipMeta[];
+  /** Loads the pack that holds the clip if it is not loaded yet. Resolves undefined for an unknown name or a pack that failed to load. */
+  ensureClip?(name: string): Promise<LoadedBodyClip | undefined>;
   /** Until the teacher controller calls this, the scene plays a plain idle loop so the character does not stand in a T-pose. */
   releaseDefaultIdle(): void;
   /** Snap to a spot (no animation). The controller owns walking. */

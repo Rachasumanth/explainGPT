@@ -13,7 +13,22 @@ export interface ClipMeta {
   strokeTime: number;
   loop: boolean;
   speed?: number;
+  // Library fields of body_manifest.json. A clip without them (a test double, an old manifest) counts as a lesson clip.
+  category?: string;
+  description?: string;
+  keywords?: string;
+  fit?: 'good' | 'approx' | 'weak';
+  lesson?: boolean;
+  upright?: boolean;
+  armsDown?: boolean;
 }
+
+/** Clips the lesson may pick on its own: the manifest marks them, so punches, dances and floor work stay behind a direct request. */
+export const isLessonClip = (c: ClipMeta) => c.lesson !== false && c.fit !== 'weak';
+/** Idle variants must stand, keep the arms down and loop, otherwise the teacher would sit, wave or snap between idles. */
+export const isIdleClip = (c: ClipMeta) => isLessonClip(c) && c.upright !== false && c.armsDown !== false && c.loop !== false;
+// A preference matches the clip name, or its keywords from the library.
+const likes = (re: RegExp, c: ClipMeta) => re.test(c.name) || (c.keywords !== undefined && re.test(c.keywords));
 
 interface GestureRule {
   intent: Intent;
@@ -23,16 +38,16 @@ interface GestureRule {
 
 // The lesson schema speaks in gestures, the animation set speaks in intents. This is the one place that maps them.
 export const GESTURE_RULES: Record<Gesture, GestureRule> = {
-  explain: { intent: 'emphasize', prefer: /talk/ },
-  point_equipment: { intent: 'trace', prefer: /point/ },
-  point_board: { intent: 'trace', prefer: /point|underline/ },
+  explain: { intent: 'emphasize', prefer: /talk|\bexplain\b/ },
+  point_equipment: { intent: 'trace', prefer: /point|\bguide\b/ },
+  point_board: { intent: 'trace', prefer: /point|underline|\bguide\b/ },
   demonstrate: { intent: 'emphasize', prefer: /interact|use_item|present/ },
   idle: { intent: 'idle' },
-  frame_two_hands: { intent: 'expand', prefer: /wide|circle|open_palms/ },
+  frame_two_hands: { intent: 'expand', prefer: /wide|circle|open_palms|frame/ },
   compare_hands: { intent: 'contrast' },
-  lean_inspect: { intent: 'think', prefer: /chin|fold/ },
+  lean_inspect: { intent: 'think', prefer: /chin|fold|\bthink/ },
   open_welcome: { intent: 'open', prefer: /welcome|call/ },
-  count_steps: { intent: 'emphasize', prefer: /beat/ },
+  count_steps: { intent: 'emphasize', prefer: /beat|enumerate/ },
   reassure: { intent: 'reassure' },
   wave_greet: { intent: 'open', prefer: /wave/ },
 };
@@ -65,8 +80,8 @@ export function createPicker(clips: () => Iterable<ClipMeta>, rng: Rng = Math.ra
   }
 
   const forIntent = (intent: Intent, prefer?: RegExp) => {
-    const all = [...clips()].filter((c) => c.intent === intent);
-    const preferred = prefer ? all.filter((c) => prefer.test(c.name)) : [];
+    const all = [...clips()].filter((c) => c.intent === intent && (intent === 'idle' ? isIdleClip(c) : intent === 'walk' || isLessonClip(c)));
+    const preferred = prefer ? all.filter((c) => likes(prefer, c)) : [];
     return choose(`${intent}:${prefer?.source ?? ''}`, preferred.length ? preferred : all);
   };
 
@@ -74,8 +89,8 @@ export function createPicker(clips: () => Iterable<ClipMeta>, rng: Rng = Math.ra
     forIntent,
     forGesture(gesture, intensity = 0.5) {
       const rule = GESTURE_RULES[gesture];
-      let pool = [...clips()].filter((c) => c.intent === rule.intent);
-      const preferred = rule.prefer ? pool.filter((c) => rule.prefer!.test(c.name)) : [];
+      let pool = [...clips()].filter((c) => c.intent === rule.intent && (rule.intent === 'idle' ? isIdleClip(c) : isLessonClip(c)));
+      const preferred = rule.prefer ? pool.filter((c) => likes(rule.prefer!, c)) : [];
       if (preferred.length) pool = preferred;
       // Calm delivery avoids the big chops, energetic delivery avoids the small ones.
       if (rule.intent === 'emphasize' && pool.length > 2) {

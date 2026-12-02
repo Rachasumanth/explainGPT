@@ -6,6 +6,9 @@ export interface TeacherRuntime extends TeacherHandle {
   update(dt: number): void;
 }
 
+/** Packs the first lesson needs at once. Every other pack is fetched when a clip from it is asked for. */
+export const EAGER_PACKS = ['core', 'lesson_gestures', 'lesson_walk'] as const;
+
 export async function loadTeacher(loader: GLTFLoader, modelsUrl: string, animUrl: string, spot: StageSpot): Promise<TeacherRuntime> {
   const gltf = await loader.loadAsync(`${modelsUrl}/teacher/teacher.glb`);
   const root: Object3D = gltf.scene;
@@ -22,6 +25,8 @@ export async function loadTeacher(loader: GLTFLoader, modelsUrl: string, animUrl
 
   const clips = new Map<string, LoadedBodyClip>();
   const failed: string[] = [];
+  const library: BodyClipMeta[] = [];
+  const byName = new Map<string, BodyClipMeta>();
   const mixer = new AnimationMixer(root);
   let idle: AnimationAction | null = null;
   let released = false;
@@ -32,49 +37,81 @@ export async function loadTeacher(loader: GLTFLoader, modelsUrl: string, animUrl
   };
   place(spot);
 
-  async function loadClip(meta: BodyClipMeta): Promise<void> {
-    try {
-      const g = await loader.loadAsync(`${animUrl}/${meta.file}`);
-      const clip = g.animations[0];
-      if (!clip) throw new Error('no animation in file');
-      clip.name = meta.name;
-      clips.set(meta.name, { meta, clip });
-      if (!idle && !released && meta.name === 'idle_relaxed') {
-        idle = mixer.clipAction(clip);
-        idle.setLoop(LoopRepeat, Infinity).play();
+  let manifestPromise: Promise<boolean> | null = null;
+  function loadManifest(): Promise<boolean> {
+    manifestPromise ??= (async () => {
+      try {
+        const res = await fetch(`${animUrl}/body_manifest.json`);
+        if (!res.ok) throw new Error(String(res.status));
+        for (const m of (await res.json()) as BodyClipMeta[]) {
+          library.push(m);
+          byName.set(m.name, m);
+        }
+        return true;
+      } catch {
+        failed.push('body_manifest.json');
+        return false;
       }
-    } catch {
-      failed.push(meta.name);
-    }
+    })();
+    return manifestPromise;
   }
 
-  async function loadAll(): Promise<void> {
-    let manifest: BodyClipMeta[];
-    try {
-      const res = await fetch(`${animUrl}/body_manifest.json`);
-      if (!res.ok) throw new Error(String(res.status));
-      manifest = (await res.json()) as BodyClipMeta[];
-    } catch {
-      failed.push('body_manifest.json');
-      return;
+  // One request per pack, shared by everyone who asks for a clip in it. A failed pack is not retried.
+  const packs = new Map<string, Promise<boolean>>();
+  function loadPack(file: string): Promise<boolean> {
+    let p = packs.get(file);
+    if (!p) {
+      p = (async () => {
+        try {
+          const g = await loader.loadAsync(`${animUrl}/${file}`);
+          for (const clip of g.animations) {
+            const meta = byName.get(clip.name);
+            if (meta) clips.set(meta.name, { meta, clip });
+          }
+          if (!idle && !released) {
+            const base = clips.get('idle_relaxed');
+            if (base) {
+              idle = mixer.clipAction(base.clip);
+              idle.setLoop(LoopRepeat, Infinity).play();
+            }
+          }
+          return true;
+        } catch {
+          failed.push(file);
+          return false;
+        }
+      })();
+      packs.set(file, p);
     }
-    // idle_relaxed first so the character is alive as soon as possible, then the rest of the idles, then everything else.
-    const rank = (m: BodyClipMeta) => (m.name === 'idle_relaxed' ? 0 : m.intent === 'idle' ? 1 : 2);
-    const queue = [...manifest].sort((a, b) => rank(a) - rank(b));
-    const worker = async () => {
-      for (let m = queue.shift(); m; m = queue.shift()) await loadClip(m);
-    };
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    return p;
   }
 
-  // Starts after the first frames so the room appears before 5 MB of clips compete for the connection.
-  const clipsReady = new Promise<void>((resolve) => setTimeout(() => { void loadAll().then(resolve, resolve); }, 300));
+  async function loadEager(): Promise<void> {
+    if (!(await loadManifest())) return;
+    const file = (id: string) => library.find((m) => m.pack === id)?.file;
+    // The core pack alone makes the teacher move, so it goes first and alone.
+    const core = file('core');
+    if (core) await loadPack(core);
+    await Promise.all(EAGER_PACKS.slice(1).map((id) => file(id)).filter((f): f is string => !!f).map(loadPack));
+  }
+
+  // Starts after the first frames so the room appears before the clips compete for the connection.
+  const clipsReady = new Promise<void>((resolve) => setTimeout(() => { void loadEager().then(resolve, resolve); }, 300));
 
   return {
     root,
     clips,
     clipsReady,
     failedClips: failed,
+    library,
+    async ensureClip(name) {
+      const have = clips.get(name);
+      if (have) return have;
+      if (!(await loadManifest())) return undefined;
+      const meta = byName.get(name);
+      if (!meta || !(await loadPack(meta.file))) return undefined;
+      return clips.get(name);
+    },
     place,
     releaseDefaultIdle() {
       released = true;

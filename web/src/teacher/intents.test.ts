@@ -21,8 +21,10 @@ describe('gesture rules against the real manifest', () => {
 
   it('prefers the named clips for a gesture', () => {
     const picker = createPicker(() => clips, seeded(2));
-    for (let i = 0; i < 20; i++) expect(picker.forGesture('wave_greet')!.name).toMatch(/wave/);
-    for (let i = 0; i < 20; i++) expect(picker.forGesture('point_equipment')!.name).toMatch(/point/);
+    // A preference matches the name or the library keywords, the library clips are named after their source ("gesture_open_welcome").
+    const says = (c: ClipMeta, re: RegExp) => re.test(`${c.name} ${c.keywords ?? ''}`);
+    for (let i = 0; i < 20; i++) expect(says(picker.forGesture('wave_greet')!, /wave/)).toBe(true);
+    for (let i = 0; i < 20; i++) expect(says(picker.forGesture('point_equipment')!, /point|guide/)).toBe(true);
   });
 
   it('does not repeat the same clip twice in a row', () => {
@@ -40,6 +42,26 @@ describe('gesture rules against the real manifest', () => {
     const idles = new Set(Array.from({ length: 30 }, () => picker.forIntent('idle')!.name));
     expect(idles.size).toBeGreaterThanOrEqual(3);
     for (let i = 0; i < 40; i++) expect(picker.forGesture('count_steps', 0.2)!.name).not.toMatch(/chop|both/);
+  });
+
+  it('picks lesson gestures from the whole library, and only from clips marked for the lesson', () => {
+    const picker = createPicker(() => clips, seeded(9));
+    const seen = new Set<string>();
+    for (const g of GESTURES) for (let i = 0; i < 60; i++) { const c = picker.forGesture(g)!; if (c) seen.add(c.name); }
+    for (const n of seen) { const c = clips.find((x) => x.name === n)!; expect(c.lesson, n).not.toBe(false); expect(c.fit, n).not.toBe('weak'); }
+    // The older lesson clips and the library clips both take part.
+    expect([...seen].some((n) => clips.find((c) => c.name === n)!.category === 'lesson_core')).toBe(true);
+    expect([...seen].some((n) => clips.find((c) => c.name === n)!.category !== 'lesson_core')).toBe(true);
+  });
+
+  it('only idles on clips that stand, hang the arms and loop', () => {
+    const picker = createPicker(() => clips, seeded(10));
+    for (let i = 0; i < 80; i++) {
+      const c = picker.forIntent('idle')!;
+      expect(c.upright, c.name).not.toBe(false);
+      expect(c.armsDown, c.name).not.toBe(false);
+      expect(c.loop, c.name).toBe(true);
+    }
   });
 
   it('returns undefined when the intent has no loaded clips yet', () => {
