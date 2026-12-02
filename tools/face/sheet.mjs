@@ -1,6 +1,7 @@
 // Close-up renders of face clips on the teacher head, laid out as a contact sheet.
 //   node tools/face/sheet.mjs --emotions=happy,sad --per=3 --out=assets-src/sheets/face/a.png
-//   node tools/face/sheet.mjs --names=face_smile_...,face_sad_... --at=apex|start|end|0.5
+//   node tools/face/sheet.mjs --names=smile_full_subject_13,sad_k1 --at=apex,start,end,0.5   (names match by substring)
+//   --labels=sad,pain picks by library label, --nohair hides the hair so the brows show
 // The render goes through the same viewer page as tools/screenshot.mjs (--weights), many at once for speed.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -71,9 +72,11 @@ async function main() {
       await page.waitForFunction('window.viewerReady === true');
       const camPos = (arg('cam') ?? '0,1.625,0.56').split(',').map(Number);
       await page.evaluate((o) => window.setup(o), { model: '/web/public/models/teacher/teacher.glb', cam: camPos, target: [0, 1.612, 0], hideHair: process.argv.includes('--nohair') });
-      for (const meta of list) {
+      // `--at=0,0.25,0.5` renders each clip at several points of its length, one after another.
+      const frames = list.flatMap((meta) => at.split(',').map((a) => [meta, a]));
+      for (const [meta, a] of frames) {
         const clip = clips.get(meta.name);
-        const t = at === 'apex' ? meta.apex : at === 'start' ? 0 : at === 'end' ? meta.duration : Number(at) * meta.duration;
+        const t = a === 'apex' ? meta.apex : a === 'start' ? 0 : a === 'end' ? meta.duration : Number(a) * meta.duration;
         const weights = weightsAt(clip, t);
         const url = await page.evaluate((w) => window.shoot(w), weights);
         tiles.push({ meta, t, png: Buffer.from(url.split(',')[1], 'base64') });

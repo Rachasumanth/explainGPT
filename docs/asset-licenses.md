@@ -38,6 +38,8 @@ Two notes:
 
 Clips in `body_manifest.json` carry `license: "CC0-1.0"` when they come from a pack, and `"own work (explainGPT)"` when they are gestures authored in `tools/anim/gestures.mjs`. Authored clips still use the pack's idle or walk for legs, spine and breathing, so they are derived from a CC0 clip as well.
 
+Face clips in `face_manifest.json` carry `license: "own work (explainGPT)"`. All 127 library clips and the base clips are authored in code under `tools/face/`. No face data set, video or motion capture was downloaded. Some clip names in `clip-library.json` mention data sets (RAVDESS, EmoTalk, eNTERFACE, a keyframe face set), and those names are only labels. No weights from them are used.
+
 ## Tools used at build time
 
 These are dev dependencies of the scripts, not shipped in the app.

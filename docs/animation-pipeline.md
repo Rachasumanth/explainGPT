@@ -5,7 +5,8 @@ Everything here is under `tools/` and writes to `web/public/anim/`.
 ```
 npm run anim:download -w tools     # CC0 packs into assets-src/anim (needs network)
 npm run anim:retarget -w tools     # body_*.glb + body_manifest.json
-npm run face -w tools              # face_*.json + face_manifest.json
+npm run face -w tools              # face_base.json, face_pack_*.glb, face_manifest.json
+npm run face:sheet -w tools        # close-up renders of face clips, see the Face section
 npm run anim:sheet -w tools        # contact sheet of every body clip at its stroke time
 ```
 
@@ -63,22 +64,48 @@ Finger curl uses local Z on this rig and wrist roll sign was set by looking at r
 
 ## Face
 
-`tools/face/generate.mjs` from `tools/face/expressions.mjs`. 37 clips: 12 expressions with 2 to 3 variants each (1.5 to 4 s), a 120 ms blink, and five brow flashes. Clips are JSON, one file each:
+`npm run face -w tools` writes three kinds of file to `web/public/anim/`:
 
-```json
-{ "name": "happy_bright", "duration": 3, "loop": true, "additive": false, "fps": 10, "tracks": { "mouthSmileLeft": { "times": [0, 0.5], "values": [0.54, 0.53] } } }
+- `face_pack_NN_*.glb`, 10 packs with the 127 clips of `.kiro/specs/teacher-animation/clip-library.json` (about 1 MB in all, limit 6 MB). Pack 0 is the core pack: two clips per teacher emotion, loaded first. The others hold one or two emotions each and are loaded in the background.
+- `face_base.json`, one small file with `blink`, the five `brow_flash_*` clips and a hand tuned fallback set of the 12 emotions. The face works from this file before any pack arrives, and when a pack fails.
+- `face_manifest.json`, one entry per library clip (`name`, `emotion`, `teacherEmotion`, `kind`, `phase`, `description`, `keywords`, `duration`, `apex`, `loop`, `pack`, `source`, `license`), the pack list with byte sizes, and the runtime parameters (blink, saccade, look-at map, lip sync channels). `expression` repeats `teacherEmotion` because the picker in `intents.ts` filters on it.
+
+Every library clip is authored in code. Nothing is downloaded and no motion capture or video is used, including the four `emotional_speech` clips. The names come from the library file, which names the datasets its entries were modelled on, but the weights are ours. The manifest says so in `source` and `license`.
+
+### Pack format
+
+A pack is a glTF 2.0 binary: one node, one mesh with 52 empty morph targets named after the ARKit channels (`mesh.extras.targetNames`), and one animation per clip with a single `weights` channel, linear, 30 fps. Output weights are normalized uint16. Any glTF viewer opens a pack. `web/src/teacher/clips.ts` reads it without three.js and drops channels that stay at zero.
+
+### How a clip is made
+
+```
+clip-library.json --library.mjs--> spec (phase, label, side, strength, nuance)
+spec --recipes.mjs--> apex pose in action units --au.mjs--> ARKit weights
+     --author.mjs--> envelope per phase, special motion, micro motion --> dense frames --glb.mjs--> pack
 ```
 
-- Weights are ARKit names from `blendshapes.json`. Writing a name the head does not have fails the build.
-- Micro-motion is a sum of two sines with whole cycles per clip, so loops have no seam.
-- Blink and brow flashes are `additive: true`. Expressions are not; the controller layers lip sync and the additive clips on top.
-- `face_manifest.json` also carries runtime parameters: blink interval (2 to 6 s), saccade timing, look-at mapping from yaw/pitch to `eyeLook*` weights, and which channels the lip sync owns while speaking.
+- `au.mjs` maps action units to blendshapes. A smile is `mouthSmile` plus cheek and lower lid, brow lower is `browDown` plus lid tension. Recipes are written as apparent strength, and a per unit gain stretches them to what this head mesh can do: its morph targets are shallow (`mouthFrown` at 1 hardly turns the lip corners down). `reconcile` removes combinations a face cannot make (pressed lips under an open jaw, wide eyes with the lids shut).
+- `recipes.mjs` has one apex pose per library label (calm, smile, laugh, surprised, flirt, sad, crying, worry, shy, angry, skeptical, disgust, fear, terrified, confused, sleepy, bored, pain).
+- `library.mjs` reads the phase from the name: `k1` onset, `k2` apex (loops), `k3` release, `full` arc, `_hold` short loop, `proc_*` single arcs, speech. It also reads strength from the RAVDESS number and the side from `left` and `mirrored`, and shades the pose by words in the description (suppressed, tender, mockery, tired, nervous, shock).
+- `author.mjs` gives each clip its own numbers from a seeded generator keyed on the name: strength, asymmetry, timing, micro motion amplitude, per unit jitter. Brows lead, eyes follow, cheeks and mouth come last, so an onset looks staggered. Special motion exists for laugh pulses, sobbing, gagging, scream vibrato, yawn, wince spasms, tremor, the "ooh" realization and head scratching. Speech clips lay syllable mouth shapes over a laugh.
+- `motion.mjs` has the envelopes and a noise made of whole cycles per clip, so looping clips have no seam.
 
-The scheduler that picks blink times, runs saccades, aims the eyes and fires brow flashes on stressed words belongs to the web app (`TeacherController`). It is not written yet.
+Output is deterministic: two runs write identical bytes.
+
+### Runtime (`web/src/teacher/`)
+
+- `loadFaceLibrary(animUrl, fetchJson?, fetchBinary?)` loads the manifest, the base file and the core pack, then resolves. The other packs follow one at a time (`library.settled`), and `library.ensure(emotion)` loads the packs for one emotion first. `library.expressions` grows as packs arrive, so read it again at each pick. Base expressions drop out of it for an emotion once library clips for that emotion exist.
+- `createExpressionLayer` plays loops as they are. A one-shot clip (onset, release, full arc) plays out and then eases into a resting pose, its end pose or 45 percent of its apex per channel, with a faint drift, until the next emotion.
+- `composeFace` stacks expression, lip sync, eyes, blink and brow flash, then resolves conflicts: a blink closes `eyeWide`, an open jaw releases `mouthPress`, rounded lips narrow a smile, a brow flash lifts `browDown`, and the expression's eye direction is added to the gaze at 60 percent with opposite directions subtracted. Everything is clamped to 0..1 at the end.
+
+### Looking at the result
+
+`tools/face/sheet.mjs` renders close-ups of clips on the teacher head (`--labels`, `--emotions`, `--names`, `--at=0,0.5,apex`, `--nohair`). It uses `tools/face/viewer.html`, which loads the model once, and applies the weights the same way as `tools/screenshot.mjs --weights`.
 
 ## Known limits
 
 - Authored gestures were checked by rendering stills (`npm run anim:sheet`), not by watching them move. Timing and easing are untuned.
 - Foot contacts are not corrected, so a retargeted walk can slide slightly if the controller speed does not match `speed`.
-- Hair bangs cover the brows on the teacher model, so brow expressions are subtle on screen.
+- Hair bangs cover the brows on the teacher model, so brow expressions are subtle on screen. Sad, angry and confused lean on the eyelids and mouth because of that.
+- The face clips were checked in stills and filmstrips, not played at 60 fps on a GPU. Angry and serious read as stern more than furious. The face clips cannot turn or tilt the head, so expressions that want it (head scratching, a shy look away) only show the eye and mouth part.
 - Poses were not checked for hand-body intersections in every clip.

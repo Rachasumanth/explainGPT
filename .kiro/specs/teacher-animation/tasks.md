@@ -11,6 +11,6 @@
 - [ ] check retargeting against a second character to confirm the bone map is the only coupling
 - [ ] fix the A-pose first (see `.kiro/specs/bugfix-teacher-a-pose/`)
 - [ ] full body library from `clip-library.json` (197 clips), packed
-- [ ] full face library from `clip-library.json` (127 clips), packed
+- [x] full face library from `clip-library.json` (127 clips), packed
 - [ ] `teacher.perform` keyword matching, holds, lazy packs
 - [ ] renders of every clip checked by eye, at least first, stroke and last frame
