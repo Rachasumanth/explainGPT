@@ -26,7 +26,8 @@ import { createPicker, EMOTION_REACTIONS, pickExpression, planGesture, type Clip
 import { pickBodyClip } from './perform';
 import type { LipSyncSession, LipTimeline } from './lipsync';
 
-export type LookTarget = 'board' | 'equipment' | 'student';
+/** `camera` is the lens of the current shot, for talking to the student in a close-up. */
+export type LookTarget = 'board' | 'equipment' | 'student' | 'camera';
 
 export interface TeacherControllerOptions {
   teacher: TeacherHandle;
@@ -60,6 +61,8 @@ export interface PerformRequest {
   intensity?: number;
   /** Loop the body clip until the next request (dance, sit), instead of playing it once. */
   hold?: boolean;
+  /** Narration of the line. The clip then starts so that its stroke lands on a stressed word, like a lesson gesture. */
+  timeline?: LipTimeline;
 }
 
 export interface TeacherController {
@@ -501,12 +504,19 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
         meta = pickBodyClip(req.bodyQuery, library, rng, lastQueryClip, { hold: !!req.hold });
         if (meta) lastQueryClip = meta.name;
       }
-      if (!meta && req.gesture) return scheduleGesture(req.gesture, { intensity: req.intensity })?.name ?? null;
+      if (!meta && req.gesture) return scheduleGesture(req.gesture, { intensity: req.intensity, timeline: req.timeline })?.name ?? null;
       if (!meta && req.intent) meta = picker.forIntent(req.intent);
       if (!meta) return null;
       // A clip from a pack that has not been fetched yet is loaded first, the lesson goes on meanwhile.
       const loaded = teacher.clips.get(meta.name) ?? (await teacher.ensureClip?.(meta.name));
       if (!loaded) return null;
+      if (req.timeline && !req.hold) {
+        const minAt = Math.max(0, (lastGestureAt + MIN_GESTURE_GAP_SEC - clock) * 1000);
+        const plan = planGesture(req.timeline, meta.strokeTime, minAt);
+        queue.length = 0;
+        queue.push({ at: clock + plan.delayMs / 1000, run: () => playGestureNow(meta) });
+        return meta.name;
+      }
       playRequested(loaded, !!req.hold);
       return meta.name;
     },
