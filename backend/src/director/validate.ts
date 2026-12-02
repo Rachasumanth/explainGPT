@@ -60,6 +60,15 @@ export function speakableText(v: unknown): string {
     .slice(0, 400);
 }
 
+// She cannot hear the student during a beat, so a line that opens by praising an answer is made up. Only the
+// opening phrase goes, the rest of the sentence stays. Bounded alternations, anchored, so no backtracking cost.
+const PRETEND_LISTENING = /^(?:(?:great|good|nice|excellent|perfect|awesome|wonderful|fantastic) (?:choice|answer|question|point|guess|start|idea|thinking|job|one)|exactly|precisely|spot on|that'?s (?:right|correct|it))[!.,;:\s]+/i;
+
+export function withoutPretendedListening(text: string): string {
+  const rest = text.replace(PRETEND_LISTENING, '');
+  return rest.length >= 2 ? rest.charAt(0).toUpperCase() + rest.slice(1) : text;
+}
+
 function bodyQuery(v: unknown): string | undefined {
   if (typeof v !== 'string') return undefined;
   const q = v.slice(0, 120).replace(/[^a-zA-Z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
@@ -168,7 +177,7 @@ function cleanLine(raw: unknown, i: number, resolver: Resolver | undefined, tall
     tally.note(`${at}: must be an object`);
     return undefined;
   }
-  const text = speakableText(raw.text);
+  const text = withoutPretendedListening(speakableText(raw.text));
   if (text.length < 2) {
     tally.note(`${at}: text is missing`);
     return undefined;

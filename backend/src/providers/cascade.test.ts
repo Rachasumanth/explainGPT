@@ -147,6 +147,15 @@ describe('cascade run', () => {
     expect(calls.filter((x) => x.url.includes(GROQ))).toHaveLength(1);
   });
 
+  it('cools every key of a provider after a timeout, so the next call does not wait on its sibling keys', async () => {
+    const { fn, calls } = mockFetch((call) => (call.url.includes(GROQ) ? new Promise<Response>(() => {}) : json(200, { candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] })));
+    const c = createCascade({ env: { GROQ_API_KEYS: 'k1,k2,k3', GOOGLE_AI_KEYS: 'g1' }, fetch: fn, attemptTimeoutMs: 20 });
+    await c.run(req, parseObj);
+    await c.run(req, parseObj);
+    expect(calls.filter((x) => x.url.includes(GROQ))).toHaveLength(1);
+    expect(c.providers().find((p) => p.provider === 'groq')!.available).toBe(0);
+  });
+
   it('keeps the google key in a header, never in the URL', async () => {
     const { fn, calls } = mockFetch(() => json(200, { candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }] }));
     const c = createCascade({ env: { PROVIDER_ORDER: 'google', GOOGLE_AI_KEYS: 'secret-g' }, fetch: fn });

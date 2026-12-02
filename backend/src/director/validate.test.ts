@@ -91,6 +91,16 @@ describe('validateDirection', () => {
     expect(value.lines[0]!.bodyQuery).toBe('wave hello rm rf');
   });
 
+  it('removes an opening that praises an answer nobody gave', async () => {
+    const { withoutPretendedListening: f } = await import('./validate');
+    expect(f('Great choice! Let us picture that food as a pizza.')).toBe('Let us picture that food as a pizza.');
+    expect(f('Exactly! The engine pushes gas down.')).toBe('The engine pushes gas down.');
+    expect(f("That's right, the heart is a pump.")).toBe('The heart is a pump.');
+    // Plain uses of the same words stay.
+    expect(f('Good heart health starts with sleep.')).toBe('Good heart health starts with sleep.');
+    expect(f('Exactly')).toBe('Exactly');
+  });
+
   it('drops highlights that point past the slide', () => {
     const { value } = validateDirection(base([line({ highlight: 1 }), line({ highlight: 5 })]));
     expect(value.lines.map((l) => l.highlight)).toEqual([1, undefined]);

@@ -36,6 +36,11 @@ export class KeyPool {
     this.until.set(index, this.now() + ms);
   }
 
+  // For trouble that is the provider's, not the key's: a timeout, a 5xx or an unknown model.
+  coolAll(ms: number): void {
+    for (let i = 0; i < this.keys.length; i++) this.cool(i, ms);
+  }
+
   available(): number {
     let count = 0;
     for (let i = 0; i < this.keys.length; i++) if ((this.until.get(i) ?? 0) <= this.now()) count++;

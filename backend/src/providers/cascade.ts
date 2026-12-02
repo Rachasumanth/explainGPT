@@ -190,9 +190,9 @@ export function createCascade(config: CascadeConfig): Cascade {
               continue;
             }
             if (e.status >= 500 || e.status === 0 || e.status === 404) {
-              // Provider-wide trouble, so cool this key and move to the next provider instead of
-              // spending another 12 s on a sibling key.
-              if (e.reason !== 'invalid output') entry.pool.cool(picked.index, COOLDOWN_TRANSIENT_MS);
+              // Provider-wide trouble, so move to the next provider instead of spending another 12 s on a
+              // sibling key, and cool every key: the next call would only repeat the same wait on key 2.
+              if (e.reason !== 'invalid output') entry.pool.coolAll(COOLDOWN_TRANSIENT_MS);
               break;
             }
             break; // other 4xx: the request itself is the likely cause, try the next provider
