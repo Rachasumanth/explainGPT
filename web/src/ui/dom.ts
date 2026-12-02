@@ -1,5 +1,5 @@
 // Tiny element builder. Everything goes through textContent and attributes, never innerHTML,
-// because captions and statuses contain model output.
+// because captions, thread titles and catalog names contain text we do not control (SEC-201).
 type Attrs = Record<string, string | number | boolean | undefined>;
 
 export function h<K extends keyof HTMLElementTagNameMap>(
@@ -15,4 +15,15 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   }
   for (const c of children) if (c !== undefined) el.append(c);
   return el;
+}
+
+export function clear(el: Element) {
+  el.replaceChildren();
+}
+
+/** A button that holds an icon and has an accessible name. */
+export function iconButton(label: string, ico: SVGElement, cls = 'icon-btn'): HTMLButtonElement {
+  const b = h('button', { type: 'button', class: cls, 'aria-label': label, title: label });
+  b.append(ico);
+  return b;
 }

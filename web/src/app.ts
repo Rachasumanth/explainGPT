@@ -1,13 +1,26 @@
+import { Vector3 } from 'three';
 import { createCognitoAuth, createLocalAuth } from './ai/auth';
 import { createAiClient } from './ai/client';
 import { readConfig } from './ai/config';
-import { createSessionSync } from './ai/sessions';
+import { createThreadStore } from './ai/sessions';
 import { createSpeech } from './audio/speech';
+import { createChatSession } from './lesson/chat-session';
 import { createDirector, type Director } from './lesson/director';
+import { easeExposure, LIGHTING } from './lesson/lighting-moods';
 import type { ClassroomScene } from './scene/api';
 import { createTeacherController, type LookTarget } from './teacher/controller';
-import { createHud } from './ui/hud';
-import { Vector3 } from 'three';
+import { modeForShot, modeForTab, presetFor, type CameraMode } from './ui/camera-mode';
+import { createChatUi } from './ui/chat';
+import { openChats } from './ui/drawers/chats';
+import { openEquipment } from './ui/drawers/equipment';
+import { initialsOf } from './ui/layout';
+import type { Ui } from './ui/mount';
+import { openAccount } from './ui/modals/account';
+import { openLibrary } from './ui/modals/library';
+import { openSettings } from './ui/modals/settings';
+import { openSlide } from './ui/modals/slide';
+import { createListener } from './ui/recognition';
+import { voiceHookFor } from './ui/voice-hook';
 
 export interface App {
   director: Director;
@@ -16,13 +29,36 @@ export interface App {
 
 // Eye height of a seated student, for the teacher's look-at. The anchor itself is on the floor.
 const STUDENT_EYE_HEIGHT = 1.1;
+const HEALTH_TIMEOUT_MS = 4000;
 
-export function startApp(scene: ClassroomScene, parent: HTMLElement = document.body): App {
+function safeStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function startApp(scene: ClassroomScene, ui: Ui): App {
+  const { prefs, shell, stage, bridge } = ui;
   const config = readConfig(import.meta.env as Record<string, string | undefined>);
   const auth = config.cognito ? createCognitoAuth(config.cognito) : createLocalAuth();
   const ai = createAiClient({ apiBase: config.apiBase, auth });
-  const sessions = createSessionSync(ai);
+  const identityKey = () => {
+    const info = auth.info();
+    return info.kind === 'user' && info.email ? `u:${info.email}` : 'guest';
+  };
+  const threads = createThreadStore(ai, safeStorage(), identityKey());
+
+  // Voice hook: the settings modal and the mute and voice prefs go through `speech` and `voiceHookFor` only.
   const speech = createSpeech();
+  const voice = voiceHookFor(speech);
+  const applySpeechPrefs = () => {
+    const p = prefs.get();
+    speech.setMuted(p.muted);
+    speech.setVoice(p.voice);
+  };
+  applySpeechPrefs();
 
   const targets = (t: LookTarget): Vector3 | null => {
     if (t === 'board') return scene.board.center;
@@ -33,54 +69,157 @@ export function startApp(scene: ClassroomScene, parent: HTMLElement = document.b
   const teacher = createTeacherController({ teacher: scene.teacher, zones: scene.zones, targets });
   const offFrame = scene.onFrame((f) => teacher.update(f));
 
-  const director = createDirector({ scene, teacher, speech, ai, sessions });
-
-  const hud = createHud(parent, {
-    onStart: (topic) => director.start(topic),
-    onPause: () => director.pause(),
-    onContinue: () => director.resume(),
-    onStop: () => director.stop(),
-    onAsk: (q) => director.ask(q),
-    onClearTarget: () => director.clearTarget(),
-    onCamera: (preset) => {
-      void scene.cameraDirector.go(preset).then(render);
-      render();
-    },
-    auth: config.cognito
-      ? {
-          signIn: async (email, password) => {
-            await auth.signIn(email, password);
-            render();
-          },
-          signUp: (email, password) => auth.signUp(email, password),
-          confirm: (email, code) => auth.confirmSignUp(email, code),
-          signOut: () => {
-            auth.signOut();
-            render();
-          },
-        }
-      : undefined,
+  // Lighting moods: the scene rig knows emotion tints only, so the exposure is eased here to make a mood readable.
+  let exposureTarget = scene.renderer.toneMappingExposure;
+  const offLight = scene.onFrame(({ dt }) => {
+    const r = scene.renderer;
+    if (r.toneMappingExposure !== exposureTarget) r.toneMappingExposure = easeExposure(r.toneMappingExposure, exposureTarget, dt);
   });
 
-  function render() {
-    hud.render(director.get(), auth.info(), scene.cameraDirector.preset);
+  // Camera: Auto lets the director choose, every other mode holds one camera until Auto is picked again.
+  let mode: CameraMode = { kind: 'auto' };
+  const showMode = (next: CameraMode) => {
+    mode = next;
+    stage.setMode(next);
+  };
+  const holdCamera = (next: CameraMode) => {
+    showMode(next);
+    const preset = presetFor(next);
+    if (preset) void scene.cameraDirector.go(preset);
+    else director.reframe();
+  };
+  showMode(mode);
+
+  let chat!: ReturnType<typeof createChatSession>;
+  const director = createDirector({
+    scene,
+    teacher,
+    speech,
+    ai,
+    // The chat session saves the whole thread, lesson included, so the director's own save just asks it to.
+    sessions: { save: async () => { chat.persist(); return 'remote'; } },
+    cameraAuto: () => mode.kind === 'auto',
+    speechRate: () => prefs.get().rate,
+    setLighting(moodName) {
+      const l = LIGHTING[moodName];
+      scene.setMood(l.tintFrom);
+      exposureTarget = l.exposure;
+    },
+    onCameraShot: (shot) => showMode(modeForShot(shot)),
+  });
+  chat = createChatSession({ director, ai, threads });
+
+  bridge.equipment = scene.equipment;
+  bridge.onTab = (tab) => holdCamera(modeForTab(tab));
+  bridge.onShot = (shot) => holdCamera(modeForShot(shot));
+  bridge.onReframe = () => {
+    const preset = presetFor(mode);
+    if (preset) void scene.cameraDirector.go(preset);
+    else director.reframe();
+  };
+  bridge.onSlide = (opener) => {
+    const slide = chat.get().slide;
+    if (slide) openSlide(shell.layers, opener, slide);
+  };
+
+  const chatUi = createChatUi(shell.chatHost, {
+    session: chat,
+    prefs,
+    listener: createListener(),
+    onNext: () => director.next(),
+    onStop: () => director.stop(),
+    onClearTarget: () => director.clearTarget(),
+  });
+
+  // Rail: a second press on the open item closes it.
+  const toggle = (id: string, open: () => void) => (shell.layers.currentId() === id ? shell.layers.close() : open());
+  shell.onBrand(() => chat.newChat());
+  shell.onRail((id, button) => {
+    switch (id) {
+      case 'chats':
+        return toggle(id, () => openChats(shell.layers, button, { threads, session: chat }));
+      case 'library':
+        return toggle(id, () => openLibrary(shell.layers, button, { start: (lesson, title) => director.startShowcase(lesson, title) }));
+      case 'equipment':
+        return toggle(id, () => openEquipment(shell.layers, button, scene.equipment));
+      case 'settings':
+        return toggle(id, () =>
+          openSettings(shell.layers, button, {
+            prefs,
+            voice,
+            checkBackend: async () => {
+              try {
+                const res = await fetch(`${config.apiBase}/health`, { cache: 'no-store', signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
+                return res.ok;
+              } catch {
+                return false;
+              }
+            },
+            lastProvider: () => {
+              const t = chat.get().telemetry;
+              return t.kind === 'ai' ? t.provider : undefined;
+            },
+          }),
+        );
+      case 'account':
+        return toggle(id, () =>
+          openAccount(
+            shell.layers,
+            button,
+            auth.info(),
+            config.cognito
+              ? {
+                  signIn: async (email, password) => { await auth.signIn(email, password); onAuth(); },
+                  signUp: (email, password) => auth.signUp(email, password),
+                  confirm: (email, code) => auth.confirmSignUp(email, code),
+                  signOut: () => { auth.signOut(); onAuth(); },
+                }
+              : undefined,
+          ),
+        );
+    }
+  });
+
+  function onAuth() {
+    const info = auth.info();
+    shell.setAvatar(initialsOf(info.kind === 'user' ? info.email : undefined), info.kind === 'user' && info.email ? `Account, ${info.email}` : 'Account, guest');
+    threads.setIdentity(identityKey());
   }
-  const offView = director.subscribe(render);
+  onAuth();
+
+  // Stage text: lesson title and the sentence being spoken.
+  function renderStage() {
+    const d = director.get();
+    const s = d.state;
+    const lessonTitle = 'lesson' in s ? s.lesson.title : s.phase === 'planning' ? s.topic : undefined;
+    stage.setView({ lessonTitle, subtitle: d.captionSentence, captionsOn: prefs.get().captions, hasSlide: !!chat.get().slide });
+  }
+  const offDirector = director.subscribe(renderStage);
+  const offChat = chat.subscribe(renderStage);
+  const offPrefs = prefs.subscribe(() => {
+    applySpeechPrefs();
+    renderStage();
+  });
 
   const offPick = scene.onPick((e) => {
     director.pick(e.nodeName);
-    hud.focusDoubt();
+    chatUi.focusComposer();
   });
 
   return {
     director,
     dispose() {
       offFrame();
+      offLight();
       offPick();
-      offView();
+      offDirector();
+      offChat();
+      offPrefs();
       director.dispose();
       teacher.dispose();
-      hud.dispose();
+      chatUi.dispose();
+      chat.dispose();
+      speech.dispose();
     },
   };
 }

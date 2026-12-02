@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CAMERA_SHOTS, ChatReplySchema, LIGHTING_MOODS } from '../lib/schema';
 import { afterAnswer, afterBeat, afterLesson, starterChips } from './suggestions';
 import { LIBRARY_SUBJECTS, libraryGroups, libraryLesson } from './library';
-import { isLessonRequest } from './request-kind';
+import { isLessonRequest, lessonTopic } from './request-kind';
 import { CHAT_OFFLINE_REPLY, localStarterReply, STARTERS } from './starters';
 import { LIGHTING, easeExposure } from './lighting-moods';
 import { EMOTIONS } from '../lib/schema';
@@ -80,6 +80,17 @@ describe('lesson request detection', () => {
     'treats "%s" as chat',
     (t) => expect(isLessonRequest(t)).toBe(false),
   );
+});
+
+describe('lesson topic', () => {
+  it('drops the request words and keeps the topic', () => {
+    expect(lessonTopic('Explain the water cycle')).toBe('the water cycle');
+    expect(lessonTopic('Can you please explain how rainbows form?')).toBe('how rainbows form');
+    expect(lessonTopic('Tell me about black holes')).toBe('black holes');
+    expect(lessonTopic('teach me about fractions')).toBe('fractions');
+    expect(lessonTopic('How does a microscope focus?')).toBe('How does a microscope focus?');
+    expect(lessonTopic('explain')).toBe('explain');
+  });
 });
 
 describe('follow-up chips', () => {

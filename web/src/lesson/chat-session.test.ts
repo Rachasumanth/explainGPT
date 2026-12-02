@@ -73,7 +73,7 @@ describe('routing a message', () => {
   it('starts a lesson straight away for lesson requests, without calling chat', () => {
     const t = setup();
     t.session.submit('Explain the water cycle');
-    expect(t.director.start).toHaveBeenCalledWith('Explain the water cycle');
+    expect(t.director.start).toHaveBeenCalledWith('the water cycle');
     expect(t.chat).not.toHaveBeenCalled();
     expect(t.session.get().messages[0]).toMatchObject({ role: 'student' });
     // The opener shows as the first paragraph of the teacher message.

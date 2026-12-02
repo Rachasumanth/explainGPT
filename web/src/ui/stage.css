@@ -1,0 +1,138 @@
+.stage-card {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  overflow: hidden;
+  border: 1px solid var(--hairline);
+}
+.stage-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px 10px;
+  padding: 10px 12px 10px 16px;
+}
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 3px rgba(109, 213, 140, 0.18); flex: none; }
+.live-dot.wait { background: var(--warning); box-shadow: 0 0 0 3px rgba(253, 214, 99, 0.18); }
+.live-dot.bad { background: var(--error); box-shadow: 0 0 0 3px rgba(242, 139, 130, 0.18); }
+.stage-title {
+  flex: 0 1 auto;
+  min-width: 96px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--raised);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.stage-title > span { overflow: hidden; text-overflow: ellipsis; flex: none; }
+.stage-title > .lesson { flex: 0 1 auto; min-width: 0; }
+.stage-title .sep { color: var(--text-2); padding: 0 6px; font-weight: 400; }
+.stage-title .lesson { font-weight: 500; color: var(--text-2); }
+.stage-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+
+.cam-tabs { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--r-pill); background: var(--raised); }
+.cam-tab {
+  height: 26px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background var(--t) var(--ease), color var(--t) var(--ease);
+}
+.cam-tab:hover { color: var(--text); }
+.cam-tab[aria-selected='true'] { background: var(--hover); color: var(--accent); }
+.shot-btn { height: 32px; padding: 0 10px 0 14px; font-size: 12.5px; color: var(--text-2); }
+.shot-btn.on { color: var(--accent); border-color: rgba(168, 199, 250, 0.3); }
+
+.stage-body { position: relative; flex: 1; min-height: 0; margin: 0 8px 8px; border-radius: 18px; overflow: hidden; background: #0b0c0d; }
+.stage-canvas { position: absolute; inset: 0; }
+.stage-canvas canvas { outline: none; }
+
+.controls-pill {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: rgba(27, 28, 29, 0.78);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--hairline);
+  animation: pop var(--t) var(--ease);
+}
+.controls-pill[hidden] { display: none; }
+.controls-pill button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.controls-pill button:hover { background: var(--hover); }
+.controls-pill button.on { background: rgba(168, 199, 250, 0.2); color: var(--accent); }
+
+.subtitle {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: min(86%, 720px);
+  padding: 8px 18px;
+  border-radius: 14px;
+  background: rgba(19, 19, 20, 0.82);
+  backdrop-filter: blur(10px);
+  font-size: 14.5px;
+  line-height: 1.45;
+  text-align: center;
+  pointer-events: none;
+  animation: pop var(--t) var(--ease);
+}
+.subtitle[hidden] { display: none; }
+
+.slide-btn { position: absolute; right: 12px; bottom: 12px; background: rgba(27, 28, 29, 0.78); backdrop-filter: blur(12px); }
+.slide-btn[hidden] { display: none; }
+
+.stage-note {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  color: var(--text-2);
+  background: #0b0c0d;
+  z-index: 1;
+}
+.stage-note[hidden] { display: none; }
+.stage-note.error { color: var(--error); }
+.stage-note .ico { margin: 0 auto 12px; }
+.spin { width: 28px; height: 28px; margin: 0 auto 14px; border-radius: 50%; border: 3px solid var(--hover); border-top-color: var(--accent); animation: turn 0.9s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+
+@media (max-width: 1279.98px) {
+  .stage-head { flex-wrap: wrap; }
+}
+@media (max-width: 1023.98px) {
+  .stage-head { padding: 8px 8px 8px 14px; gap: 6px 8px; }
+  .cam-tab { padding: 0 9px; }
+}

@@ -5,7 +5,7 @@ import type { AiClient } from '../ai/client';
 import { cleanTitle, newSessionId, type ThreadMeta, type ThreadStore } from '../ai/sessions';
 import type { ChatReply, Lesson, SessionBody, Slide } from '../lib/schema';
 import type { Director, DirectorView } from './director';
-import { isLessonRequest } from './request-kind';
+import { isLessonRequest, lessonTopic } from './request-kind';
 import { CHAT_OFFLINE_REPLY, localStarterReply } from './starters';
 import { statusFromFailure, statusFromLocal, statusFromMeta, type StatusInfo } from './status';
 import { afterAnswer, afterBeat, afterLesson, starterChips } from './suggestions';
@@ -318,7 +318,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     if (isLessonRequest(text)) {
       if (record) addStudent(text);
       chatChips = [];
-      director.start(text);
+      director.start(lessonTopic(text));
       persist();
       return;
     }

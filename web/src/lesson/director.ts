@@ -46,6 +46,10 @@ export interface DirectorDeps {
   cameraAuto?: () => boolean;
   /** Applies a lighting mood from a chat action. The app owns how it looks. */
   setLighting?: (mood: LightingMood) => void;
+  /** The student's speaking-rate setting, multiplied into every line. Default 1. */
+  speechRate?: () => number;
+  /** A chat reply moved the camera to a shot, so the stage can show it as held. */
+  onCameraShot?: (shot: CameraPreset) => void;
 }
 
 export interface Director {
@@ -63,6 +67,8 @@ export interface Director {
   next(): void;
   /** Play a lesson that is already built (the showcase library) without calling the AI. */
   startShowcase(lesson: Lesson, title: string): void;
+  /** Move the camera to the shot the lesson would use now. For going back to Auto and for Reframe. */
+  reframe(): void;
   /** Speak a chat reply and carry out its action. Not part of the lesson state machine. */
   playReply(reply: Pick<ChatReply, 'text' | 'action'>): void;
   dispose(): void;
@@ -147,14 +153,18 @@ export function createDirector(deps: DirectorDeps): Director {
   }
 
   /** Speak one line with lip sync. Resolves 'ended' or 'cancelled'. */
-  function say(text: string, rate: number, gesture: { gesture: Gesture; intensity: number } | null): Promise<'ended' | 'cancelled'> {
+  function say(text: string, rate: number, gesture: { gesture: Gesture; intensity: number } | null, emotion?: Emotion): Promise<'ended' | 'cancelled'> {
     caption = text;
     const sentences = splitSentences(text);
     captionSentence = sentences[0]?.text ?? text;
     publish();
-    const lip: LipSyncSession = createLipSync(text, rate);
+    // The lip sync estimate and the voice both run at the rate the student sees in Settings.
+    const effective = rate * (deps.speechRate?.() ?? 1);
+    const lip: LipSyncSession = createLipSync(text, effective);
     const line = speech.speak(text, {
-      rate,
+      rate: effective,
+      // The local voice maps the teacher's emotion to a speaking style, browser speech ignores it.
+      emotion,
       onStart: (t) => lip.start(t),
       onWord: (index, t) => {
         lip.onBoundary(index, t);
@@ -256,7 +266,7 @@ export function createDirector(deps: DirectorDeps): Director {
         if (id !== run) return;
       }
       teacher.lookAt(lookFor(t.facing));
-      const result = await say(beat.narration, beat.audio?.speakingRate ?? 1, { gesture: t.gesture, intensity: t.intensity });
+      const result = await say(beat.narration, beat.audio?.speakingRate ?? 1, { gesture: t.gesture, intensity: t.intensity }, t.emotion);
       if (result === 'ended' && id === run) dispatch({ type: 'beatEnded', playKey });
     } catch (err) {
       // A bug in staging must not freeze the lesson. Report the beat as done and move on.
@@ -287,7 +297,7 @@ export function createDirector(deps: DirectorDeps): Director {
     showSlide(opening.slide);
     teacher.lookAt('student');
     // Starts talking in the first frame, the plan call runs next to it.
-    const talk = say(opening.narration, 1, { gesture: 'open_welcome', intensity: 0.6 });
+    const talk = say(opening.narration, 1, { gesture: 'open_welcome', intensity: 0.6 }, 'warm_welcome');
     opener = talk.then(() => undefined).finally(() => {
       if (id === run) opener = null;
     });
@@ -343,7 +353,7 @@ export function createDirector(deps: DirectorDeps): Director {
     teacher.lookAt('student');
     if (answer.followUpSlide) showSlide(answer.followUpSlide);
     publish();
-    await say(answer.answer, 1, { gesture: answer.gesture, intensity: 0.6 });
+    await say(answer.answer, 1, { gesture: answer.gesture, intensity: 0.6 }, answer.emotion);
     // Nothing to dispatch: the student decides when to continue.
     if (id === run) publish();
   }
@@ -353,7 +363,7 @@ export function createDirector(deps: DirectorDeps): Director {
     teacher.setEmotion('happy');
     teacher.lookAt('student');
     save();
-    await say(`That is everything for ${s.lesson.title}. Type a new topic whenever you are ready.`, 1, { gesture: 'reassure', intensity: 0.5 });
+    await say(`That is everything for ${s.lesson.title}. Type a new topic whenever you are ready.`, 1, { gesture: 'reassure', intensity: 0.5 }, 'happy');
     if (id === run) publish();
   }
 
@@ -409,8 +419,11 @@ export function createDirector(deps: DirectorDeps): Director {
     void Promise.resolve(teacher.perform({ bodyQuery: a.bodyQuery, faceQuery: a.faceQuery, emotion: a.emotion, hold: a.hold })).catch(() => undefined);
     if (a.emotion) scene.setMood(a.emotion);
     if (a.lighting) deps.setLighting?.(a.lighting);
-    if (a.camera) void Promise.resolve(scene.cameraDirector.go(a.camera)).catch(() => undefined);
-    await say(reply.text, 1, null);
+    if (a.camera) {
+      deps.onCameraShot?.(a.camera);
+      void Promise.resolve(scene.cameraDirector.go(a.camera)).catch(() => undefined);
+    }
+    await say(reply.text, 1, null, a.emotion);
     if (id === run) publish();
   }
 
@@ -486,6 +499,13 @@ export function createDirector(deps: DirectorDeps): Director {
 
     playReply(reply) {
       void playReply(reply);
+    },
+
+    reframe() {
+      const s = state;
+      let zone: Zone = 'home';
+      if ('lesson' in s && 'beat' in s) zone = s.phase === 'answered' ? 'present_close' : (s.lesson.beats[s.beat]?.teacher.zone ?? 'home');
+      void Promise.resolve(scene.cameraDirector.go(CAMERA_FOR_ZONE[zone])).catch(() => undefined);
     },
 
     dispose() {

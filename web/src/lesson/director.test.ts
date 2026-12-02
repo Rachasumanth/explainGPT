@@ -416,4 +416,24 @@ describe('director: shell features', () => {
     expect(t.lines.at(-1)!.text).toBe('Plain reply.');
     expect(t.scene.cameraDirector.go).not.toHaveBeenCalled();
   });
+
+  it('hands the teacher emotion to the voice so the local engine can pick a style', async () => {
+    const t = setup();
+    await playing(t);
+    expect(t.lines[0]!.opts.emotion).toBe('warm_welcome');
+    expect(t.lines[1]!.opts.emotion).toBe(lesson.beats[0]!.teacher.emotion);
+  });
+
+  it('reframes to the camera of the current beat and reports a shot from a chat reply', async () => {
+    const onCameraShot = vi.fn();
+    const t = setup({ onCameraShot });
+    t.director.reframe();
+    expect(t.scene.cameraDirector.go).toHaveBeenLastCalledWith('wide');
+    await playing(t);
+    t.scene.cameraDirector.go.mockClear();
+    t.director.reframe();
+    expect(t.scene.cameraDirector.go).toHaveBeenCalledTimes(1);
+    t.director.playReply({ text: 'Closer.', action: { camera: 'hero_angle' } });
+    expect(onCameraShot).toHaveBeenCalledWith('hero_angle');
+  });
 });
