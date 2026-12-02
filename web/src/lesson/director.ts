@@ -1,17 +1,32 @@
 import type { AiClient } from '../ai/client';
 import type { SessionSync } from '../ai/sessions';
 import type { Speech, Speaking } from '../audio/speech';
-import type { Beat, ChatReply, DoubtAnswer, DoubtRequest, Emotion, Gesture, Lesson, LightingMood, SessionBody, Slide, Zone } from '../lib/schema';
+import { createCameraOperator, type CameraOperator } from '../director/camera-operator';
+import {
+  beatFromDirection,
+  directionFromOutline,
+  FILLER_LINES,
+  openerPlan,
+  placeholderBeat,
+  planFromAnswer,
+  planFromBeat,
+  type PlannedBeat,
+} from '../director/plan';
+import { createPerformer, type Performer, type PerformerScene } from '../director/performer';
+import { buildLine, type TimedLine } from '../director/timeline';
+import type { DirectorMeta, DoubtDirection } from '../ai/direction-api';
+import type { Line, Outline, Shot } from '../lib/direction';
+import { LESSON_MIN_BEATS, type Beat, type ChatReply, type DoubtAnswer, type DoubtRequest, type Emotion, type Lesson, type LightingMood, type SessionBody } from '../lib/schema';
 import type { CameraPreset, ClassroomScene } from '../scene/api';
 import type { LookTarget, TeacherController } from '../teacher/controller';
 import { createLipSync, type LipSyncSession } from '../teacher/lipsync';
 import { sentenceAt, splitSentences } from './captions';
 import { initialState, reduce, type LessonEvent, type LessonState } from './machine';
-import { SHOWCASE_LABEL, statusFromFailure, statusFromMeta, type StatusInfo } from './status';
+import { SHOWCASE_LABEL, statusFromFailure, statusFromMeta, statusFromMetas, type StatusInfo } from './status';
 import { matchTemplate, openerBeat } from './templates';
 
-/** The parts of the scene the director drives. Tests pass fakes. */
-export type DirectorScene = Pick<ClassroomScene, 'board' | 'equipment' | 'cameraDirector' | 'setMood'>;
+/** The parts of the scene the director drives. Tests pass fakes. `setLighting` arrives with the cinematic lighting work. */
+export type DirectorScene = Pick<ClassroomScene, 'board' | 'equipment' | 'cameraDirector' | 'setMood'> & Pick<PerformerScene, 'setLighting'>;
 
 export type DirectorTeacher = Pick<TeacherController, 'setEmotion' | 'gesture' | 'walkTo' | 'lookAt' | 'attachLip' | 'settle' | 'perform'>;
 
@@ -39,7 +54,7 @@ export interface DirectorDeps {
   scene: DirectorScene;
   teacher: DirectorTeacher;
   speech: Speech;
-  ai: Pick<AiClient, 'lesson' | 'doubt'>;
+  ai: Pick<AiClient, 'outline' | 'beat' | 'doubt'>;
   sessions: Pick<SessionSync, 'save'>;
   now?: () => number;
   /** False while the student holds the camera on a tab. The director then keeps its hands off the camera. Default: always auto. */
@@ -50,6 +65,8 @@ export interface DirectorDeps {
   speechRate?: () => number;
   /** A chat reply moved the camera to a shot, so the stage can show it as held. */
   onCameraShot?: (shot: CameraPreset) => void;
+  /** Monotonic milliseconds. Times the camera holds and the first word. Must be the clock the speech engine reports in. Default performance.now. */
+  clock?: () => number;
 }
 
 export interface Director {
@@ -74,25 +91,29 @@ export interface Director {
   dispose(): void;
 }
 
-const CAMERA_FOR_ZONE: Record<Zone, CameraPreset> = {
-  home: 'wide',
-  board_left: 'board',
-  board_center: 'board',
-  board_right: 'board',
-  table_left: 'table',
-  table_center: 'table',
-  table_right: 'table',
-  present_close: 'teacher_close',
-};
-
 const MAX_TURNS = 200;
 const HISTORY_TURNS = 6;
+const MAX_PARALLEL_BEATS = 3;
 
 const failureNotice = 'I could not reach my AI helpers for that one. You can ask again or continue the lesson.';
+
+/** A directed lesson in flight: the outline, and one promise per beat that resolves when its direction is known. */
+interface Session {
+  key: number;
+  topic: string;
+  outline: Outline;
+  outlineMeta: DirectorMeta;
+  beatMetas: Map<number, DirectorMeta>;
+  /** Beats whose call failed and were directed by rules instead. */
+  fallbacks: Array<{ provider: string; reason: string }>;
+  ready: Map<number, Promise<PlannedBeat>>;
+  resolve: Map<number, (p: PlannedBeat) => void>;
+}
 
 export function createDirector(deps: DirectorDeps): Director {
   const { scene, teacher, speech, ai } = deps;
   const now = deps.now ?? (() => Date.now());
+  const clock = deps.clock ?? (() => performance.now());
 
   let state: LessonState = initialState;
   let status: StatusInfo = { kind: 'none' };
@@ -107,10 +128,32 @@ export function createDirector(deps: DirectorDeps): Director {
   // Bumped whenever the running line (opener, beat, answer) is replaced, so stale awaits stop acting.
   let run = 0;
   let speaking: Speaking | null = null;
+  // Characters of the current beat's narration that come before the line being spoken.
+  let lineOffset = 0;
   let opener: Promise<void> | null = null;
   let disposed = false;
   // A lesson handed in by the library, picked up when its planning phase starts.
   let prefilled: { seq: number; lesson: Lesson } | undefined;
+
+  // Bumped for every new lesson and on stop, so beat calls of an old lesson drop their answers.
+  let lessonKey = 0;
+  let session: Session | null = null;
+  const plans = new Map<number, PlannedBeat>();
+  const answerDirections = new Map<number, DoubtDirection>();
+  // The camera opens with a two-shot once per lesson.
+  let shotOpened = false;
+  let requestAt: number | undefined;
+  let firstWordMs: number | undefined;
+  let fillerCount = 0;
+
+  const operator: CameraOperator = createCameraOperator({
+    go(shot: Shot, o) {
+      void Promise.resolve(scene.cameraDirector.go(shot, { durationMs: o.durationMs })).catch(() => undefined);
+      scene.cameraDirector.setHandheld?.(o.drift);
+    },
+    auto: () => deps.cameraAuto?.() !== false,
+  });
+  const performer: Performer = createPerformer({ scene, teacher, camera: operator, now: clock });
 
   function snapshot(): DirectorView {
     return { state, status, caption, captionSentence, target, notice, turns };
@@ -121,6 +164,18 @@ export function createDirector(deps: DirectorDeps): Director {
     for (const fn of listeners) fn(view);
   }
 
+  /** Every status goes through here so the time to first word stays on it when the numbers behind it change. */
+  function setStatus(info: StatusInfo) {
+    status = firstWordMs !== undefined && info.kind !== 'none' && info.kind !== 'pending' ? { ...info, firstWordMs } : info;
+  }
+
+  function markFirstWord() {
+    if (requestAt === undefined || firstWordMs !== undefined) return;
+    firstWordMs = Math.max(0, Math.round(clock() - requestAt));
+    setStatus(status);
+    publish();
+  }
+
   function pushTurn(role: Turn['role'], text: string) {
     turns = [...turns, { role, text: text.slice(0, 1000), at: now() }].slice(-MAX_TURNS);
   }
@@ -129,7 +184,8 @@ export function createDirector(deps: DirectorDeps): Director {
     if (state.phase === 'idle' || state.phase === 'planning') return;
     const body: SessionBody = {
       topic: state.topic.slice(0, 500),
-      lesson: state.lesson,
+      // The sessions API validates against the 4 beat minimum of the old lesson schema, a short outline would be refused.
+      lesson: state.lesson.beats.length >= LESSON_MIN_BEATS ? state.lesson : undefined,
       beatIndex: state.phase === 'finished' ? undefined : state.beat,
       turns: turns.map((t) => ({ ...t, text: t.text.slice(0, 4000) })),
     };
@@ -148,24 +204,29 @@ export function createDirector(deps: DirectorDeps): Director {
     run++;
     speaking?.cancel();
     speaking = null;
+    performer.cancel();
     teacher.attachLip(null);
     teacher.settle();
   }
 
-  /** Speak one line with lip sync. Resolves 'ended' or 'cancelled'. */
-  function say(text: string, rate: number, gesture: { gesture: Gesture; intensity: number } | null, emotion?: Emotion): Promise<'ended' | 'cancelled'> {
+  /** The characters of the beat spoken so far, over all its lines. */
+  const spokenNow = () => lineOffset + (speaking?.spokenChars() ?? 0);
+
+  /** Speak text with lip sync. `handle` carries the cues of a directed line. Resolves 'ended' or 'cancelled'. */
+  function speak(text: string, rate: number, emotion: Emotion | undefined, lip: LipSyncSession, handle?: { started(): void; stop(): void }, firstWord = false): Promise<'ended' | 'cancelled'> {
     caption = text;
     const sentences = splitSentences(text);
     captionSentence = sentences[0]?.text ?? text;
     publish();
-    // The lip sync estimate and the voice both run at the rate the student sees in Settings.
-    const effective = rate * (deps.speechRate?.() ?? 1);
-    const lip: LipSyncSession = createLipSync(text, effective);
     const line = speech.speak(text, {
-      rate: effective,
+      rate,
       // The local voice maps the teacher's emotion to a speaking style, browser speech ignores it.
       emotion,
-      onStart: (t) => lip.start(t),
+      onStart: (t) => {
+        lip.start(t);
+        handle?.started();
+        if (firstWord) markFirstWord();
+      },
       onWord: (index, t) => {
         lip.onBoundary(index, t);
         const s = sentenceAt(sentences, index);
@@ -178,8 +239,8 @@ export function createDirector(deps: DirectorDeps): Director {
     });
     speaking = line;
     teacher.attachLip(lip);
-    if (gesture) teacher.gesture(gesture.gesture, { intensity: gesture.intensity, timeline: lip.timeline });
     return line.done.then((r) => {
+      handle?.stop();
       if (speaking === line) {
         speaking = null;
         teacher.attachLip(null);
@@ -193,22 +254,28 @@ export function createDirector(deps: DirectorDeps): Director {
     });
   }
 
-  function showSlide(slide: Slide) {
-    void Promise.resolve(scene.board.show(slide)).catch(() => undefined);
+  /** A line without cues, for chat replies. */
+  function say(text: string, emotion?: Emotion): Promise<'ended' | 'cancelled'> {
+    const effective = deps.speechRate?.() ?? 1;
+    return speak(text, effective, emotion, createLipSync(text, effective));
   }
 
-  function stage(zone: Zone, emotion: Emotion) {
-    teacher.setEmotion(emotion);
-    scene.setMood(emotion);
-    if (deps.cameraAuto?.() === false) return;
-    void Promise.resolve(scene.cameraDirector.go(CAMERA_FOR_ZONE[zone])).catch(() => undefined);
+  /** A directed line: the performer runs its cues on the speech clock while the voice speaks it. */
+  function sayLine(line: Line, index: number, rate: number, cut: boolean, firstWord = false): Promise<'ended' | 'cancelled'> {
+    // The lip sync estimate and the voice both run at the rate the student sees in Settings.
+    const effective = rate * (deps.speechRate?.() ?? 1);
+    const timed: TimedLine = buildLine(line, index, effective);
+    const lip = createLipSync(timed.text, effective);
+    const handle = performer.beginLine(timed, { clock: () => lip.estimatedMs(clock()), cut, intensity: 0.6 });
+    return speak(timed.text, effective, line.emotion, lip, handle, firstWord);
   }
 
-  function lookFor(facing: string): LookTarget {
-    if (facing === 'equipment' && scene.equipment.current()) return 'equipment';
-    return facing === 'board' || facing === 'equipment' ? 'board' : 'student';
+  function fillerLine(): Line {
+    const text = FILLER_LINES[fillerCount++ % FILLER_LINES.length]!;
+    return { text, emotion: 'reassuring', gesture: 'idle', look: 'student', equipment: [] };
   }
 
+  /** Built-in beats name their equipment by query (an authored list, not a model pick). Directed beats use the object id of the plan. */
   async function setUpEquipment(beat: Beat, id: number) {
     const plan = beat.equipment;
     if (!plan) return;
@@ -244,6 +311,105 @@ export function createDirector(deps: DirectorDeps): Director {
     }
   }
 
+  // ---- directed lessons ---------------------------------------------------------------------------------------
+
+  const planFor = (lesson: Lesson, index: number): PlannedBeat | undefined => {
+    const known = plans.get(index);
+    if (known || session) return known;
+    const beat = lesson.beats[index];
+    if (!beat) return undefined;
+    const built = planFromBeat(beat);
+    plans.set(index, built);
+    return built;
+  };
+
+  function refreshStatus(s: Session) {
+    const first = s.beatMetas.get(0);
+    const all = [s.outlineMeta, ...[...s.beatMetas.values()]];
+    const info = statusFromMetas(first ? [s.outlineMeta, first] : [s.outlineMeta], all);
+    if (info.kind === 'ai' && s.fallbacks.length) info.fallbackFrom = [...info.fallbackFrom, ...s.fallbacks];
+    setStatus(info);
+  }
+
+  async function loadBeat(s: Session, index: number) {
+    const total = s.outline.beats.length;
+    let plan: PlannedBeat;
+    try {
+      const result = await ai.beat({ topic: s.topic.slice(0, 500), outline: s.outline, index });
+      if (s.key !== lessonKey || disposed) return;
+      if (result.ok) {
+        s.beatMetas.set(index, result.meta);
+        plan = { direction: result.direction, image: result.image };
+      } else {
+        const failure = statusFromFailure(result.error);
+        s.fallbacks.push({ provider: `beat ${index + 1}`, reason: failure.kind === 'offline' ? failure.reason : 'failed' });
+        plan = { direction: directionFromOutline(s.outline.beats[index]!, index, total) };
+      }
+    } catch {
+      if (s.key !== lessonKey || disposed) return;
+      s.fallbacks.push({ provider: `beat ${index + 1}`, reason: 'failed' });
+      plan = { direction: directionFromOutline(s.outline.beats[index]!, index, total) };
+    }
+    plans.set(index, plan);
+    s.resolve.get(index)?.(plan);
+    refreshStatus(s);
+    // A beat that arrives while the lesson runs replaces its placeholder. Before that, planReady picks it up.
+    if (state.phase !== 'idle' && state.phase !== 'planning') dispatch({ type: 'beatReady', index, beat: beatFromDirection(plan.direction, `b${index + 1}`) });
+    else publish();
+  }
+
+  /** Asks for the beats three at a time, beat 1 first (DS-2). Stops asking when the lesson is replaced or stopped. */
+  function fetchBeats(s: Session) {
+    const total = s.outline.beats.length;
+    let next = 0;
+    let active = 0;
+    const pump = () => {
+      while (active < MAX_PARALLEL_BEATS && next < total && s.key === lessonKey && !disposed) {
+        const index = next++;
+        active++;
+        void loadBeat(s, index).finally(() => {
+          active--;
+          pump();
+        });
+      }
+    };
+    pump();
+  }
+
+  function startSession(topic: string, outline: Outline, meta: DirectorMeta): Session {
+    const s: Session = { key: lessonKey, topic, outline, outlineMeta: meta, beatMetas: new Map(), fallbacks: [], ready: new Map(), resolve: new Map() };
+    outline.beats.forEach((_, i) => {
+      s.ready.set(i, new Promise<PlannedBeat>((r) => s.resolve.set(i, r)));
+    });
+    return s;
+  }
+
+  function lessonOf(s: Session): Lesson {
+    return {
+      title: s.outline.title,
+      summary: s.outline.summary,
+      beats: s.outline.beats.map((ob, i) => {
+        const p = plans.get(i);
+        return p ? beatFromDirection(p.direction, `b${i + 1}`) : placeholderBeat(ob, `b${i + 1}`);
+      }),
+    };
+  }
+
+  /** Beat `index` has no direction yet. A short line keeps the teacher talking to the student until it lands (DS-16). */
+  async function waitForPlan(index: number, id: number): Promise<PlannedBeat | undefined> {
+    const s = session;
+    if (!s) return undefined;
+    teacher.lookAt('student');
+    if (!plans.has(index)) {
+      const spoke = await sayLine(fillerLine(), 0, 1, false);
+      if (spoke !== 'ended' || id !== run) return undefined;
+    }
+    const plan = plans.get(index) ?? (await s.ready.get(index));
+    return id === run ? plan : undefined;
+  }
+
+  // ---- playing --------------------------------------------------------------------------------------------------
+
   async function playBeat(lesson: Lesson, index: number, playKey: number) {
     const id = ++run;
     const beat = lesson.beats[index];
@@ -254,20 +420,23 @@ export function createDirector(deps: DirectorDeps): Director {
         await opener;
         if (id !== run) return;
       }
+      const plan = planFor(lesson, index) ?? (await waitForPlan(index, id));
+      if (!plan || id !== run) return;
       notice = undefined;
-      const t = beat.teacher;
-      stage(t.zone, t.emotion);
-      showSlide(beat.slide);
-      void setUpEquipment(beat, id);
-      const walked = teacher.walkTo(t.zone);
+      performer.beginBeat(plan, { first: !shotOpened });
+      shotOpened = true;
+      if (plan.legacy) void setUpEquipment(plan.legacy, id);
       publish();
-      if (!(await walked) || id !== run) {
-        // Walk replaced by a newer one only when this beat was cancelled.
-        if (id !== run) return;
+      const rate = plan.legacy?.audio?.speakingRate ?? 1;
+      lineOffset = 0;
+      const lines = plan.direction.lines;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i]!;
+        const result = await sayLine(line, i, rate, i === 0, index === 0 && i === 0);
+        if (result !== 'ended' || id !== run) return;
+        lineOffset += line.text.length + 1;
       }
-      teacher.lookAt(lookFor(t.facing));
-      const result = await say(beat.narration, beat.audio?.speakingRate ?? 1, { gesture: t.gesture, intensity: t.intensity }, t.emotion);
-      if (result === 'ended' && id === run) dispatch({ type: 'beatEnded', playKey });
+      if (id === run) dispatch({ type: 'beatEnded', playKey });
     } catch (err) {
       // A bug in staging must not freeze the lesson. Report the beat as done and move on.
       console.warn('beat failed', err instanceof Error ? err.name : 'error');
@@ -275,95 +444,130 @@ export function createDirector(deps: DirectorDeps): Director {
     }
   }
 
+  function beginLesson() {
+    lessonKey++;
+    session = null;
+    plans.clear();
+    answerDirections.clear();
+    shotOpened = false;
+    operator.reset();
+  }
+
   async function planLesson(topic: string, seq: number) {
     cancelRun();
     const id = run;
+    beginLesson();
+    const key = lessonKey;
     const ready = prefilled?.seq === seq ? prefilled.lesson : undefined;
     prefilled = undefined;
+    const stale = () => disposed || state.phase !== 'planning' || state.seq !== seq || key !== lessonKey;
     if (ready) {
-      status = { kind: 'local', label: SHOWCASE_LABEL, reason: 'built-in lesson, no AI call' };
+      setStatus({ kind: 'local', label: SHOWCASE_LABEL, reason: 'built-in lesson, no AI call' });
       notice = undefined;
       caption = '';
       captionSentence = '';
       await Promise.resolve();
-      if (disposed || state.phase !== 'planning' || state.seq !== seq) return;
+      if (stale()) return;
       dispatch({ type: 'planReady', seq, lesson: ready, source: 'template' });
       return;
     }
-    status = { kind: 'pending', what: 'lesson' };
+    setStatus({ kind: 'pending', what: 'lesson' });
     notice = undefined;
-    const opening = openerBeat(topic);
-    stage('home', 'warm_welcome');
-    showSlide(opening.slide);
-    teacher.lookAt('student');
-    // Starts talking in the first frame, the plan call runs next to it.
-    const talk = say(opening.narration, 1, { gesture: 'open_welcome', intensity: 0.6 }, 'warm_welcome');
-    opener = talk.then(() => undefined).finally(() => {
+    // Starts talking in the first frame, the outline call runs next to it.
+    const opening = openerPlan(openerBeat(topic));
+    try {
+      performer.beginBeat(opening, { first: true });
+    } catch {
+      // The opener is spoken even if the board or the lighting fails.
+    }
+    shotOpened = true;
+    const talk = sayLine(opening.direction.lines[0]!, 0, 1, true).then(async (r) => {
+      // If beat 1 is still being directed when the opener ends, a short line keeps her talking (DS-16).
+      if (r === 'ended' && id === run && !stale() && !plans.has(0)) await sayLine(fillerLine(), 0, 1, false);
+    });
+    opener = talk.finally(() => {
       if (id === run) opener = null;
     });
     publish();
 
-    const result = await ai.lesson(topic);
+    const result = await ai.outline(topic);
     // A newer topic or a stop while the call was in flight makes this answer stale.
-    if (disposed || state.phase !== 'planning' || state.seq !== seq) return;
-    if (result.ok) {
-      status = statusFromMeta(result.meta);
-      dispatch({ type: 'planReady', seq, lesson: result.lesson, source: 'ai' });
-    } else {
+    if (stale()) return;
+    if (!result.ok) {
       // Never freeze on a failed AI call: fall back to the built-in lesson and say so.
-      status = statusFromFailure(result.error);
+      setStatus(statusFromFailure(result.error));
       dispatch({ type: 'planReady', seq, lesson: matchTemplate(topic).lesson, source: 'template' });
+      publish();
+      return;
     }
+    const s = startSession(topic, result.outline, result.meta);
+    session = s;
+    setStatus(statusFromMetas([result.meta], [result.meta]));
+    publish();
+    fetchBeats(s);
+    // Beat 1 starts as soon as its own direction is here, the rest follow while it plays (DS-2).
+    await s.ready.get(0);
+    if (stale()) return;
+    refreshStatus(s);
+    dispatch({ type: 'planReady', seq, lesson: lessonOf(s), source: 'ai' });
     publish();
   }
 
   async function answerDoubt(s: Extract<LessonState, { phase: 'answering' }>) {
     const beat = s.lesson.beats[s.beat]!;
-    status = { kind: 'pending', what: 'doubt' };
+    setStatus({ kind: 'pending', what: 'doubt' });
     teacher.setEmotion('pondering');
     publish();
-    const req: DoubtRequest = {
+    const req: DoubtRequest & { objectId?: string } = {
       question: s.question.slice(0, 4000),
       topic: s.topic.slice(0, 500),
       lessonTitle: s.lesson.title.slice(0, 100),
       beat: { index: s.beat, title: beat.title.slice(0, 100), narration: beat.narration.slice(0, 1500) },
       spokenChars: Math.min(s.spokenChars, beat.narration.length),
       target: s.target,
+      objectId: scene.equipment.current('primary')?.entry.id,
       // The question just asked is sent separately, so the history stops before it.
       history: turns.slice(0, -1).slice(-HISTORY_TURNS).map((t) => ({ role: t.role, text: t.text.slice(0, 1000) })),
     };
     const result = await ai.doubt(req);
     if (disposed || state.phase !== 'answering' || state.seq !== s.seq) return;
     if (result.ok) {
-      status = statusFromMeta(result.meta);
+      setStatus(statusFromMeta(result.meta));
+      if (result.direction) answerDirections.set(s.seq, result.direction);
       dispatch({ type: 'answerReady', seq: s.seq, answer: result.answer });
     } else {
-      status = statusFromFailure(result.error);
+      setStatus(statusFromFailure(result.error));
       notice = failureNotice;
       dispatch({ type: 'answerFailed', seq: s.seq, message: failureNotice });
     }
     publish();
   }
 
-  async function playAnswer(answer: DoubtAnswer) {
+  async function playAnswer(answer: DoubtAnswer, seq: number) {
     const id = ++run;
     pushTurn('teacher', answer.answer);
     save();
-    stage('present_close', answer.emotion);
-    teacher.lookAt('student');
-    if (answer.followUpSlide) showSlide(answer.followUpSlide);
+    const plan = planFromAnswer(answer, answerDirections.get(seq));
+    answerDirections.delete(seq);
+    performer.beginBeat(plan, { first: false });
     publish();
-    await say(answer.answer, 1, { gesture: answer.gesture, intensity: 0.6 }, answer.emotion);
+    lineOffset = 0;
+    for (let i = 0; i < plan.direction.lines.length; i++) {
+      const line = plan.direction.lines[i]!;
+      const result = await sayLine(line, i, 1, false);
+      if (result !== 'ended' || id !== run) return;
+      lineOffset += line.text.length + 1;
+    }
     // Nothing to dispatch: the student decides when to continue.
     if (id === run) publish();
   }
 
   async function finish(s: Extract<LessonState, { phase: 'finished' }>) {
     const id = ++run;
-    teacher.setEmotion('happy');
-    teacher.lookAt('student');
     save();
-    await say(`That is everything for ${s.lesson.title}. Type a new topic whenever you are ready.`, 1, { gesture: 'reassure', intensity: 0.5 }, 'happy');
+    const text = `That is everything for ${s.lesson.title}. Type a new topic whenever you are ready.`;
+    lineOffset = 0;
+    await sayLine({ text, emotion: 'happy', gesture: 'reassure', look: 'student', equipment: [] }, 0, 1, false);
     if (id === run) publish();
   }
 
@@ -376,7 +580,10 @@ export function createDirector(deps: DirectorDeps): Director {
 
     switch (next.phase) {
       case 'idle':
-        status = { kind: 'none' };
+        // Late beat answers of the stopped lesson are dropped.
+        lessonKey++;
+        session = null;
+        setStatus({ kind: 'none' });
         notice = next.error;
         caption = '';
         captionSentence = '';
@@ -401,7 +608,7 @@ export function createDirector(deps: DirectorDeps): Director {
         void answerDoubt(next);
         return;
       case 'answered':
-        void playAnswer(next.answer);
+        void playAnswer(next.answer, next.seq);
         return;
       case 'finished':
         void finish(next);
@@ -423,19 +630,19 @@ export function createDirector(deps: DirectorDeps): Director {
       deps.onCameraShot?.(a.camera);
       void Promise.resolve(scene.cameraDirector.go(a.camera)).catch(() => undefined);
     }
-    await say(reply.text, 1, null, a.emotion);
+    await say(reply.text, a.emotion);
     if (id === run) publish();
   }
 
   function pause() {
     if (state.phase !== 'playing') return;
-    dispatch({ type: 'pause', spokenChars: speaking?.spokenChars() ?? 0 });
+    dispatch({ type: 'pause', spokenChars: spokenNow() });
   }
 
   function ask(question: string) {
     const q = question.trim();
     if (!q) return;
-    const event: LessonEvent = { type: 'ask', question: q, target, spokenChars: speaking?.spokenChars() ?? 0 };
+    const event: LessonEvent = { type: 'ask', question: q, target, spokenChars: spokenNow() };
     // Record the turn first so the request built by the transition sees it as the latest message.
     if (reduce(state, event) === state) return;
     pushTurn('student', q);
@@ -451,6 +658,14 @@ export function createDirector(deps: DirectorDeps): Director {
     else publish();
   }
 
+  function begin(topic: string) {
+    target = undefined;
+    turns = [];
+    requestAt = clock();
+    firstWordMs = undefined;
+    dispatch({ type: 'start', topic });
+  }
+
   return {
     get: () => view,
 
@@ -461,9 +676,7 @@ export function createDirector(deps: DirectorDeps): Director {
     },
 
     start(topic) {
-      target = undefined;
-      turns = [];
-      dispatch({ type: 'start', topic });
+      begin(topic);
     },
 
     pause,
@@ -490,11 +703,9 @@ export function createDirector(deps: DirectorDeps): Director {
     },
 
     startShowcase(lesson, title) {
-      target = undefined;
-      turns = [];
       const seq = state.seq + 1;
       prefilled = { seq, lesson };
-      dispatch({ type: 'start', topic: title });
+      begin(title);
     },
 
     playReply(reply) {
@@ -502,14 +713,12 @@ export function createDirector(deps: DirectorDeps): Director {
     },
 
     reframe() {
-      const s = state;
-      let zone: Zone = 'home';
-      if ('lesson' in s && 'beat' in s) zone = s.phase === 'answered' ? 'present_close' : (s.lesson.beats[s.beat]?.teacher.zone ?? 'home');
-      void Promise.resolve(scene.cameraDirector.go(CAMERA_FOR_ZONE[zone])).catch(() => undefined);
+      operator.reframe(clock());
     },
 
     dispose() {
       disposed = true;
+      lessonKey++;
       cancelRun();
       listeners.clear();
     },

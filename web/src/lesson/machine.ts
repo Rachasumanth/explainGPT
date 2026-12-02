@@ -1,4 +1,4 @@
-import type { DoubtAnswer, Lesson } from '../lib/schema';
+import type { Beat, DoubtAnswer, Lesson } from '../lib/schema';
 
 export type LessonSource = 'ai' | 'template';
 
@@ -26,6 +26,8 @@ export type LessonEvent =
   | { type: 'start'; topic: string }
   | { type: 'planReady'; seq: number; lesson: Lesson; source: LessonSource }
   | { type: 'planFailed'; seq: number; message: string }
+  // A beat of a directed lesson arrived after the lesson started. It replaces the placeholder at `index`.
+  | { type: 'beatReady'; index: number; beat: Beat }
   | { type: 'beatEnded'; playKey: number }
   | { type: 'pause'; spokenChars: number }
   | { type: 'ask'; question: string; target?: string; spokenChars?: number }
@@ -63,6 +65,12 @@ export function reduce(state: LessonState, event: LessonEvent): LessonState {
     case 'planFailed':
       if (state.phase !== 'planning' || event.seq !== state.seq) return state;
       return { phase: 'idle', seq: state.seq, error: event.message };
+
+    case 'beatReady': {
+      if (!('lesson' in state) || event.index < 0 || event.index >= state.lesson.beats.length) return state;
+      const beats = state.lesson.beats.map((b, i) => (i === event.index ? event.beat : b));
+      return { ...state, lesson: { ...state.lesson, beats } };
+    }
 
     case 'beatEnded': {
       if (state.phase !== 'playing' || event.playKey !== state.playKey) return state;

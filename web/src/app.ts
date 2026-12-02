@@ -63,6 +63,7 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
   const targets = (t: LookTarget): Vector3 | null => {
     if (t === 'board') return scene.board.center;
     if (t === 'equipment') return scene.equipment.worldPosition({ slot: 'primary' });
+    if (t === 'camera') return scene.camera.position.clone();
     const s = scene.anchors.student;
     return new Vector3(s.x, Math.max(s.y, STUDENT_EYE_HEIGHT), s.z);
   };
@@ -84,6 +85,8 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
   };
   const holdCamera = (next: CameraMode) => {
     showMode(next);
+    // Handheld drift belongs to the director's close shots, not to a camera the student chose.
+    scene.cameraDirector.setHandheld?.(false);
     const preset = presetFor(next);
     if (preset) void scene.cameraDirector.go(preset);
     else director.reframe();

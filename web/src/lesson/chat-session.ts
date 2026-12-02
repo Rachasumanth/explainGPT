@@ -3,7 +3,7 @@
 // touches the scene, so it can be tested with a fake director.
 import type { AiClient } from '../ai/client';
 import { cleanTitle, newSessionId, type ThreadMeta, type ThreadStore } from '../ai/sessions';
-import type { ChatReply, Lesson, SessionBody, Slide } from '../lib/schema';
+import { LESSON_MIN_BEATS, type ChatReply, type Lesson, type SessionBody, type Slide } from '../lib/schema';
 import type { Director, DirectorView } from './director';
 import { isLessonRequest, lessonTopic } from './request-kind';
 import { CHAT_OFFLINE_REPLY, localStarterReply } from './starters';
@@ -204,7 +204,8 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     const s = d.state;
     const body: SessionBody = {
       topic: title ?? cleanTitle('lesson' in s ? s.lesson.title : 'New chat'),
-      lesson: 'lesson' in s ? s.lesson : undefined,
+      // A directed lesson can have 3 beats, which the sessions API (4 beat minimum) would refuse as a whole.
+      lesson: 'lesson' in s && s.lesson.beats.length >= LESSON_MIN_BEATS ? s.lesson : undefined,
       beatIndex: s.phase === 'finished' || !('beat' in s) ? undefined : s.beat,
       turns: saved.map((m) => ({ role: m.role, text: m.paragraphs.join('\n\n').slice(0, 4000), at: Math.max(0, Math.floor(m.at)) })).slice(-200),
     };

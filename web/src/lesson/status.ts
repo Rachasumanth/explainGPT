@@ -18,10 +18,12 @@ export type StatusInfo =
       totalTokens?: number;
       /** Providers that failed before this one answered. Empty means no fallback happened. */
       fallbackFrom: FallbackStep[];
+      /** Milliseconds from the student's request to the first word of the first beat (DS-17). */
+      firstWordMs?: number;
     }
-  | { kind: 'offline'; label: typeof OFFLINE_LABEL; reason: string; fallbackFrom: FallbackStep[] }
+  | { kind: 'offline'; label: typeof OFFLINE_LABEL; reason: string; fallbackFrom: FallbackStep[]; firstWordMs?: number }
   // A chat reply written into the app for the starter cards, used when /api/chat cannot be reached.
-  | { kind: 'local'; label: typeof LOCAL_LABEL | typeof SHOWCASE_LABEL; reason: string };
+  | { kind: 'local'; label: typeof LOCAL_LABEL | typeof SHOWCASE_LABEL; reason: string; firstWordMs?: number };
 
 export const LOCAL_LABEL = 'built-in reply';
 export const SHOWCASE_LABEL = 'showcase lesson';
@@ -36,6 +38,26 @@ export function statusFromMeta(meta: ResponseMeta): StatusInfo {
     latencyMs: meta.latencyMs,
     totalTokens: total,
     fallbackFrom: meta.fallbackFrom,
+  };
+}
+
+/**
+ * One status for a directed lesson, which makes several calls. `path` are the calls the student waited for (the outline
+ * and the first beat), they give the latency. `all` are every call so far, they give the providers and the tokens.
+ */
+export function statusFromMetas(path: readonly ResponseMeta[], all: readonly ResponseMeta[]): StatusInfo {
+  const last = path[path.length - 1] ?? all[all.length - 1];
+  if (!last) return { kind: 'none' };
+  const providers = [...new Set(all.map((m) => m.provider))];
+  const tokens = all.map((m) => statusFromMeta(m)).map((s) => (s.kind === 'ai' ? s.totalTokens : undefined));
+  const known = tokens.filter((t): t is number => t !== undefined);
+  return {
+    kind: 'ai',
+    provider: providers.join('+'),
+    model: last.model,
+    latencyMs: path.reduce((n, m) => n + m.latencyMs, 0),
+    totalTokens: known.length ? known.reduce((a, b) => a + b, 0) : undefined,
+    fallbackFrom: all.flatMap((m) => m.fallbackFrom),
   };
 }
 

@@ -183,3 +183,23 @@ describe('skipping to the next beat', () => {
     expect(reduce(answering, { type: 'next' })).toBe(answering);
   });
 });
+
+describe('beatReady', () => {
+  it('replaces one beat of a running lesson and changes nothing else', () => {
+    const s = playing(4);
+    const beat = { ...(s as { lesson: Lesson }).lesson.beats[2]!, title: 'Replaced' };
+    const next = reduce(s, { type: 'beatReady', index: 2, beat });
+    expect(next).toMatchObject({ phase: 'playing', beat: 0, playKey: (s as { playKey: number }).playKey });
+    expect((next as { lesson: Lesson }).lesson.beats[2]!.title).toBe('Replaced');
+    expect((next as { lesson: Lesson }).lesson.beats[1]).toBe((s as { lesson: Lesson }).lesson.beats[1]);
+  });
+
+  it('works while paused and ignores an index outside the lesson or a state without a lesson', () => {
+    const paused = reduce(playing(4), { type: 'pause', spokenChars: 5 });
+    const beat = (paused as { lesson: Lesson }).lesson.beats[0]!;
+    expect(reduce(paused, { type: 'beatReady', index: 1, beat }).phase).toBe('paused');
+    expect(reduce(paused, { type: 'beatReady', index: 9, beat })).toBe(paused);
+    expect(reduce(paused, { type: 'beatReady', index: -1, beat })).toBe(paused);
+    expect(reduce(initialState, { type: 'beatReady', index: 0, beat })).toBe(initialState);
+  });
+});

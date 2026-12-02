@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { StatusInfo } from '../lesson/status';
 import { statusFromFailure, statusFromLocal, statusFromMeta } from '../lesson/status';
 import { formatStatus, formatTelemetry, statusTone } from './status-format';
 
@@ -48,6 +49,12 @@ describe('telemetry line', () => {
   it('names the providers that failed before the answer', () => {
     const s = statusFromMeta({ ...meta, provider: 'google', fallbackFrom: [{ provider: 'groq', reason: 'http 429' }] });
     expect(formatTelemetry(s)).toBe('google | 842ms | 1204 tok | fallback from groq');
+  });
+
+  it('adds the time to the first word when it is known', () => {
+    const s = { ...(statusFromMeta({ ...meta, latencyMs: 2334, usage: { totalTokens: 1953 } }) as Extract<StatusInfo, { kind: 'ai' }>), firstWordMs: 3240 };
+    expect(formatTelemetry(s)).toBe('groq | 2334ms | 1953 tok | no fallback | first word 3.2s');
+    expect(formatTelemetry({ ...(statusFromFailure({ kind: 'network', message: 'x' }) as Extract<StatusInfo, { kind: 'offline' }>), firstWordMs: 900 })).toBe('offline template | the AI service could not be reached | first word 0.9s');
   });
 
   it('says honestly when nothing from the AI is on screen', () => {
