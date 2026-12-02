@@ -13,7 +13,7 @@ export async function build(b) {
   const { G } = b;
   const truck = b.group('pivot_truck', b.root, {});
   const blue = b.std('#2f6fd1', { rough: 0.45, coat: 0.3, name: 'cab_paint' });
-  const white = b.std('#b9c1cb', { rough: 0.7, double: true, name: 'cargo_panel' });
+  const white = b.std('#8497ad', { rough: 0.7, double: true, name: 'cargo_panel' });
   const ch = b.part('chassis', truck, { label: 'Chassis', info: 'The ladder frame, two long steel beams joined by cross bars, that carries the engine, the cab, the box and the axles. Everything bolts to it, and it has to be strong enough to carry several tonnes.' });
   b.add(ch, G.rbox(7.2, 0.3, 1.1, 0.06), b.std('#2a2d31', { rough: 0.7, name: 'chassis' }), { p: [0, 0.95, 0] });
   b.add(ch, G.rbox(0.3, 0.3, 2.2, 0.06), b.std('#2a2d31', { rough: 0.7, name: 'bumper' }), { p: [3.75, 0.9, 0] });
@@ -29,6 +29,7 @@ export async function build(b) {
 
   const cb = b.part('cargo_box', truck, { label: 'Cargo box', info: 'A large box made of light panels, open at the back. It keeps the load dry and safe and can be loaded from the back, or at a loading dock. A box this size holds about 30 cubic metres, which is about 4 tonnes of goods.' });
   const wall = (w, h, d, p) => G.box(w, h, d).translate(...p);
+  b.add(cb, G.merge([-1, 1].map((s) => G.box(4.6, 0.32, 0.04).translate(-1.0, 1.75, s * 1.245))), b.std('#d6453d', { rough: 0.6, name: 'cargo_stripe' }));
   b.add(cb, G.merge([wall(4.8, 0.14, 2.4, [-1.0, 1.18, 0]), wall(4.8, 0.14, 2.4, [-1.0, 3.5, 0]), wall(0.12, 2.3, 2.4, [1.4, 2.34, 0]), wall(4.8, 2.3, 0.12, [-1.0, 2.34, 1.2]), wall(4.8, 2.3, 0.12, [-1.0, 2.34, -1.2])]), white);
   b.add(cb, G.merge([wall(4.82, 0.3, 2.42, [-1.0, 2.0, 0]), wall(4.82, 0.12, 2.42, [-1.0, 2.9, 0])]), b.std('#2f6fd1', { rough: 0.5, name: 'cargo_stripe' }));
   const cg = b.part('cargo', truck, { label: 'Crates', info: 'Boxes of goods stacked on the floor, held in place by straps and the walls. The heavy ones go at the bottom and in front, over the axles, so the truck does not tip or skid.' });

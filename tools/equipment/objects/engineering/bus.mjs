@@ -14,15 +14,15 @@ const FLOOR = 0.62;
 export async function build(b) {
   const { G } = b;
   const bus = b.group('pivot_bus', b.root, {});
-  const red = b.std('#c9362e', { rough: 0.45, coat: 0.3, name: 'bus_paint' });
+  const red = b.std('#a82a24', { rough: 0.45, coat: 0.3, name: 'bus_paint' });
   const glass = b.std('#a8d0ea', { alpha: 0.38, rough: 0.1, double: true, name: 'bus_glass' });
   const body = b.part('body_shell', bus, { label: 'Body', info: 'The body is a box made of steel or aluminium panels over a frame, and is built so that it stays stiff when it is full of people. The roof, the floor and the sides are all part of the frame, and the wide windows are possible since the frame is strong.' });
   b.add(body, G.rbox(11.5, 2.9, 2.5, 0.32, 4), red, { p: [0, 0.5 + 1.45, 0] });
-  b.add(body, G.rbox(11.54, 0.18, 2.54, 0.05), b.std('#d6d2c8', { rough: 0.55, name: 'bus_stripe' }), { p: [0, 1.25, 0] });
+  b.add(body, G.rbox(11.54, 0.18, 2.54, 0.05), b.std('#d9b43a', { rough: 0.55, name: 'bus_stripe' }), { p: [0, 1.25, 0] });
   b.add(body, G.rbox(0.3, 0.35, 2.4, 0.08), b.std('#2a2d31', { rough: 0.7, name: 'bumper' }), { p: [5.8, 0.75, 0] });
   b.add(body, G.rbox(0.3, 0.35, 2.4, 0.08), b.std('#2a2d31', { rough: 0.7, name: 'bumper' }), { p: [-5.8, 0.75, 0] });
   const ru = b.part('roof_unit', bus, { label: 'Roof unit', info: 'A box on the roof that holds the air conditioning, or the batteries of an electric bus. It is put on the roof to leave room for the passengers below.' });
-  b.add(ru, G.rbox(3, 0.35, 1.7, 0.1), b.std('#d8d8d4', { rough: 0.6, name: 'roof_unit' }), { p: [-1.5, 3.55, 0] });
+  b.add(ru, G.rbox(3, 0.35, 1.7, 0.1), b.std('#8f969d', { rough: 0.6, name: 'roof_unit' }), { p: [-1.5, 3.55, 0] });
   const wn = b.part('windows', bus, { label: 'Windows', info: 'Big panes of toughened glass, which breaks into small blunt pieces. Windows on both sides let passengers see out, and a few can be pushed open for air. The windscreen is curved and wipes clean with two big wipers.' });
   const panes = [];
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) if (!(s > 0 && i >= 5 && i < 7)) panes.push(G.rbox(1.0, 1.0, 0.05, 0.08, 1).translate(-4.6 + i * 1.18, 2.55, s * 1.26));

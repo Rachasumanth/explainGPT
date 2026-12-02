@@ -46,7 +46,14 @@ export async function build(b) {
   b.add(bd, G.extrudeB([[0, 0.05], [0.18, 0.1], [0.28, 0.5], [0.05, 1.1], [-0.4, 1.35], [-0.45, 1.25], [-0.1, 1.05], [0.1, 0.55]], 3.4, { bevel: 0.03 }), yellow, { p: [3.25, 0.2, 0] });
   b.add(bd, G.box(0.1, 0.12, 3.4), b.std('#cfd3d8', { metal: 0.6, rough: 0.5, name: 'cutting_edge' }), { p: [3.4, 0.2, 0] });
   const ramInfo = 'A hydraulic ram, a steel cylinder with a rod. Oil pumped into the cylinder pushes the rod out, and the oil pressure is about 200 times the pressure of the air around us, so a small ram can lift a very heavy blade.';
-  const rams = [-1, 1].map((s) => addRam(b, dz, `lift_ram_${s > 0 ? 'left' : 'right'}`, { A: [0.9, 1.5], B0: [2.0, 0.85], P: [-0.2, 0.7], label: `Lift ram (${s > 0 ? 'left' : 'right'})`, info: ramInfo }));
+  // Rams run from brackets on the hood sides, outside the tracks' inner edge, down to lugs on the back of the blade.
+  const A = [1.55, 1.75];
+  const B0 = [2.9, 1.25];
+  const rams = [-1, 1].map((s) => addRam(b, dz, `lift_ram_${s > 0 ? 'left' : 'right'}`, { A, B0, P: [-0.2, 0.7], z: s * 0.98, r: 0.1, color: '#3a3f46', label: `Lift ram (${s > 0 ? 'left' : 'right'})`, info: ramInfo }));
+  for (const s of [-1, 1]) {
+    b.add(ch, G.rbox(0.3, 0.5, 0.3, 0.05), yellow, { p: [A[0], A[1] - 0.1, s * 0.92] });
+    b.add(bd, G.rbox(0.3, 0.3, 0.3, 0.05), yellow, { p: [B0[0] + 0.1, B0[1] + 0.05, s * 0.98] });
+  }
 
   const T = 4;
   const turns = 8 / (2 * Math.PI * 0.4);
