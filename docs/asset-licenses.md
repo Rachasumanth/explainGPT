@@ -57,3 +57,15 @@ These are dev dependencies of the scripts, not shipped in the app.
 | Font | Author | Source | License |
 | --- | --- | --- | --- |
 | Inter (variable) | The Inter Project Authors | npm package `@fontsource-variable/inter`, bundled by Vite so it is served from our own origin | SIL Open Font License 1.1 |
+
+## Voice
+
+The teacher's local voice runs in a separate Python process (`voice/`, started with `npm run voice`). Nothing below is bundled into `web/public` or the browser build. The model is downloaded on first start into `voice/models/`, which is gitignored, and checked against the SHA-256 pinned in `voice/voice_service/models.py`.
+
+| Item | Source | License | SHA-256 |
+| --- | --- | --- | --- |
+| Voice `en_GB-jenny_dioco-medium` ("Jenny (Dioco)", female, British English, 22.05 kHz) | https://huggingface.co/rhasspy/piper-voices/tree/main/en/en_GB/jenny_dioco/medium, trained on https://github.com/dioco-group/jenny-tts-dataset | Jenny dataset license: commercial use is allowed, and the voice must be credited as "Jenny" or "Jenny (Dioco)" wherever it speaks. No other restrictions. | onnx `62ba183a504cfcd8816ec1b50ee856ed318ccc9dd22fd0bedd7d839c95dfa20e`, json `2d28804145e37cf6b277d17417769a2c84f6e4157273678dfe495240cc6e00e9` |
+| piper-tts (Python package, runs the model) | https://github.com/OHF-Voice/piper1-gpl, PyPI `piper-tts` | GPL-3.0-or-later. It runs only as a separate local process that talks to the app over HTTP, so the app code stays MIT. | n/a |
+| onnxruntime, onnx, numpy | PyPI | MIT, Apache-2.0, BSD-3-Clause | n/a |
+
+The model card for `amy` points at a dataset without a clear license and `hfc_female` is CC BY-NC-SA, so neither is used.
