@@ -1,6 +1,6 @@
 import type { EquipmentApi } from '../scene/api';
 import { SHOT_MENU, TABS, TAB_LABEL, tabOf, shotLabel, type CameraMode, type Tab } from './camera-mode';
-import { h, iconButton } from './dom';
+import { h, iconButton, setLabel } from './dom';
 import { equipmentControlsFor } from './equipment-controls';
 import { icon } from './icons';
 import { openMenu } from './menu';
@@ -143,7 +143,7 @@ export function createStageUi(host: HTMLElement, deps: StageUiDeps): StageUi {
     setExpanded(on) {
       expandBtn.setAttribute('aria-pressed', String(on));
       expandBtn.replaceChildren(icon(on ? 'stageShow' : 'expand', 19));
-      expandBtn.title = expandBtn.ariaLabel = on ? 'Shrink stage' : 'Expand stage';
+      setLabel(expandBtn, on ? 'Shrink stage' : 'Expand stage');
     },
     setLoading() {
       dot.className = 'live-dot wait';

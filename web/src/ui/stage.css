@@ -130,7 +130,10 @@
 @keyframes turn { to { transform: rotate(360deg); } }
 
 @media (max-width: 1279.98px) {
+  /* Two rows: title and actions on top, camera controls below. */
   .stage-head { flex-wrap: wrap; }
+  .stage-actions { order: 1; }
+  .cam-tabs, .shot-btn { order: 2; }
 }
 @media (max-width: 1023.98px) {
   .stage-head { padding: 8px 8px 8px 14px; gap: 6px 8px; }

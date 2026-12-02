@@ -106,8 +106,10 @@ export function createLayerHost(root: HTMLElement): LayerHost {
       active = { layer, el, spec };
       spec.build(body, layer);
       document.addEventListener('keydown', onKey, true);
-      // The class is added a frame later so the transition runs.
-      requestAnimationFrame(() => el.classList.add('open'));
+      // Reading the layout first makes the browser paint the closed state, so the transition runs. A frame callback
+      // would do the same but can be late while the 3D view is busy.
+      void el.offsetWidth;
+      el.classList.add('open');
       const first = panel.querySelector<HTMLElement>('input, textarea, select');
       (first ?? panel).focus();
       notify();

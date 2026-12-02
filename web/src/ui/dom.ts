@@ -27,3 +27,9 @@ export function iconButton(label: string, ico: SVGElement, cls = 'icon-btn'): HT
   b.append(ico);
   return b;
 }
+
+/** Name and tooltip together, through attributes so it works in every browser. */
+export function setLabel(el: HTMLElement, text: string) {
+  el.setAttribute('aria-label', text);
+  el.title = text;
+}

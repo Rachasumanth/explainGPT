@@ -1,6 +1,6 @@
 import type { ChatMessage, ChatSession, ChatView } from '../lesson/chat-session';
 import { TEACHER_NAME, STARTERS } from '../lesson/starters';
-import { h, iconButton } from './dom';
+import { h, iconButton, setLabel } from './dom';
 import { icon, sparkleMark } from './icons';
 import { openMenu } from './menu';
 import { POLICIES, POLICY_LABEL, type PrefsStore } from './prefs';
@@ -223,7 +223,10 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
     if (wantTyping) list.append(typingRow);
 
     const total = view.messages.reduce((n, m) => n + m.paragraphs.length, 0) + (view.thinking ? 1 : 0);
-    if (total !== lastCount || view.thinking !== lastThinking) {
+    if (showWelcome) {
+      scroll.scrollTop = 0;
+      lastCount = -1;
+    } else if (total !== lastCount || view.thinking !== lastThinking) {
       lastCount = total;
       lastThinking = view.thinking;
       scroll.scrollTop = scroll.scrollHeight;
@@ -250,9 +253,9 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
     policyBtn.replaceChildren(h('span', {}, POLICY_LABEL[p.policy]), icon('caret', 14));
     muteBtn.replaceChildren(icon(p.muted ? 'volumeOff' : 'volume', 20));
     muteBtn.setAttribute('aria-pressed', String(p.muted));
-    muteBtn.title = muteBtn.ariaLabel = p.muted ? 'Unmute' : 'Mute';
+    setLabel(muteBtn, p.muted ? 'Unmute' : 'Mute');
     ccBtn.setAttribute('aria-pressed', String(p.captions));
-    ccBtn.title = ccBtn.ariaLabel = p.captions ? 'Hide captions' : 'Show captions';
+    setLabel(ccBtn, p.captions ? 'Hide captions' : 'Show captions');
   }
 
   function render(view: ChatView) {
@@ -265,7 +268,7 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
     beatLabel.textContent = view.beatLabel;
     const resumable = view.canResume;
     pauseBtn.replaceChildren(icon(resumable ? 'play' : 'pause', 20));
-    pauseBtn.title = pauseBtn.ariaLabel = resumable ? 'Resume' : 'Pause';
+    setLabel(pauseBtn, resumable ? 'Resume' : 'Pause');
     pauseBtn.disabled = !view.canPause && !resumable;
     nextBtn.disabled = !view.canNext;
     stopBtn.disabled = !view.lessonActive;
