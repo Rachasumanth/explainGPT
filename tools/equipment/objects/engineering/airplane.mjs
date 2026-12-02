@@ -7,7 +7,7 @@ export const meta = {
   description: 'A twin-engine airliner: fuselage with cabin and cockpit, swept wings with ailerons and flaps, two turbofan engines with spinning fans, tail fin with rudder, tail planes with elevators, and retractable landing gear. Move the control surfaces to see how a plane steers.',
 };
 
-const YF = 4.6; // fuselage axis height
+const YF = 5.0; // fuselage axis height
 const WY = YF - 1.5;
 const alongX = { r: [0, 0, Math.PI / 2] };
 const rad = (d) => (d * Math.PI) / 180;
