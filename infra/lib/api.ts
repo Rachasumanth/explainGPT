@@ -22,6 +22,7 @@ interface ApiProps {
   auth: Auth;
   sessions: Table;
   rateLimit: Table;
+  mediaCache: Table;
   providersSecret: ISecret;
   // CORS allows exactly the CloudFront site and the local Vite dev server.
   siteOrigin: string;
@@ -40,6 +41,11 @@ interface RouteDef {
 
 const ROUTES: RouteDef[] = [
   { method: HttpMethod.POST, path: '/api/lesson', group: 'ai', user: { rate: 3, burst: 6 }, guest: { rate: 1, burst: 3 } },
+  // The outline starts a lesson, so it has the lesson throttle. The beat route is called up to 8 times per lesson,
+  // three at a time from the browser, so it gets a wider one. Its rate limit counter has 8 times the lesson budget (SEC-503).
+  { method: HttpMethod.POST, path: '/api/lesson/outline', group: 'ai', user: { rate: 3, burst: 6 }, guest: { rate: 1, burst: 3 } },
+  { method: HttpMethod.POST, path: '/api/lesson/beat', group: 'ai', user: { rate: 8, burst: 16 }, guest: { rate: 3, burst: 6 } },
+  // POST /api/doubt also answers `mode: "direction"` bodies with a short BeatDirection (DS-9). Same route, same throttle.
   { method: HttpMethod.POST, path: '/api/doubt', group: 'ai', user: { rate: 5, burst: 10 }, guest: { rate: 2, burst: 4 } },
   // Same throttle as doubt (SEC-204). The ai function counts it under its own rate-limit scope.
   { method: HttpMethod.POST, path: '/api/chat', group: 'ai', user: { rate: 5, burst: 10 }, guest: { rate: 2, burst: 4 } },
@@ -75,9 +81,10 @@ export class Api extends Construct {
     };
 
     // API Gateway cuts an HTTP API call off at 30 s, and the provider cascade stops itself at 26 s.
-    const ai = fn('ai', { memory: 512, timeout: Duration.seconds(29), env: { RATELIMIT_TABLE: props.rateLimit.tableName, PROVIDERS_SECRET_ID: props.providersSecret.secretArn } });
+    const mediaEnv = { MEDIA_CACHE_TABLE: props.mediaCache.tableName, PROVIDERS_SECRET_ID: props.providersSecret.secretArn };
+    const ai = fn('ai', { memory: 512, timeout: Duration.seconds(29), env: { RATELIMIT_TABLE: props.rateLimit.tableName, ...mediaEnv } });
     const sessions = fn('sessions', { memory: 256, timeout: Duration.seconds(10), env: { SESSIONS_TABLE: props.sessions.tableName, RATELIMIT_TABLE: props.rateLimit.tableName } });
-    const media = fn('media', { memory: 256, timeout: Duration.seconds(10), env: { RATELIMIT_TABLE: props.rateLimit.tableName } });
+    const media = fn('media', { memory: 256, timeout: Duration.seconds(10), env: { RATELIMIT_TABLE: props.rateLimit.tableName, ...mediaEnv } });
     const health = fn('health', { memory: 128, timeout: Duration.seconds(3) });
 
     // One role per function, scoped to the named table or secret and to the calls it makes.
@@ -87,7 +94,12 @@ export class Api extends Construct {
     countRate(ai);
     countRate(sessions);
     countRate(media);
+    // Both read the one secret, because the Unsplash access keys live next to the provider keys (UNSPLASH_ACCESS_KEYS).
     allow(ai, ['secretsmanager:GetSecretValue'], [props.providersSecret.secretArn]);
+    allow(media, ['secretsmanager:GetSecretValue'], [props.providersSecret.secretArn]);
+    // The beat route resolves board images in the ai function, /api/media does it in the media function (BI-4).
+    allow(ai, ['dynamodb:GetItem', 'dynamodb:PutItem'], [props.mediaCache.tableArn]);
+    allow(media, ['dynamodb:GetItem', 'dynamodb:PutItem'], [props.mediaCache.tableArn]);
     allow(sessions, ['dynamodb:GetItem', 'dynamodb:PutItem'], [props.sessions.tableArn]);
 
     this.httpApi = new HttpApi(this, 'Http', {

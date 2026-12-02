@@ -27,8 +27,8 @@ describe('api routes', () => {
     expect(keys).toEqual(
       [
         'GET /health',
-        'POST /api/lesson', 'POST /api/doubt', 'POST /api/chat', 'GET /api/media', 'GET /api/sessions/{id}', 'PUT /api/sessions/{id}',
-        'POST /guest/api/lesson', 'POST /guest/api/doubt', 'POST /guest/api/chat', 'GET /guest/api/media', 'GET /guest/api/sessions/{id}', 'PUT /guest/api/sessions/{id}',
+        'POST /api/lesson', 'POST /api/lesson/outline', 'POST /api/lesson/beat', 'POST /api/doubt', 'POST /api/chat', 'GET /api/media', 'GET /api/sessions/{id}', 'PUT /api/sessions/{id}',
+        'POST /guest/api/lesson', 'POST /guest/api/lesson/outline', 'POST /guest/api/lesson/beat', 'POST /guest/api/doubt', 'POST /guest/api/chat', 'GET /guest/api/media', 'GET /guest/api/sessions/{id}', 'PUT /guest/api/sessions/{id}',
       ].sort(),
     );
   });
@@ -58,7 +58,7 @@ describe('api routes', () => {
     const [stage] = resources('AWS::ApiGatewayV2::Stage');
     expect(stage.Properties.DefaultRouteSettings.ThrottlingRateLimit).toBeGreaterThan(0);
     const settings = stage.Properties.RouteSettings as Record<string, { ThrottlingRateLimit: number }>;
-    for (const path of ['/api/lesson', '/api/doubt', '/api/chat', '/api/media']) {
+    for (const path of ['/api/lesson', '/api/lesson/outline', '/api/lesson/beat', '/api/doubt', '/api/chat', '/api/media']) {
       const method = path.endsWith('media') ? 'GET' : 'POST';
       expect(settings[`${method} /guest${path}`]!.ThrottlingRateLimit).toBeLessThan(settings[`${method} ${path}`]!.ThrottlingRateLimit);
     }
@@ -79,6 +79,31 @@ describe('api routes', () => {
     expect(lambdaOf('POST /guest/api/chat')).toBe(lambdaOf('POST /guest/api/doubt'));
   });
 
+  it('sends the outline and beat routes to the ai function behind the same authorizers (DS-1, DS-2)', () => {
+    const lambdaOf = (key: string) => {
+      const route = resources('AWS::ApiGatewayV2::Route').find((r) => r.Properties.RouteKey === key)!;
+      const integrationId = JSON.stringify(route.Properties.Target).match(/"Ref":"([^"]+)"/)![1]!;
+      return JSON.stringify(json.Resources[integrationId].Properties.IntegrationUri);
+    };
+    for (const prefix of ['', '/guest']) {
+      expect(lambdaOf(`POST ${prefix}/api/lesson/outline`)).toBe(lambdaOf(`POST ${prefix}/api/lesson`));
+      expect(lambdaOf(`POST ${prefix}/api/lesson/beat`)).toBe(lambdaOf(`POST ${prefix}/api/lesson`));
+    }
+    const auth = Object.fromEntries(routes().map((r) => [r.RouteKey, r.AuthorizationType]));
+    expect(auth['POST /api/lesson/outline']).toBe('JWT');
+    expect(auth['POST /api/lesson/beat']).toBe('JWT');
+    expect(auth['POST /guest/api/lesson/outline']).toBe('AWS_IAM');
+    expect(auth['POST /guest/api/lesson/beat']).toBe('AWS_IAM');
+  });
+
+  it('lets the beat route burst wider than the outline route, because one outline is followed by up to 8 beats', () => {
+    const [stage] = resources('AWS::ApiGatewayV2::Stage');
+    const s = stage.Properties.RouteSettings as Record<string, { ThrottlingRateLimit: number; ThrottlingBurstLimit: number }>;
+    expect(s['POST /api/lesson/beat']!.ThrottlingBurstLimit).toBeGreaterThan(s['POST /api/lesson/outline']!.ThrottlingBurstLimit);
+    expect(s['POST /guest/api/lesson/beat']!.ThrottlingRateLimit).toBeLessThan(s['POST /api/lesson/beat']!.ThrottlingRateLimit);
+    expect(s['POST /api/lesson/outline']).toEqual(s['POST /api/lesson']);
+  });
+
   it('writes access logs without headers or bodies', () => {
     const [stage] = resources('AWS::ApiGatewayV2::Stage');
     const format = stage.Properties.AccessLogSettings.Format as string;
@@ -87,6 +112,13 @@ describe('api routes', () => {
 });
 
 describe('data and secrets', () => {
+  it('creates a media cache table with TTL that is not kept when the stack is deleted', () => {
+    const tables = resources('AWS::DynamoDB::Table').filter((t) => t.Properties.KeySchema.length === 1);
+    expect(tables).toHaveLength(2);
+    for (const t of tables) expect(t.Properties.TimeToLiveSpecification).toEqual({ AttributeName: 'ttl', Enabled: true });
+    expect(tables.every((t) => t.DeletionPolicy === 'Delete')).toBe(true);
+  });
+
   it('creates sessions and ratelimit tables with TTL', () => {
     template.hasResourceProperties('AWS::DynamoDB::Table', {
       KeySchema: [{ AttributeName: 'userId', KeyType: 'HASH' }, { AttributeName: 'sessionId', KeyType: 'RANGE' }],
@@ -146,15 +178,27 @@ describe('iam', () => {
     }
   });
 
+  const writers = (table: string) =>
+    statements().filter((s) => ([] as string[]).concat(s.Action).includes('dynamodb:PutItem') && JSON.stringify(s.Resource).includes(table));
+
   it('limits the sessions function to GetItem and PutItem on the sessions table', () => {
-    const putters = statements().filter((s) => ([] as string[]).concat(s.Action).includes('dynamodb:PutItem'));
+    const putters = writers('DataSessions');
     expect(putters).toHaveLength(1);
     expect(([] as string[]).concat(putters[0].Action).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
   });
 
-  it('lets only the ai function read the secret', () => {
+  it('lets only the ai and media functions touch the media cache, with GetItem and PutItem only', () => {
+    const cache = writers('DataMediaCache');
+    expect(cache).toHaveLength(2);
+    for (const s of cache) expect(([] as string[]).concat(s.Action).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
+    // Nothing else may write to it, and the sessions table is not in these statements.
+    expect(writers('DataSessions')).toHaveLength(1);
+  });
+
+  it('lets only the ai and media functions read the secret (the media function needs the Unsplash keys in it)', () => {
     const readers = statements().filter((s) => ([] as string[]).concat(s.Action).includes('secretsmanager:GetSecretValue'));
-    expect(readers).toHaveLength(1);
+    expect(readers).toHaveLength(2);
+    for (const s of readers) expect(JSON.stringify(s.Resource)).toContain('DataProvidersSecret');
   });
 
   it('lets guests invoke only guest routes', () => {

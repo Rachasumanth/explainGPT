@@ -8,6 +8,7 @@ export const PROVIDERS_SECRET_NAME = 'explaingpt/providers';
 export class Data extends Construct {
   readonly sessions: Table;
   readonly rateLimit: Table;
+  readonly mediaCache: Table;
   readonly providersSecret: Secret;
 
   constructor(scope: Construct, id: string) {
@@ -23,6 +24,14 @@ export class Data extends Construct {
     });
 
     this.rateLimit = new Table(this, 'RateLimit', {
+      partitionKey: { name: 'pk', type: AttributeType.STRING },
+      billingMode: BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'ttl',
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+
+    // Board image lookups, kept 24 h so the Unsplash demo quota (50 requests per hour per key) lasts (BI-4).
+    this.mediaCache = new Table(this, 'MediaCache', {
       partitionKey: { name: 'pk', type: AttributeType.STRING },
       billingMode: BillingMode.PAY_PER_REQUEST,
       timeToLiveAttribute: 'ttl',

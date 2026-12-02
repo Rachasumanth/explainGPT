@@ -22,6 +22,7 @@ export class ExplainGptStack extends Stack {
       auth,
       sessions: data.sessions,
       rateLimit: data.rateLimit,
+      mediaCache: data.mediaCache,
       providersSecret: data.providersSecret,
       siteOrigin: `https://${web.distribution.distributionDomainName}`,
     });
