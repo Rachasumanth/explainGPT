@@ -48,3 +48,61 @@ export function stepQuality(state: QualityState, fps: number, limits: QualityLim
   }
   return { ...state, slow: 0, fast: 0 };
 }
+
+// ---- render feature tiers on top of the pixel ratio ----
+// CL-7: a slow machine loses SSAO first, then bloom, then shadow resolution, and only then render resolution.
+// Recovery runs the other way round, pixel ratio first.
+
+export const TIER_NAMES = ['high', 'no ssao', 'no ssao or bloom', 'low shadows'] as const;
+export const MAX_LEVEL = TIER_NAMES.length - 1;
+
+export interface TierState extends QualityState {
+  /** 0 is everything on, MAX_LEVEL has SSAO and bloom off and the small shadow map. */
+  level: number;
+}
+
+export interface TierFeatures {
+  ssao: boolean;
+  bloom: boolean;
+  shadowSize: number;
+  contactSize: number;
+}
+
+export const featuresOf = (level: number): TierFeatures => ({
+  ssao: level < 1,
+  bloom: level < 2,
+  shadowSize: level < 3 ? 2048 : 1024,
+  contactSize: level < 3 ? 256 : 128,
+});
+
+export function initialTier(limits: QualityLimits, level = 0): TierState {
+  return { ...initialQuality(limits), level: Math.min(MAX_LEVEL, Math.max(0, level)) };
+}
+
+/** Label for the settings status block, for example `high` or `low shadows, scaled 0.7x`. */
+export function tierLabel(state: TierState, limits: QualityLimits): string {
+  const name = TIER_NAMES[state.level] ?? TIER_NAMES[0];
+  return state.pixelRatio < limits.max ? `${name}, scaled ${state.pixelRatio}x` : name;
+}
+
+/** Feed one fps sample per second, like `stepQuality`. A drop first walks down the feature levels, then lowers the pixel ratio. */
+export function stepTier(state: TierState, fps: number, limits: QualityLimits): TierState {
+  if (fps < limits.lowFps) {
+    const slow = state.slow + 1;
+    if (slow < 2) return { ...state, slow, fast: 0 };
+    const recoverAfter = state.raised ? Math.min(state.recoverAfter * 2, 120) : state.recoverAfter;
+    if (state.level < MAX_LEVEL) return { ...state, level: state.level + 1, slow: 0, fast: 0, raised: false, recoverAfter };
+    if (state.pixelRatio > limits.min) {
+      return { ...state, pixelRatio: round(Math.max(limits.min, state.pixelRatio - limits.step)), slow: 0, fast: 0, raised: false, recoverAfter };
+    }
+    return { ...state, slow };
+  }
+  if (fps > limits.highFps) {
+    const fast = state.fast + 1;
+    if (fast < state.recoverAfter) return { ...state, fast, slow: 0 };
+    if (state.pixelRatio < limits.max) return { ...state, pixelRatio: round(Math.min(limits.max, state.pixelRatio + limits.step)), slow: 0, fast: 0, raised: true };
+    if (state.level > 0) return { ...state, level: state.level - 1, slow: 0, fast: 0, raised: true };
+    return { ...state, fast };
+  }
+  return { ...state, slow: 0, fast: 0 };
+}
