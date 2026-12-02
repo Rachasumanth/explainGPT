@@ -1,3 +1,6 @@
+---
+inclusion: always
+---
 # Tech stack
 
 - Frontend: Vite + TypeScript (strict) + Three.js. No UI framework, plain DOM for the HUD.

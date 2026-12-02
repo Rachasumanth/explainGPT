@@ -1,3 +1,7 @@
+---
+inclusion: fileMatch
+fileMatchPattern: ["**/*.ts", "**/*.mjs", "**/*.md"]
+---
 # Coding and git style
 
 - TypeScript strict, ES modules, small files, named exports. Prefer plain functions over class hierarchies.
