@@ -23,7 +23,7 @@ export async function build(b) {
 
   const piers = b.part('piers', root, { label: 'Piers', info: 'Columns that carry the weight of the deck down to the river bed. The footings are wider than the columns so the load spreads over more ground.', fixed: true });
   for (const x of [-8.5, 8.5]) {
-    b.add(piers, G.rbox(8, 2.6, 12, 0.4), 'concrete', { p: [x, 0.8, 0] });
+    b.add(piers, G.rbox(8, 2.6, 12, 0.4), 'concrete', { p: [x, 1.3, 0] });
     for (const z of [-3.2, 3.2]) b.add(piers, G.rcyl(1.2, 7.5, 0.2, 20), 'concrete', { p: [x, 5.5, z] });
     b.add(piers, G.rbox(3, 1.0, 10, 0.2), 'concrete', { p: [x, DECK_Y - 2.6, 0] });
     b.add(piers, G.rbox(1.4, 0.4, 2.0, 0.1), 'rubber', { p: [x, DECK_Y - 2.0, -3.2] });
