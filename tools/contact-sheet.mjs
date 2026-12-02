@@ -1,7 +1,8 @@
 // Renders glb files into a labelled PNG grid.
 //   node tools/contact-sheet.mjs --dir web/public/models/equipment --out assets-src/sheets/eq --per-sheet 100 --cols 10 --cell 160 [--offset 0] [--limit 1500] [--stride 1]
 //   node tools/contact-sheet.mjs --files a.glb,b.glb --out sheet.png
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+//   node tools/contact-sheet.mjs --catalog web/public/models/equipment/catalog.v2.json [--ids rocket,heart] --out sheet.png
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { repoRoot } from './lib/paths.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
@@ -21,7 +22,11 @@ async function main() {
   const cols = Number(arg('cols', '10'));
   const cell = Number(arg('cell', '160'));
   const perSheet = Number(arg('per-sheet', '100'));
-  let files = arg('files') ? arg('files').split(',') : readdirSync(arg('dir')).filter((f) => f.endsWith('.glb')).sort().map((f) => join(arg('dir'), f));
+  // --catalog <catalog.v2.json> [--ids a,b] renders the files of a v2 catalog, in catalog order.
+  const fromCatalog = arg('catalog')
+    ? JSON.parse(readFileSync(arg('catalog'), 'utf8')).filter((e) => !arg('ids') || arg('ids').split(',').includes(e.id)).map((e) => join(dirname(arg('catalog')), e.file))
+    : null;
+  let files = fromCatalog ?? arg('files') ? arg('files').split(',') : readdirSync(arg('dir')).filter((f) => f.endsWith('.glb')).sort().map((f) => join(arg('dir'), f));
   files = files.slice(Number(arg('offset', '0')));
   const stride = Number(arg('stride', '1'));
   if (stride > 1) files = files.filter((_, i) => i % stride === 0);
