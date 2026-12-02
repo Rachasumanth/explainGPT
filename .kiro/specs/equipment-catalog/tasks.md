@@ -1,0 +1,12 @@
+# Equipment catalog tasks
+- [x] kit primitives and material palette
+- [x] 67 families in nine categories
+- [x] variant expansion and fingerprint check
+- [x] generator writing 1500 glb files and `catalog.json`
+- [x] strict catalog schema and validator
+- [x] effect registry ids and rules
+- [x] contact sheet renderer
+- [x] water cycle showcase
+- [ ] add a test that two runs produce byte-identical output (EC-10)
+- [ ] add a size report to the validator output
+- [ ] add new families for earth science maps once the lesson templates need them

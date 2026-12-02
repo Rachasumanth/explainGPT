@@ -1,7 +1,12 @@
 # Lesson engine tasks
-- [ ] zod schemas shared in `backend/src/lib/schema.ts`, re-exported to web through a workspace package or a copy script
-- [ ] pure state machine + tests (pause during beat, doubt during doubt, finish)
-- [ ] `/api/lesson` and `/api/doubt` handlers
-- [ ] web `LessonDirector` that drives teacher, board, equipment, audio from beat data
-- [ ] template fallback lessons for 12 common topics (water cycle, photosynthesis, gravity, circuits, cell, atom, acids/bases, light, sound, solar system, fractions, newton laws)
-- [ ] status strip UI
+- [x] zod schemas in `backend/src/lib/schema.ts`, used by the web app through `web/src/lib/schema.ts`
+- [x] pure state machine and tests (pause during beat, doubt during doubt, finish)
+- [x] `/api/lesson` and `/api/doubt` handlers
+- [x] web `LessonDirector` driving teacher, board, equipment and audio from beat data
+- [x] template fallback lessons for common topics
+- [x] status strip
+- [x] json repair handles literal `<think>` and code fences inside string values (see `.kiro/specs/bugfix-template/`)
+- [x] property tests for INV-JR-1 to 5 and INV-SC-1 to 5
+- [ ] SEC-101: add an explicit test with `__proto__` keys in a model reply
+- [ ] SEC-102: add a long-input timing test for `repairJson`
+- [ ] saved-session resume UI (restore a paused lesson on reload)

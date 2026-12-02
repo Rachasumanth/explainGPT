@@ -1,7 +1,12 @@
 # Classroom scene tasks
-- [ ] convert classroom and character packages to glb under `web/public/models` (script in `tools/`)
-- [ ] scene bootstrap, render loop, resize, quality scaler
-- [ ] smartboard renderer + tests for layout math
-- [ ] camera director
-- [ ] anchors and stage zones as named empties in the scene, positions in one config file
-- [ ] equipment slots, click picking
+- [x] convert classroom and character packages to glb under `web/public/models`
+- [x] scene bootstrap, render loop, resize, quality scaler
+- [x] smartboard renderer and layout tests
+- [x] camera director with presets and clamped orbit
+- [x] anchors and stage zones in `scene/config.ts`
+- [x] equipment slots and click picking
+- [x] lighting moods
+- [x] headless screenshot script
+- [ ] favicon (the only 404 in a headless load)
+- [ ] measure fps on a real integrated GPU, headless Chrome uses software rendering
+- [ ] split the three.js chunk so the first paint does not wait on the whole bundle

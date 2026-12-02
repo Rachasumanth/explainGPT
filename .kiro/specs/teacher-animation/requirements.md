@@ -1,22 +1,23 @@
 # Teacher animation requirements
-Body clips are chosen by intent, not by file name. Intents and what they are for:
-- `idle` standing relaxed, breathing, weight shifts (3+ variants, picked at random between lines)
-- `open` welcome / open-armed greeting, wave
-- `emphasize` beat gestures, one hand or two, chops
-- `trace` pointing / drawing in the air / indicating a board or object
-- `contrast` compare left and right hands, "on one hand"
-- `question` asking the class, head tilt, shrug
-- `expand` spreading arms to show something big
-- `reassure` calm palms down, nodding
-- `affirm` nodding, thumbs up, "exactly"
-- `walk` locomotion (walk, turn left/right, stop)
-- `think` hand to chin, looking up
-Aim for roughly 60 to 80 body clips total, not thousands. Every clip has a manifest entry: `{ name, intent, duration, strokeTime, loop, source, license }`. `strokeTime` is the moment of the gesture peak so it can be aligned with a stressed word.
 
-Source: open licensed (CC0 or CC-BY) packs only, for example Quaternius animation libraries, Kenney, CMU mocap converted. Retarget onto the character skeleton in a node script. Record every pack in `docs/asset-licenses.md` with URL and license.
+Notation: EARS. Pipeline notes are in `docs/animation-pipeline.md`.
 
-Face: 52 ARKit blendshapes on the head mesh. Author expression clips procedurally (keyframe JSON, we write them ourselves) for: neutral, happy, curious, focused, amazed, empathetic, enthusiastic, skeptical, pondering, reassuring, warm_welcome, serious. 2 to 4 variants each, 1.5 to 4 s, loopable, with micro-motion. Plus: automatic blinking (random 2-6 s, 120 ms), eye saccades and look-at target (board, equipment, student), brow flashes on stressed words.
+## Body
 
-Lip sync: map speech to 9 mouth shapes (sil, PP, FF, TH, DD, kk, CH, SS, aa/E/I/O/U groups) driving jawOpen, mouthFunnel, mouthPucker, mouthClose etc. Text-driven viseme timeline estimated from words and the SpeechSynthesis boundary events, smoothed at 60 fps.
+- **TA-1** WHEN the lesson engine asks for a gesture THE SYSTEM SHALL pick a body clip by intent (`idle`, `open`, `emphasize`, `trace`, `contrast`, `question`, `expand`, `reassure`, `affirm`, `walk`, `think`) and SHALL NOT select clips by file name.
+- **TA-2** WHEN the body manifest is built THE SYSTEM SHALL contain 60 to 80 clips, each with `name`, `intent`, `duration`, `strokeTime`, `loop`, `source` and `license`.
+- **TA-3** WHEN a clip comes from a downloaded pack THE SYSTEM SHALL use only CC0 or CC-BY packs and SHALL record the pack, URL and license in `docs/asset-licenses.md`.
+- **TA-4** WHEN a clip is retargeted THE SYSTEM SHALL map source bones to the character skeleton through the bone map and WHEN a bone has no mapping THE SYSTEM SHALL report it and fail the build.
+- **TA-5** WHEN a gesture has a stressed word THE SYSTEM SHALL start the clip so that `strokeTime` lands on that word.
+- **TA-6** WHEN the clip changes THE SYSTEM SHALL crossfade for 0.2 seconds, and WHILE the teacher walks THE SYSTEM SHALL play gestures on an upper-body overlay layer.
+- **TA-7** WHEN no gesture is requested THE SYSTEM SHALL pick a random idle variant between lines and SHALL NOT repeat the same variant twice in a row.
 
-Blending: crossfade 0.2 s, upper-body-only overlay layer for gestures while walking, additive face layer on top of lip sync.
+## Face
+
+- **TA-8** WHEN the lesson sets an emotion THE SYSTEM SHALL play an expression clip for it, from `neutral`, `happy`, `curious`, `focused`, `amazed`, `empathetic`, `enthusiastic`, `skeptical`, `pondering`, `reassuring`, `warm_welcome`, `serious`, with 2 to 4 variants each of 1.5 to 4 seconds.
+- **TA-9** WHEN the face is idle THE SYSTEM SHALL blink at random intervals of 2 to 6 seconds for about 120 ms and move the eyes with small saccades.
+- **TA-10** WHEN the teacher looks at the board, equipment or student THE SYSTEM SHALL turn the eyes and head toward that target.
+- **TA-11** WHEN a stressed word is spoken THE SYSTEM SHALL flash the brows.
+- **TA-12** WHEN speech plays THE SYSTEM SHALL drive mouth shapes from a text-based viseme timeline aligned to speech boundary events, smoothed at 60 frames per second, and add the expression clip on top as an additive layer.
+- **TA-13** WHEN a blendshape name in a clip is missing from the head mesh THE SYSTEM SHALL skip that channel and keep playing.
+- **TA-14** WHEN two expression clips overlap THE SYSTEM SHALL clamp every blendshape weight to 0..1.

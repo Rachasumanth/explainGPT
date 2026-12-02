@@ -1,7 +1,11 @@
 # Teacher animation tasks
-- [ ] inspect skeleton of the character glb, write bone name map
-- [ ] download chosen open packs into `assets-src/anim` (gitignored), log licenses
-- [ ] retarget script, output `web/public/anim/body_*.glb` + `body_manifest.json`
-- [ ] face expression generator in `tools/face`, output `web/public/anim/face_manifest.json` + clips
-- [ ] `TeacherController`: intent picker, crossfades, overlay layer, look-at
-- [ ] `LipSync` with unit tests for timeline generation
+- [x] skeleton inspection and bone map (`docs/character-rig.md`)
+- [x] pack downloader and license log
+- [x] retarget script, 74 body clips and `body_manifest.json`
+- [x] authored gestures for intents the packs did not cover
+- [x] face expression generator and `face_manifest.json`
+- [x] `TeacherController` with intent picker, crossfades and overlay layer
+- [x] lip sync timeline with unit tests
+- [ ] review clip quality in motion on a GPU machine, not just stills
+- [ ] add a second walk-turn clip for tighter turns at the board
+- [ ] check retargeting against a second character to confirm the bone map is the only coupling
