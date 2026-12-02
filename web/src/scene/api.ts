@@ -109,6 +109,24 @@ export interface ShownEquipment {
   entry: CatalogEntry;
 }
 
+/** One action from an object's action manifest (catalog v2). */
+export interface ObjectAction {
+  id: string;
+  label: string;
+  description: string;
+  parts: string[];
+  params: Record<string, unknown>;
+  durationSec: number;
+  loop: boolean;
+  reversible: boolean;
+}
+
+export interface ObjectPart {
+  id: string;
+  label: string;
+  description: string;
+}
+
 export interface EquipmentApi {
   /** Catalog matches for a keyword query, best first, without loading anything. Empty until catalog.json has loaded (`show` waits for it). */
   search(query: string, limit?: number): CatalogEntry[];
