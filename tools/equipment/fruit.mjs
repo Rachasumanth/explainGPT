@@ -9,7 +9,7 @@ export function fruitObject(spec) {
   const nz = noise3(spec.seed ?? 5);
   const H = Math.max(...spec.profile.map((p) => p[1]));
   const maxR = Math.max(...spec.profile.map((p) => p[0]));
-  const lift = spec.lie ? maxR * 1.05 : 0;
+  const lift = spec.lie ? spec.lift ?? maxR * 1.05 : 0;
   return {
     meta: { grade: spec.grade ?? '3-5', unit: 0.01, description: spec.description },
     async build(b) {
@@ -59,6 +59,7 @@ export function fruitObject(spec) {
     },
     actions: [
       { id: 'cutaway', label: 'Cut open', description: spec.cutDescription ?? 'Slices the fruit in half to show the flesh, the core and the seeds.', parts: ['part_skin', 'part_flesh'], params: { shell: ['part_skin', 'part_flesh'], axis: 'z' }, durationSec: 1.2, loop: false, reversible: true },
+      ...(spec.extraActions ?? []),
     ],
   };
 }
