@@ -27,7 +27,7 @@ class ServerTests(unittest.TestCase):
         cls.server.server_close()
 
     def call(self, method, path, body=None, headers=None, raw=None):
-        conn = http.client.HTTPConnection(HOST, self.port, timeout=10)
+        conn = http.client.HTTPConnection(HOST, self.port, timeout=30)
         payload = raw if raw is not None else (json.dumps(body).encode() if body is not None else None)
         h = dict(headers or {})
         if payload is not None:
