@@ -3,7 +3,13 @@
   "description": "Implements features in the explainGPT repo following the steering rules and specs.",
   "prompt": "You are a senior full-stack engineer working on explainGPT. Read the steering files and the requirements of the spec you are working on before you write code. Work inside this repo, plus read-only access to ~/fab-3d models. Make small, working changes, run typecheck and tests before you say you are done, and commit with a short plain message when a unit of work is complete. Never put secrets in tracked files.",
   "model": "claude-sonnet-5.5",
-  "tools": ["read", "write", "shell", "grep", "glob"],
+  "tools": [
+    "read",
+    "write",
+    "shell",
+    "grep",
+    "glob"
+  ],
   "resources": [
     "file://.kiro/steering/**/*.md",
     "file://.kiro/specs/**/requirements.md",
@@ -11,15 +17,119 @@
   ],
   "permissions": {
     "rules": [
-      { "capability": "fs_read", "match": ["**"], "effect": "allow" },
-      { "capability": "fs_read", "match": ["**/.env", "**/.env.local", "**/.env.*.local", "**/*.pem"], "effect": "deny" },
-      { "capability": "fs_write", "match": ["web/**", "backend/**", "infra/**", "tools/**", "docs/**", "README.md", "KIRO_WORKFLOW.md", "package.json"], "effect": "allow" },
-      { "capability": "fs_write", "match": [".kiro/specs/**", ".kiro/steering/**", ".kiro/skills/**", "powers/**", ".github/**"], "effect": "ask" },
-      { "capability": "fs_write", "match": [".env", ".env.*", ".git/**", ".kiro/hooks/**", ".kiro/agents/**", ".kiro/settings/**"], "exclude": [".env.example"], "effect": "deny" },
-      { "capability": "shell", "match": ["npm *", "npx vitest*", "npx tsc*", "node *", "git status*", "git diff*", "git log*", "git show*", "git add*", "git commit*", "git pull --rebase*", "ls*", "cat *"], "exclude": ["npm publish*", "npm login*"], "effect": "allow" },
-      { "capability": "shell", "match": ["git push*"], "effect": "ask" },
-      { "capability": "shell", "match": ["sudo *", "rm -rf *", "git push --force*", "git push -f*", "git reset --hard*", "git clean*", "chmod 000*"], "effect": "deny" },
-      { "capability": "skill", "match": ["*"], "effect": "allow" }
+      {
+        "capability": "fs_read",
+        "match": [
+          "**"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_read",
+        "match": [
+          "**/.env",
+          "**/.env.local",
+          "**/.env.*.local",
+          "**/*.pem"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          "web/**",
+          "backend/**",
+          "infra/**",
+          "tools/**",
+          "docs/**",
+          "README.md",
+          "KIRO_WORKFLOW.md",
+          "package.json",
+          "voice/**",
+          ".gitignore"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".kiro/specs/**",
+          ".kiro/steering/**",
+          ".kiro/skills/**",
+          "powers/**",
+          ".github/**"
+        ],
+        "effect": "ask"
+      },
+      {
+        "capability": "fs_write",
+        "match": [
+          ".env",
+          ".env.*",
+          ".git/**",
+          ".kiro/hooks/**",
+          ".kiro/agents/**",
+          ".kiro/settings/**"
+        ],
+        "exclude": [
+          ".env.example"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "npm *",
+          "npx vitest*",
+          "npx tsc*",
+          "node *",
+          "git status*",
+          "git diff*",
+          "git log*",
+          "git show*",
+          "git add*",
+          "git commit*",
+          "git pull --rebase*",
+          "ls*",
+          "cat *",
+          "python3 *",
+          "bash voice/*",
+          "curl -s*localhost*",
+          "curl -s*127.0.0.1*"
+        ],
+        "exclude": [
+          "npm publish*",
+          "npm login*"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "git push*"
+        ],
+        "effect": "ask"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "sudo *",
+          "rm -rf *",
+          "git push --force*",
+          "git push -f*",
+          "git reset --hard*",
+          "git clean*",
+          "chmod 000*"
+        ],
+        "effect": "deny"
+      },
+      {
+        "capability": "skill",
+        "match": [
+          "*"
+        ],
+        "effect": "allow"
+      }
     ]
   }
 }
