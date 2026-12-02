@@ -5,7 +5,11 @@ import type { EffectId, Emotion, Slide, Zone } from '../lib/schema';
 
 export type { EffectId, Emotion, Slide, Zone };
 
-export type CameraPreset = 'wide' | 'board' | 'table' | 'teacher_close' | 'student_pov';
+/** The classic five plus the shots of the stage shot menu and the slow 360 orbit. Pose definitions are in camera.ts. */
+export type CameraPreset =
+  | 'wide' | 'board' | 'table' | 'teacher_close' | 'student_pov'
+  | 'overview' | 'two_shot' | 'hero_angle' | 'face_closeup' | 'board_focus' | 'ots_board' | 'ots_tool' | 'lab_bench'
+  | 'orbit_360';
 export type SlotName = 'primary' | 'secondary';
 
 /** Where the teacher stands for a schema zone. `yaw` is the heading (radians, about +Y) that faces the class. */

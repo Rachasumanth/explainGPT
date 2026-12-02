@@ -9,7 +9,7 @@ export interface FallbackStep {
 
 export type StatusInfo =
   | { kind: 'none' }
-  | { kind: 'pending'; what: 'lesson' | 'doubt' }
+  | { kind: 'pending'; what: 'lesson' | 'doubt' | 'chat' }
   | {
       kind: 'ai';
       provider: string;
@@ -19,7 +19,12 @@ export type StatusInfo =
       /** Providers that failed before this one answered. Empty means no fallback happened. */
       fallbackFrom: FallbackStep[];
     }
-  | { kind: 'offline'; label: typeof OFFLINE_LABEL; reason: string; fallbackFrom: FallbackStep[] };
+  | { kind: 'offline'; label: typeof OFFLINE_LABEL; reason: string; fallbackFrom: FallbackStep[] }
+  // A chat reply written into the app for the starter cards, used when /api/chat cannot be reached.
+  | { kind: 'local'; label: typeof LOCAL_LABEL | typeof SHOWCASE_LABEL; reason: string };
+
+export const LOCAL_LABEL = 'built-in reply';
+export const SHOWCASE_LABEL = 'showcase lesson';
 
 export function statusFromMeta(meta: ResponseMeta): StatusInfo {
   const { usage } = meta;
@@ -46,4 +51,8 @@ const REASONS: Record<AiFailure['kind'], string> = {
 
 export function statusFromFailure(error: AiFailure): StatusInfo {
   return { kind: 'offline', label: OFFLINE_LABEL, reason: REASONS[error.kind], fallbackFrom: error.fallbackFrom ?? [] };
+}
+
+export function statusFromLocal(error: AiFailure): StatusInfo {
+  return { kind: 'local', label: LOCAL_LABEL, reason: REASONS[error.kind] };
 }

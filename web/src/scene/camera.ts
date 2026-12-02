@@ -12,9 +12,21 @@ export interface PoseContext {
   anchors: SceneAnchors;
   /** Where the teacher stands right now, so close-ups follow her. */
   teacher: Vector3;
+  /** Seconds on the director's clock, only the orbit shot reads it. */
+  time?: number;
 }
 
 export const PRESETS: readonly CameraPreset[] = ['wide', 'board', 'table', 'teacher_close', 'student_pov'];
+/** The shot menu of the stage card. These are also the camera values the chat route may return. */
+export const SHOTS: readonly CameraPreset[] = [
+  'overview', 'two_shot', 'hero_angle', 'face_closeup', 'board_focus', 'ots_board', 'ots_tool', 'lab_bench',
+];
+
+/** Radians per second of the 360 tab. */
+export const ORBIT_SPEED = 0.28;
+const ORBIT_RADIUS = 1.9;
+// Keeps the orbit inside the room, so it rides along the wall instead of showing the outside of it.
+const ROOM_MARGIN = { x: 3.6, zMin: -4.2, zMax: 4.2 };
 
 export function presetPose(preset: CameraPreset, ctx: PoseContext): Pose {
   const { anchors, teacher } = ctx;
@@ -40,6 +52,32 @@ export function presetPose(preset: CameraPreset, ctx: PoseContext): Pose {
       };
     case 'student_pov':
       return { position: anchors.student.clone(), target: new Vector3(0, 1.45, -3.2), fov: 50 };
+    case 'overview':
+      // The other back corner from `wide` and higher, so the whole front of the room is in frame.
+      return { position: new Vector3(-2.7, 2.65, 3.9), target: new Vector3(0, 0.9, -2.7), fov: 60 };
+    case 'two_shot':
+      // Teacher and board side by side, seen from the room's middle-right.
+      return { position: new Vector3(teacher.x + 2.3, 1.6, teacher.z + 2.9), target: new Vector3(teacher.x - 0.5, 1.4, teacher.z - 0.5), fov: 42 };
+    case 'hero_angle':
+      // Low three-quarter view from the window side.
+      return { position: new Vector3(teacher.x - 1.2, 0.85, teacher.z + 2.1), target: new Vector3(teacher.x, 1.45, teacher.z), fov: 38 };
+    case 'face_closeup':
+      return { position: new Vector3(teacher.x + 0.12, 1.6, teacher.z + 1.15), target: new Vector3(teacher.x, 1.57, teacher.z), fov: 28 };
+    case 'board_focus':
+      return { position: new Vector3(board.x, board.y - 0.1, board.z + 3.9), target: new Vector3(board.x, board.y, board.z), fov: 40 };
+    case 'ots_board':
+      // Behind the teacher's right shoulder, looking where she looks.
+      return { position: new Vector3(teacher.x + 0.6, 1.7, teacher.z + 1.4), target: new Vector3(board.x, board.y - 0.1, board.z), fov: 42 };
+    case 'ots_tool':
+      return { position: new Vector3(teacher.x - 0.55, 1.7, teacher.z + 1.5), target: new Vector3(table.x, table.y + 0.25, table.z), fov: 36 };
+    case 'lab_bench':
+      return { position: new Vector3(table.x - 0.15, 1.3, table.z + 1.4), target: new Vector3(table.x, table.y + 0.2, table.z), fov: 38 };
+    case 'orbit_360': {
+      const a = (ctx.time ?? 0) * ORBIT_SPEED;
+      const x = Math.min(ROOM_MARGIN.x, Math.max(-ROOM_MARGIN.x, teacher.x + Math.sin(a) * ORBIT_RADIUS));
+      const z = Math.min(ROOM_MARGIN.zMax, Math.max(ROOM_MARGIN.zMin, teacher.z + Math.cos(a) * ORBIT_RADIUS));
+      return { position: new Vector3(x, 1.65, z), target: new Vector3(teacher.x, 1.3, teacher.z), fov: 46 };
+    }
   }
 }
 
@@ -87,13 +125,15 @@ interface Move {
 
 export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement, ctx: PoseContext, initial: CameraPreset): CameraDirector {
   let preset = initial;
+  let clock = 0;
   let move: Move | null = null;
   let orbitOn = false;
   let orbit: Orbit = { yaw: 0, pitch: 0 };
   let dragging: { x: number; y: number; moved: boolean } | null = null;
 
-  const current: Pose = presetPose(initial, ctx);
-  const dest: Pose = presetPose(initial, ctx);
+  const poseOf = (p: CameraPreset) => presetPose(p, { ...ctx, time: clock });
+  const current: Pose = poseOf(initial);
+  const dest: Pose = poseOf(initial);
 
   function apply(pose: Pose) {
     applyOrbit(pose.position, pose.target, orbit, camera.position);
@@ -141,7 +181,8 @@ export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement
     },
     update(dt) {
       // Recomputed each frame so teacher_close keeps up with a walking teacher.
-      const live = presetPose(preset, ctx);
+      clock += dt;
+      const live = poseOf(preset);
       dest.position.copy(live.position);
       dest.target.copy(live.target);
       dest.fov = live.fov;

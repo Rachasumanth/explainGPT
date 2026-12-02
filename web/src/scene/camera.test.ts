@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { applyOrbit, clampOrbit, easeInOutCubic, ORBIT_LIMITS, PRESETS, presetPose } from './camera';
+import { applyOrbit, clampOrbit, easeInOutCubic, ORBIT_LIMITS, ORBIT_SPEED, PRESETS, presetPose, SHOTS } from './camera';
 import type { SceneAnchors } from './api';
 
 const anchors: SceneAnchors = {
@@ -22,6 +22,45 @@ describe('camera presets', () => {
       expect(pose.position.y).toBeLessThan(3);
       expect(pose.target.distanceTo(pose.position)).toBeGreaterThan(1);
     }
+  });
+
+  it('every shot of the shot menu stays inside the room, looks ahead and follows the teacher where it should', () => {
+    expect(SHOTS).toHaveLength(8);
+    for (const teacher of [anchors.teacher, new Vector3(-2.2, 0, -3.6), new Vector3(1.4, 0, -3.1)]) {
+      for (const p of SHOTS) {
+        const pose = presetPose(p, { anchors, teacher });
+        expect(Math.abs(pose.position.x), `${p} x`).toBeLessThan(4);
+        expect(pose.position.z, `${p} z`).toBeLessThan(4.5);
+        expect(pose.position.z, `${p} z`).toBeGreaterThan(-4.4);
+        expect(pose.position.y).toBeGreaterThan(0.5);
+        expect(pose.position.y).toBeLessThan(3);
+        expect(pose.target.distanceTo(pose.position)).toBeGreaterThan(1);
+      }
+    }
+    const a = presetPose('face_closeup', { anchors, teacher: new Vector3(0, 0, -3) });
+    const b = presetPose('face_closeup', { anchors, teacher: new Vector3(1, 0, -3) });
+    expect(b.target.x - a.target.x).toBeCloseTo(1);
+  });
+
+  it('face_closeup is tighter than teacher_close', () => {
+    const ctx = { anchors, teacher: anchors.teacher };
+    expect(presetPose('face_closeup', ctx).fov).toBeLessThan(presetPose('teacher_close', ctx).fov);
+    expect(presetPose('face_closeup', ctx).position.distanceTo(anchors.teacher)).toBeLessThan(presetPose('teacher_close', ctx).position.distanceTo(anchors.teacher));
+  });
+
+  it('orbit_360 circles the teacher over time without leaving the room', () => {
+    const at = (t: number) => presetPose('orbit_360', { anchors, teacher: anchors.teacher, time: t });
+    const seen = new Set<string>();
+    for (let t = 0; t < (2 * Math.PI) / ORBIT_SPEED; t += 0.5) {
+      const pose = at(t);
+      seen.add(pose.position.toArray().map((n) => n.toFixed(1)).join());
+      expect(Math.abs(pose.position.x)).toBeLessThan(4);
+      expect(pose.position.z).toBeGreaterThan(-4.4);
+      expect(pose.position.z).toBeLessThan(4.5);
+      expect(pose.target.x).toBeCloseTo(anchors.teacher.x);
+    }
+    expect(seen.size).toBeGreaterThan(8);
+    expect(at(0).position.z).toBeGreaterThan(anchors.teacher.z);
   });
 
   it('teacher_close follows the teacher', () => {

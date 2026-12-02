@@ -7,6 +7,8 @@ export function formatStatus(info: StatusInfo): string[] {
       return ['no lesson yet'];
     case 'pending':
       return [info.what === 'lesson' ? 'asking the AI for a lesson' : 'asking the AI'];
+    case 'local':
+      return [info.label, info.reason];
     case 'ai': {
       const parts = [info.provider, info.model, `${info.latencyMs} ms`];
       if (info.totalTokens !== undefined) parts.push(`${info.totalTokens.toLocaleString('en-US')} tokens`);
@@ -26,7 +28,29 @@ export function formatStatus(info: StatusInfo): string[] {
 }
 
 export function statusTone(info: StatusInfo): 'ok' | 'warn' | 'idle' {
-  if (info.kind === 'offline') return 'warn';
+  if (info.kind === 'offline' || info.kind === 'local') return 'warn';
   if (info.kind === 'ai') return info.fallbackFrom.length ? 'warn' : 'ok';
   return 'idle';
+}
+
+/** The compact line under the app name, for example `groq | 2334ms | 1953 tok | no fallback`. */
+export function formatTelemetry(info: StatusInfo): string {
+  switch (info.kind) {
+    case 'none':
+      return 'no requests yet';
+    case 'pending':
+      return 'asking the AI...';
+    case 'ai': {
+      const parts: string[] = [info.provider, `${info.latencyMs}ms`];
+      if (info.totalTokens !== undefined) parts.push(`${info.totalTokens} tok`);
+      parts.push(
+        info.fallbackFrom.length ? `fallback from ${info.fallbackFrom.map((f) => f.provider).join(', ')}` : 'no fallback',
+      );
+      return parts.join(' | ');
+    }
+    case 'offline':
+      return [info.label, info.reason].join(' | ');
+    case 'local':
+      return [info.label, info.reason].join(' | ');
+  }
 }

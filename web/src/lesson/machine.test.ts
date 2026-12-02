@@ -157,3 +157,29 @@ describe('lesson machine', () => {
     expect(reduce(s, { type: 'ask', question: 'q' })).toBe(s);
   });
 });
+
+describe('skipping to the next beat', () => {
+  it('moves on from a playing beat and starts it as a new play', () => {
+    const s = playing(4) as Extract<LessonState, { phase: 'playing' }>;
+    const n = reduce(s, { type: 'next' });
+    expect(n).toMatchObject({ phase: 'playing', beat: 1, playKey: s.playKey + 1 });
+  });
+
+  it('moves on from a pause or an answer, dropping the spoken position', () => {
+    const paused = reduce(playing(4), { type: 'pause', spokenChars: 12 });
+    expect(reduce(paused, { type: 'next' })).toMatchObject({ phase: 'playing', beat: 1 });
+    const answered = run([{ type: 'pause', spokenChars: 3 }, { type: 'ask', question: 'q' }], playing(4));
+    const done = reduce(answered, { type: 'answerReady', seq: answered.seq, answer });
+    expect(reduce(done, { type: 'next' })).toMatchObject({ phase: 'playing', beat: 1 });
+  });
+
+  it('finishes after the last beat and ignores next in other phases', () => {
+    let s = playing(4);
+    for (let i = 0; i < 3; i++) s = reduce(s, { type: 'next' });
+    expect(s).toMatchObject({ phase: 'playing', beat: 3 });
+    expect(reduce(s, { type: 'next' }).phase).toBe('finished');
+    expect(reduce(initialState, { type: 'next' })).toBe(initialState);
+    const answering = run([{ type: 'pause', spokenChars: 0 }, { type: 'ask', question: 'q' }], playing());
+    expect(reduce(answering, { type: 'next' })).toBe(answering);
+  });
+});

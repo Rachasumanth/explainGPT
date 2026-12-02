@@ -1,18 +1,19 @@
 import type { AiClient } from '../ai/client';
 import type { SessionSync } from '../ai/sessions';
 import type { Speech, Speaking } from '../audio/speech';
-import type { Beat, DoubtAnswer, DoubtRequest, Emotion, Gesture, Lesson, SessionBody, Slide, Zone } from '../lib/schema';
+import type { Beat, ChatReply, DoubtAnswer, DoubtRequest, Emotion, Gesture, Lesson, LightingMood, SessionBody, Slide, Zone } from '../lib/schema';
 import type { CameraPreset, ClassroomScene } from '../scene/api';
 import type { LookTarget, TeacherController } from '../teacher/controller';
 import { createLipSync, type LipSyncSession } from '../teacher/lipsync';
+import { sentenceAt, splitSentences } from './captions';
 import { initialState, reduce, type LessonEvent, type LessonState } from './machine';
-import { statusFromFailure, statusFromMeta, type StatusInfo } from './status';
+import { SHOWCASE_LABEL, statusFromFailure, statusFromMeta, type StatusInfo } from './status';
 import { matchTemplate, openerBeat } from './templates';
 
 /** The parts of the scene the director drives. Tests pass fakes. */
 export type DirectorScene = Pick<ClassroomScene, 'board' | 'equipment' | 'cameraDirector' | 'setMood'>;
 
-export type DirectorTeacher = Pick<TeacherController, 'setEmotion' | 'gesture' | 'walkTo' | 'lookAt' | 'attachLip' | 'settle'>;
+export type DirectorTeacher = Pick<TeacherController, 'setEmotion' | 'gesture' | 'walkTo' | 'lookAt' | 'attachLip' | 'settle' | 'perform'>;
 
 export interface Turn {
   role: 'student' | 'teacher';
@@ -25,6 +26,8 @@ export interface DirectorView {
   status: StatusInfo;
   /** Text being spoken now, for captions. */
   caption: string;
+  /** The sentence of `caption` being spoken at this moment, for the subtitle pill. */
+  captionSentence: string;
   /** Equipment node the student clicked, used as the target of the next doubt. */
   target?: string;
   /** One line for the student when something went wrong but the lesson goes on. */
@@ -39,6 +42,10 @@ export interface DirectorDeps {
   ai: Pick<AiClient, 'lesson' | 'doubt'>;
   sessions: Pick<SessionSync, 'save'>;
   now?: () => number;
+  /** False while the student holds the camera on a tab. The director then keeps its hands off the camera. Default: always auto. */
+  cameraAuto?: () => boolean;
+  /** Applies a lighting mood from a chat action. The app owns how it looks. */
+  setLighting?: (mood: LightingMood) => void;
 }
 
 export interface Director {
@@ -52,6 +59,12 @@ export interface Director {
   pick(nodeName: string): void;
   clearTarget(): void;
   stop(): void;
+  /** Skip to the next beat, or to the end after the last one. */
+  next(): void;
+  /** Play a lesson that is already built (the showcase library) without calling the AI. */
+  startShowcase(lesson: Lesson, title: string): void;
+  /** Speak a chat reply and carry out its action. Not part of the lesson state machine. */
+  playReply(reply: Pick<ChatReply, 'text' | 'action'>): void;
   dispose(): void;
 }
 
@@ -78,6 +91,7 @@ export function createDirector(deps: DirectorDeps): Director {
   let state: LessonState = initialState;
   let status: StatusInfo = { kind: 'none' };
   let caption = '';
+  let captionSentence = '';
   let target: string | undefined;
   let notice: string | undefined;
   let turns: Turn[] = [];
@@ -89,9 +103,11 @@ export function createDirector(deps: DirectorDeps): Director {
   let speaking: Speaking | null = null;
   let opener: Promise<void> | null = null;
   let disposed = false;
+  // A lesson handed in by the library, picked up when its planning phase starts.
+  let prefilled: { seq: number; lesson: Lesson } | undefined;
 
   function snapshot(): DirectorView {
-    return { state, status, caption, target, notice, turns };
+    return { state, status, caption, captionSentence, target, notice, turns };
   }
 
   function publish() {
@@ -133,12 +149,22 @@ export function createDirector(deps: DirectorDeps): Director {
   /** Speak one line with lip sync. Resolves 'ended' or 'cancelled'. */
   function say(text: string, rate: number, gesture: { gesture: Gesture; intensity: number } | null): Promise<'ended' | 'cancelled'> {
     caption = text;
+    const sentences = splitSentences(text);
+    captionSentence = sentences[0]?.text ?? text;
     publish();
     const lip: LipSyncSession = createLipSync(text, rate);
     const line = speech.speak(text, {
       rate,
       onStart: (t) => lip.start(t),
-      onWord: (index, t) => lip.onBoundary(index, t),
+      onWord: (index, t) => {
+        lip.onBoundary(index, t);
+        const s = sentenceAt(sentences, index);
+        // Publishes only when the sentence changes, not on every word.
+        if (s && caption === text && s.text !== captionSentence) {
+          captionSentence = s.text;
+          publish();
+        }
+      },
     });
     speaking = line;
     teacher.attachLip(lip);
@@ -147,6 +173,11 @@ export function createDirector(deps: DirectorDeps): Director {
       if (speaking === line) {
         speaking = null;
         teacher.attachLip(null);
+        if (captionSentence) {
+          // The subtitle pill goes away when the line is over.
+          captionSentence = '';
+          publish();
+        }
       }
       return r;
     });
@@ -159,6 +190,7 @@ export function createDirector(deps: DirectorDeps): Director {
   function stage(zone: Zone, emotion: Emotion) {
     teacher.setEmotion(emotion);
     scene.setMood(emotion);
+    if (deps.cameraAuto?.() === false) return;
     void Promise.resolve(scene.cameraDirector.go(CAMERA_FOR_ZONE[zone])).catch(() => undefined);
   }
 
@@ -236,6 +268,18 @@ export function createDirector(deps: DirectorDeps): Director {
   async function planLesson(topic: string, seq: number) {
     cancelRun();
     const id = run;
+    const ready = prefilled?.seq === seq ? prefilled.lesson : undefined;
+    prefilled = undefined;
+    if (ready) {
+      status = { kind: 'local', label: SHOWCASE_LABEL, reason: 'built-in lesson, no AI call' };
+      notice = undefined;
+      caption = '';
+      captionSentence = '';
+      await Promise.resolve();
+      if (disposed || state.phase !== 'planning' || state.seq !== seq) return;
+      dispatch({ type: 'planReady', seq, lesson: ready, source: 'template' });
+      return;
+    }
     status = { kind: 'pending', what: 'lesson' };
     notice = undefined;
     const opening = openerBeat(topic);
@@ -325,6 +369,7 @@ export function createDirector(deps: DirectorDeps): Director {
         status = { kind: 'none' };
         notice = next.error;
         caption = '';
+        captionSentence = '';
         scene.cameraDirector.setOrbit(false);
         return;
       case 'planning':
@@ -352,6 +397,21 @@ export function createDirector(deps: DirectorDeps): Director {
         void finish(next);
         return;
     }
+  }
+
+  async function playReply(reply: Pick<ChatReply, 'text' | 'action'>) {
+    cancelRun();
+    const id = run;
+    const a = reply.action ?? {};
+    notice = undefined;
+    teacher.lookAt('student');
+    // The teacher controller owns matching the queries to clips. Failures there must not silence the reply.
+    void Promise.resolve(teacher.perform({ bodyQuery: a.bodyQuery, faceQuery: a.faceQuery, emotion: a.emotion, hold: a.hold })).catch(() => undefined);
+    if (a.emotion) scene.setMood(a.emotion);
+    if (a.lighting) deps.setLighting?.(a.lighting);
+    if (a.camera) void Promise.resolve(scene.cameraDirector.go(a.camera)).catch(() => undefined);
+    await say(reply.text, 1, null);
+    if (id === run) publish();
   }
 
   function pause() {
@@ -410,6 +470,22 @@ export function createDirector(deps: DirectorDeps): Director {
 
     stop() {
       dispatch({ type: 'reset' });
+    },
+
+    next() {
+      dispatch({ type: 'next' });
+    },
+
+    startShowcase(lesson, title) {
+      target = undefined;
+      turns = [];
+      const seq = state.seq + 1;
+      prefilled = { seq, lesson };
+      dispatch({ type: 'start', topic: title });
+    },
+
+    playReply(reply) {
+      void playReply(reply);
     },
 
     dispose() {

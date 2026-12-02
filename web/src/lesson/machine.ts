@@ -32,6 +32,8 @@ export type LessonEvent =
   | { type: 'answerReady'; seq: number; answer: DoubtAnswer }
   | { type: 'answerFailed'; seq: number; message: string }
   | { type: 'resume' }
+  // Skip to the next beat, from a beat, a pause or an answer.
+  | { type: 'next' }
   | { type: 'reset' };
 
 function clampChars(n: number): number {
@@ -102,6 +104,15 @@ export function reduce(state: LessonState, event: LessonEvent): LessonState {
       if (state.phase !== 'paused' && state.phase !== 'answered') return state;
       // The beat restarts from its first word, so the spoken position is dropped.
       return { phase: 'playing', ...activeOf(state), playKey: state.playKey + 1 };
+    }
+
+    case 'next': {
+      if (state.phase !== 'playing' && state.phase !== 'paused' && state.phase !== 'answered') return state;
+      const next = state.beat + 1;
+      if (next >= state.lesson.beats.length) {
+        return { phase: 'finished', seq: state.seq, topic: state.topic, lesson: state.lesson, source: state.source };
+      }
+      return { phase: 'playing', ...activeOf(state), beat: next, playKey: state.playKey + 1 };
     }
 
     case 'reset':

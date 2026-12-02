@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { statusFromFailure, statusFromMeta } from '../lesson/status';
-import { formatStatus, statusTone } from './status-format';
+import { statusFromFailure, statusFromLocal, statusFromMeta } from '../lesson/status';
+import { formatStatus, formatTelemetry, statusTone } from './status-format';
 
 const meta = { provider: 'groq', model: 'openai/gpt-oss-120b', latencyMs: 842, totalMs: 900, usage: { totalTokens: 1204 }, fallbackFrom: [] };
 
@@ -37,5 +37,24 @@ describe('status strip text', () => {
     expect(formatStatus({ kind: 'none' })).toEqual(['no lesson yet']);
     expect(formatStatus({ kind: 'pending', what: 'lesson' })[0]).toContain('lesson');
     expect(statusTone({ kind: 'pending', what: 'doubt' })).toBe('idle');
+  });
+});
+
+describe('telemetry line', () => {
+  it('reads provider, latency, tokens and fallback state', () => {
+    expect(formatTelemetry(statusFromMeta({ ...meta, latencyMs: 2334, usage: { totalTokens: 1953 } }))).toBe('groq | 2334ms | 1953 tok | no fallback');
+  });
+
+  it('names the providers that failed before the answer', () => {
+    const s = statusFromMeta({ ...meta, provider: 'google', fallbackFrom: [{ provider: 'groq', reason: 'http 429' }] });
+    expect(formatTelemetry(s)).toBe('google | 842ms | 1204 tok | fallback from groq');
+  });
+
+  it('says honestly when nothing from the AI is on screen', () => {
+    expect(formatTelemetry({ kind: 'none' })).toBe('no requests yet');
+    expect(formatTelemetry(statusFromFailure({ kind: 'network', message: 'x' }))).toBe('offline template | the AI service could not be reached');
+    const local = statusFromLocal({ kind: 'http', message: 'x', status: 404 });
+    expect(formatTelemetry(local)).toBe('built-in reply | the AI service returned an error');
+    expect(statusTone(local)).toBe('warn');
   });
 });

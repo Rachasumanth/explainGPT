@@ -40,6 +40,27 @@ describe('ai client', () => {
     expect((f.mock.calls[0] as unknown as [string])[0]).toBe('https://api.example/api/doubt');
   });
 
+  it('calls the chat route and validates the reply and its action', async () => {
+    const f = vi.fn(async () => reply(200, { reply: { text: 'Hi!', action: { bodyQuery: 'wave', camera: 'face_closeup' }, suggestions: ['Tell me a joke'] }, meta }));
+    const r = await make(f as unknown as typeof fetch).chat({ message: 'hello', target: 'part_lens' });
+    expect(r.ok && r.reply).toMatchObject({ text: 'Hi!', action: { bodyQuery: 'wave', camera: 'face_closeup' }, suggestions: ['Tell me a joke'] });
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.example/api/chat');
+    expect(JSON.parse(init.body as string)).toEqual({ message: 'hello', target: 'part_lens' });
+  });
+
+  it('strips an action the server should not have sent (SEC-202 at the browser boundary)', async () => {
+    const f = vi.fn(async () => reply(200, { reply: { text: 'Hi there', action: { camera: 'inside_the_wall', lighting: 'strobe', emotion: 'angry', bodyQuery: 'x'.repeat(90) } }, meta }));
+    const r = await make(f as unknown as typeof fetch).chat({ message: 'hello' });
+    expect(r.ok && r.reply.action).toEqual({ bodyQuery: 'x'.repeat(60) });
+  });
+
+  it('reports a missing chat route as an http failure so the caller can answer locally', async () => {
+    const f = vi.fn(async () => reply(404, { error: 'not_found', message: 'No such route.' }));
+    const r = await make(f as unknown as typeof fetch).chat({ message: 'hello' });
+    expect(r).toMatchObject({ ok: false, error: { kind: 'http', status: 404 } });
+  });
+
   it('uses the url the auth layer chose (guest routes)', async () => {
     const auth: Auth = { ...createLocalAuth(), forRequest: async (r) => ({ url: `${r.apiBase}/guest${r.path}`, headers: { authorization: 'sig' } }) };
     const f = vi.fn(async () => reply(200, { lesson, meta }));

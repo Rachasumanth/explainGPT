@@ -28,7 +28,7 @@ interface Line {
   spoken: number;
 }
 
-function setup() {
+function setup(extra: Partial<Parameters<typeof createDirector>[0]> = {}) {
   const lines: Line[] = [];
   const speech = {
     available: true,
@@ -90,9 +90,10 @@ function setup() {
     lookAt: vi.fn(),
     attachLip: vi.fn(),
     settle: vi.fn(),
+    perform: vi.fn(async () => null),
   };
   const sessions = { save: vi.fn(async () => 'remote' as const) };
-  const director = createDirector({ scene, teacher, speech, ai, sessions, now: () => 1000 });
+  const director = createDirector({ scene, teacher, speech, ai, sessions, now: () => 1000, ...extra });
   return { director, lines, ai, lessonCalls, doubtCalls, scene, teacher, sessions };
 }
 
@@ -332,5 +333,87 @@ describe('director', () => {
     const n = seen.length;
     t.director.stop();
     expect(seen).toHaveLength(n);
+  });
+});
+
+describe('director: shell features', () => {
+  async function playing(t: ReturnType<typeof setup>) {
+    t.director.start('gravity');
+    t.lessonCalls[0]!.resolve(okLesson);
+    t.lines[0]!.end();
+    await settle();
+  }
+
+  it('skips to the next beat and then to the end', async () => {
+    const t = setup();
+    await playing(t);
+    t.director.next();
+    await settle();
+    expect(t.director.get().state).toMatchObject({ phase: 'playing', beat: 1 });
+    expect(t.lines.at(-1)!.text).toBe(lesson.beats[1]!.narration);
+    for (let i = 1; i < lesson.beats.length; i++) t.director.next();
+    expect(t.director.get().state.phase).toBe('finished');
+  });
+
+  it('keeps its hands off the camera while a tab holds it, and takes over again on auto', async () => {
+    let auto = false;
+    const t = setup({ cameraAuto: () => auto });
+    await playing(t);
+    expect(t.scene.cameraDirector.go).not.toHaveBeenCalled();
+    auto = true;
+    t.director.next();
+    await settle();
+    expect(t.scene.cameraDirector.go).toHaveBeenCalled();
+  });
+
+  it('shows the sentence being spoken and clears it when the line ends', async () => {
+    const t = setup();
+    await playing(t);
+    const text = lesson.beats[0]!.narration;
+    const view = () => t.director.get().captionSentence;
+    expect(text.startsWith(view())).toBe(true);
+    const second = text.indexOf('. ') + 2;
+    t.lines.at(-1)!.opts.onWord?.(second, 0);
+    expect(text.slice(second).startsWith(view())).toBe(true);
+    t.director.playReply({ text: 'One. Two.' });
+    await tick();
+    expect(view()).toBe('One.');
+    t.lines.at(-1)!.end();
+    await tick();
+    expect(view()).toBe('');
+  });
+
+  it('plays a showcase lesson without calling the AI and labels it', async () => {
+    const t = setup();
+    t.director.startShowcase(lesson, 'Gravity');
+    await settle();
+    expect(t.ai.lesson).not.toHaveBeenCalled();
+    expect(t.director.get().state).toMatchObject({ phase: 'playing', source: 'template', topic: 'Gravity' });
+    expect(t.director.get().status).toMatchObject({ kind: 'local', label: 'showcase lesson' });
+    expect(t.lines[0]!.text).toBe(lesson.beats[0]!.narration);
+  });
+
+  it('plays a chat reply: perform, camera, lighting, mood, then speech', async () => {
+    const setLighting = vi.fn();
+    const t = setup({ setLighting });
+    t.director.playReply({ text: 'Watch this!', action: { bodyQuery: 'dance', faceQuery: 'smile', emotion: 'enthusiastic', camera: 'face_closeup', lighting: 'cozy', hold: true } });
+    await tick();
+    expect(t.teacher.perform).toHaveBeenCalledWith({ bodyQuery: 'dance', faceQuery: 'smile', emotion: 'enthusiastic', hold: true });
+    expect(t.scene.cameraDirector.go).toHaveBeenCalledWith('face_closeup');
+    expect(setLighting).toHaveBeenCalledWith('cozy');
+    expect(t.lines.at(-1)!.text).toBe('Watch this!');
+    expect(t.director.get().caption).toBe('Watch this!');
+  });
+
+  it('still speaks the reply when perform rejects, and when there is no action', async () => {
+    const t = setup();
+    (t.teacher.perform as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('no clip'));
+    t.director.playReply({ text: 'Hello there.', action: { bodyQuery: 'wave' } });
+    await tick();
+    expect(t.lines.at(-1)!.text).toBe('Hello there.');
+    t.director.playReply({ text: 'Plain reply.' });
+    await tick();
+    expect(t.lines.at(-1)!.text).toBe('Plain reply.');
+    expect(t.scene.cameraDirector.go).not.toHaveBeenCalled();
   });
 });

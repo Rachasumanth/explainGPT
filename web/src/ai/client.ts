@@ -1,8 +1,11 @@
 import { z, type ZodType } from 'zod';
 import {
+  ChatResponseSchema,
   DoubtResponseSchema,
   LessonResponseSchema,
   SessionBodySchema,
+  type ChatBody,
+  type ChatReply,
   type DoubtAnswer,
   type DoubtRequest,
   type Lesson,
@@ -41,6 +44,7 @@ export interface AiClientOptions {
 export interface AiClient {
   lesson(topic: string, level?: string): Promise<Result<{ lesson: Lesson; meta: ResponseMeta }>>;
   doubt(req: DoubtRequest): Promise<Result<{ answer: DoubtAnswer; meta: ResponseMeta }>>;
+  chat(req: ChatBody): Promise<Result<{ reply: ChatReply; meta: ResponseMeta }>>;
   putSession(id: string, body: SessionBody): Promise<Result<{ updatedAt?: number }>>;
   getSession(id: string): Promise<Result<{ session: SessionBody }>>;
 }
@@ -130,6 +134,10 @@ export function createAiClient(opts: AiClientOptions): AiClient {
     async doubt(req) {
       const r = await call('POST', '/api/doubt', req, DoubtResponseSchema);
       return r.ok ? { ok: true, answer: r.data.answer, meta: r.data.meta } : r;
+    },
+    async chat(req) {
+      const r = await call('POST', '/api/chat', req, ChatResponseSchema);
+      return r.ok ? { ok: true, reply: r.data.reply, meta: r.data.meta } : r;
     },
     async putSession(id, body) {
       const r = await call('PUT', `/api/sessions/${encodeURIComponent(id)}`, body, SaveAck);
