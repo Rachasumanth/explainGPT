@@ -1,10 +1,14 @@
-// Procedural face expression clips: web/public/anim/face_*.json + face_manifest.json
+// Procedural face clips: web/public/anim/face_base.json, face_pack_*.glb and face_manifest.json
 // Usage: node tools/face/generate.mjs
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { rng } from '../equipment/kit.mjs';
 import { animOut, modelsOut } from '../lib/paths.mjs';
+import { authorClip } from './author.mjs';
 import { BLINK, BROW_FLASHES, EXPRESSIONS, MICRO, PAIRS, RUNTIME } from './expressions.mjs';
+import { packToGlb } from './glb.mjs';
+import { TEACHER_EMOTIONS, loadSpecs } from './library.mjs';
+import { planPacks } from './packs.mjs';
 
 const FPS = 10;
 const round = (x) => Math.round(x * 1000) / 1000;
@@ -91,22 +95,83 @@ export function buildBrowFlash(kind, weights, valid, duration = RUNTIME.browFlas
   return { name: `brow_flash_${kind}`, expression: 'brow_flash', variant: kind, duration, loop: false, additive: true, fps: 60, tracks };
 }
 
-function main() {
-  const valid = arkitNames();
-  mkdirSync(animOut, { recursive: true });
+// Hand tuned baseline: blink, brow flashes and one small set of expressions per emotion. One file, loaded first,
+// so the face works before any pack arrives and when a pack fails to load.
+export function buildBase(valid) {
   const clips = [];
   for (const [expression, def] of Object.entries(EXPRESSIONS)) for (const variant of def.variants) clips.push(buildClip(expression, variant, def, valid));
   clips.push(buildBlink());
   for (const [kind, w] of Object.entries(BROW_FLASHES)) clips.push(buildBrowFlash(kind, w, valid));
-  const manifest = {
-    blendshapeSource: 'web/public/models/teacher/blendshapes.json',
-    expressions: Object.keys(EXPRESSIONS),
-    clips: clips.map((c) => ({ name: c.name, expression: c.expression, variant: c.variant, duration: c.duration, loop: c.loop, additive: c.additive, file: `face_${c.name}.json`, channels: Object.keys(c.tracks).length })),
-    runtime: RUNTIME,
-  };
-  for (const c of clips) writeFileSync(join(animOut, `face_${c.name}.json`), JSON.stringify(c) + '\n');
-  writeFileSync(join(animOut, 'face_manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  console.log(`${clips.length} face clips (${Object.keys(EXPRESSIONS).length} expressions)`);
+  return clips;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+const apexOf = (clip) => {
+  let best = 0; let bestSum = -1;
+  clip.times.forEach((_, i) => {
+    const sum = Object.values(clip.channels).reduce((s, a) => s + a[i], 0);
+    if (sum > bestSum) { bestSum = sum; best = i; }
+  });
+  return clip.times[best];
+};
+
+export async function buildLibrary(valid) {
+  const targets = [...valid].sort();
+  const specs = loadSpecs();
+  const authored = specs.map((s) => ({ spec: s, clip: authorClip(s, targets) }));
+  const plan = planPacks(specs);
+  const packs = [];
+  for (const p of plan) {
+    const members = p.names.map((n) => authored.find((a) => a.spec.name === n));
+    const bytes = await packToGlb(members.map((m) => m.clip), targets, { id: p.id, core: p.core });
+    packs.push({ ...p, bytes });
+  }
+  return { targets, authored, packs };
+}
+
+async function main() {
+  const valid = arkitNames();
+  mkdirSync(animOut, { recursive: true });
+  const base = buildBase(valid);
+  const { authored, packs } = await buildLibrary(valid);
+  // A re-run should not leave files of an older layout behind.
+  const keep = new Set(['face_manifest.json', 'face_base.json', ...packs.map((p) => p.file)]);
+  for (const f of readdirSync(animOut)) if (/^face_.*\.(json|glb)$/.test(f) && !keep.has(f)) rmSync(join(animOut, f));
+  writeFileSync(join(animOut, 'face_base.json'), JSON.stringify({ clips: base }) + '\n');
+  for (const p of packs) writeFileSync(join(animOut, p.file), p.bytes);
+  const packOf = new Map(packs.flatMap((p) => p.names.map((n) => [n, p])));
+  const manifest = {
+    blendshapeSource: 'web/public/models/teacher/blendshapes.json',
+    expressions: TEACHER_EMOTIONS,
+    base: {
+      file: 'face_base.json',
+      clips: base.map((c) => ({ name: c.name, expression: c.expression, duration: c.duration, loop: c.loop, additive: c.additive })),
+    },
+    packs: packs.map((p) => ({ id: p.id, file: p.file, core: p.core, bytes: p.bytes.length, clips: p.names.length, teacherEmotions: p.teacherEmotions })),
+    totalPackBytes: packs.reduce((s, p) => s + p.bytes.length, 0),
+    clips: authored.map(({ spec, clip }) => ({
+      name: spec.name,
+      // `expression` is the field the web picker filters on, it carries the teacher emotion.
+      expression: spec.teacherEmotion,
+      emotion: spec.emotion,
+      teacherEmotion: spec.teacherEmotion,
+      kind: spec.kind,
+      phase: spec.phase,
+      description: spec.description,
+      keywords: spec.keywords,
+      duration: spec.duration,
+      apex: apexOf(clip),
+      loop: clip.loop,
+      additive: false,
+      pack: packOf.get(spec.name).file,
+      source: 'procedural, authored in tools/face',
+      license: 'own work (explainGPT)',
+    })),
+    runtime: RUNTIME,
+  };
+  writeFileSync(join(animOut, 'face_manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  const kb = (n) => `${(n / 1024).toFixed(0)} KB`;
+  console.log(`${authored.length} library clips in ${packs.length} packs (${kb(manifest.totalPackBytes)}), ${base.length} base clips`);
+  for (const p of manifest.packs) console.log(`  ${p.file.padEnd(48)} ${String(p.clips).padStart(3)} clips ${kb(p.bytes).padStart(8)}`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) main().catch((e) => { console.error(e); process.exit(1); });

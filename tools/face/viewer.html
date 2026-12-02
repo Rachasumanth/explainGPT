@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#20242b}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<body>
+<script type="module">
+// Loads the teacher once and renders many weight sets, so a sheet of faces does not reload the model each time.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+
+const params = new URLSearchParams(location.search);
+const W = +params.get('w') || 300, H = +params.get('h') || 300;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.appendChild(renderer.domElement);
+let scene, cam, morphMeshes = [], hair = [];
+
+window.setup = async ({ model, cam: pos, target, hideHair }) => {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color('#2b313b');
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 0.6));
+  const d = new THREE.DirectionalLight(0xffffff, 1.6);
+  d.position.set(1.2, 2.5, 3);
+  scene.add(d);
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(model);
+  scene.add(gltf.scene);
+  gltf.scene.traverse((o) => {
+    if (o.morphTargetDictionary) morphMeshes.push(o);
+    if (/HAIR/i.test(o.name)) hair.push(o);
+  });
+  if (hideHair) for (const h of hair) h.visible = false;
+  cam = new THREE.PerspectiveCamera(35, W / H, 0.01, 50);
+  cam.position.set(...pos);
+  cam.lookAt(...target);
+  gltf.scene.updateMatrixWorld(true);
+  return morphMeshes.length;
+};
+
+window.shoot = (weights) => {
+  for (const m of morphMeshes) {
+    m.morphTargetInfluences.fill(0);
+    for (const [k, v] of Object.entries(weights)) if (k in m.morphTargetDictionary) m.morphTargetInfluences[m.morphTargetDictionary[k]] = v;
+  }
+  renderer.render(scene, cam);
+  return renderer.domElement.toDataURL('image/png');
+};
+window.viewerReady = true;
+</script>
