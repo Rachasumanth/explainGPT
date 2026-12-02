@@ -6,6 +6,7 @@ import {
   beatFromDirection,
   directionFromOutline,
   FILLER_LINES,
+  OPENER_CORE_LINES,
   openerPlan,
   placeholderBeat,
   planFromAnswer,
@@ -460,6 +461,8 @@ export function createDirector(deps: DirectorDeps): Director {
     const key = lessonKey;
     const ready = prefilled?.seq === seq ? prefilled.lesson : undefined;
     prefilled = undefined;
+    // The opener goes on while the lesson waits for beat 1 and while beat 1 waits for the opener to finish its sentence.
+    const openerOn = () => !disposed && key === lessonKey && (state.phase === 'planning' || (state.phase === 'playing' && state.beat === 0 && state.playKey === 1));
     const stale = () => disposed || state.phase !== 'planning' || state.seq !== seq || key !== lessonKey;
     if (ready) {
       setStatus({ kind: 'local', label: SHOWCASE_LABEL, reason: 'built-in lesson, no AI call' });
@@ -481,10 +484,18 @@ export function createDirector(deps: DirectorDeps): Director {
       // The opener is spoken even if the board or the lighting fails.
     }
     shotOpened = true;
-    const talk = sayLine(opening.direction.lines[0]!, 0, 1, true).then(async (r) => {
+    const talk = (async () => {
+      const spoken = opening.direction.lines;
+      for (let i = 0; i < spoken.length; i++) {
+        // Beat 1 is already in: skip the sentence that only fills the wait.
+        if (i >= OPENER_CORE_LINES && state.phase !== 'planning') break;
+        if (!openerOn()) return;
+        const r = await sayLine(spoken[i]!, i, 1, i === 0);
+        if (r !== 'ended' || !openerOn()) return;
+      }
       // If beat 1 is still being directed when the opener ends, a short line keeps her talking (DS-16).
-      if (r === 'ended' && id === run && !stale() && !plans.has(0)) await sayLine(fillerLine(), 0, 1, false);
-    });
+      if (state.phase === 'planning' && openerOn()) await sayLine(fillerLine(), 0, 1, false);
+    })();
     opener = talk.finally(() => {
       if (id === run) opener = null;
     });

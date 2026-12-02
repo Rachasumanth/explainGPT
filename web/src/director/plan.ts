@@ -21,11 +21,20 @@ export const FILLER_LINES: readonly string[] = [
   'Almost there. Give me a second to get this ready.',
 ];
 
-/** The canned opener as a plan, so it is performed like every other beat. */
+/**
+ * The canned opener as a plan, one line per sentence. The director drops the closing "give me a moment" sentence when the
+ * first beat is already in, so a quick backend does not wait behind a sentence that no longer fits.
+ */
 export function openerPlan(beat: Beat): PlannedBeat {
   const plan = planFromBeat(beat);
-  return { ...plan, direction: { ...plan.direction, lighting: 'warm_welcome', lines: plan.direction.lines.map((l) => ({ ...l, zone: 'home' as const, look: 'student' as const })) }, legacy: undefined };
+  const first = plan.direction.lines[0]!;
+  const sentences = beat.narration.match(/[^.!?]+[.!?]+/g)?.map((x) => x.trim()) ?? [beat.narration];
+  const lines = sentences.map((text) => ({ ...first, text, zone: 'home' as const, look: 'student' as const }));
+  return { direction: { ...plan.direction, lighting: 'warm_welcome', lines }, legacy: undefined };
 }
+
+/** Sentences of the opener that are always spoken. The ones after them only fill the wait for beat 1. */
+export const OPENER_CORE_LINES = 2;
 
 const MAX_NARRATION = 1200;
 
