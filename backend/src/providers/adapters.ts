@@ -8,7 +8,7 @@ const google: ProviderAdapter = {
   name: 'google',
   envKeys: 'GOOGLE_AI_KEYS',
   modelEnv: 'GOOGLE_AI_MODEL',
-  defaultModel: 'gemini-2.5-flash',
+  defaultModel: 'gemini-3.5-flash-lite',
   async call(req, ctx) {
     interface GeminiShape {
       candidates?: { content?: { parts?: { text?: unknown; thought?: unknown }[] } }[];
@@ -139,5 +139,6 @@ const cloudflare: ProviderAdapter = {
 
 export const ADAPTERS: Record<ProviderName, ProviderAdapter> = { google, groq, openrouter, mistral, nvidia, cohere, cloudflare };
 
-// Fastest and most reliable for 1.5k-token JSON first. Override with PROVIDER_ORDER.
-export const DEFAULT_ORDER: ProviderName[] = ['groq', 'google', 'mistral', 'nvidia', 'openrouter', 'cohere', 'cloudflare'];
+// Fastest and most reliable for 1.5k-token JSON first. Checked 2026-12-02: mistral answers 402 and nvidia times out on these
+// free keys, so they go last. Override with PROVIDER_ORDER.
+export const DEFAULT_ORDER: ProviderName[] = ['groq', 'google', 'cohere', 'openrouter', 'nvidia', 'mistral', 'cloudflare'];

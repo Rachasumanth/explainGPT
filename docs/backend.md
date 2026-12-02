@@ -85,7 +85,7 @@ Catalog: `director/catalog.ts` uses `lib/catalog-search.ts`. The deployed bundle
 
 ## Provider cascade
 
-Order comes from `PROVIDER_ORDER`, default `groq,google,mistral,nvidia,openrouter,cohere,cloudflare`.
+Order comes from `PROVIDER_ORDER`, default `groq,google,cohere,openrouter,nvidia,mistral,cloudflare`.
 Providers without keys are skipped. Cloudflare also needs `CLOUDFLARE_ACCOUNT_ID`.
 
 - Keys rotate round robin inside a provider. State is per process, so each Lambda container has its own.
@@ -99,7 +99,7 @@ Default models (checked against each provider's model list endpoint on 2026-12-0
 | Provider | Model |
 |---|---|
 | groq | `openai/gpt-oss-120b` |
-| google | `gemini-2.5-flash` (answers 404 for new keys, set `GOOGLE_AI_MODEL` or use the director tiers, which use `gemini-3-flash-preview` and `gemini-3.1-flash-lite`) |
+| google | `gemini-3.5-flash-lite` (2.5 models answer 404 for new keys; the director tiers pick their own ids) |
 | mistral | `mistral-small-latest` |
 | nvidia | `nvidia/nemotron-3.5-lightning-30b-a3b` |
 | openrouter | `google/gemma-4-31b-it:free` |
