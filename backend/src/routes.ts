@@ -1,6 +1,7 @@
 import { HttpError, errorResponse, logEvent, normalizedPath, type ApiEvent, type ApiResult } from './lib/http';
 import type { Deps } from './lib/deps';
 import { chat, doubt, lesson } from './handlers/ai';
+import { beat, outline } from './handlers/director';
 import { health } from './handlers/health';
 import { media } from './handlers/media';
 import { getSession, putSession } from './handlers/sessions';
@@ -17,6 +18,8 @@ interface Route {
 const routes: Route[] = [
   { group: 'health', method: 'GET', pattern: /^\/health$/, handle: (_d, e) => health(e) },
   { group: 'ai', method: 'POST', pattern: /^\/api\/lesson$/, handle: (d, e) => lesson(d(), e) },
+  { group: 'ai', method: 'POST', pattern: /^\/api\/lesson\/outline$/, handle: (d, e) => outline(d(), e) },
+  { group: 'ai', method: 'POST', pattern: /^\/api\/lesson\/beat$/, handle: (d, e) => beat(d(), e) },
   { group: 'ai', method: 'POST', pattern: /^\/api\/doubt$/, handle: (d, e) => doubt(d(), e) },
   { group: 'ai', method: 'POST', pattern: /^\/api\/chat$/, handle: (d, e) => chat(d(), e) },
   { group: 'media', method: 'GET', pattern: /^\/api\/media$/, handle: (d, e) => media(d(), e) },

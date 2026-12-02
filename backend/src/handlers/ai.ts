@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { identityFrom } from '../lib/auth';
 import type { Deps } from '../lib/deps';
 import { generateChat, generateDoubt, generateLesson } from '../lib/generate';
@@ -5,10 +6,14 @@ import { HttpError, json, logEvent, readJsonBody, type ApiEvent } from '../lib/h
 import { enforceRate, limitsFrom } from '../lib/rate-limit';
 import { ChatRequestSchema, DoubtRequestSchema, LessonRequestSchema } from '../lib/schema';
 import { AllProvidersFailedError } from '../providers/cascade';
+import { DoubtDirectionRequestSchema } from '../director/api';
+import { defaultCatalog } from '../director/catalog';
+import { directDoubt } from '../director/pipeline';
 
-async function guarded<T>(deps: Deps, event: ApiEvent, scope: string, work: () => Promise<T>): Promise<T> {
+// `scale` widens the budget for routes that legitimately repeat inside one action, like the beats of a lesson.
+export async function guarded<T>(deps: Deps, event: ApiEvent, scope: string, work: () => Promise<T>, scale = 1): Promise<T> {
   const who = identityFrom(event);
-  await enforceRate(deps.counter, scope, who, limitsFrom(deps.env, who.kind), deps.now());
+  await enforceRate(deps.counter, scope, who, limitsFrom(deps.env, who.kind, scale), deps.now());
   try {
     return await work();
   } catch (err) {
@@ -30,9 +35,17 @@ export async function lesson(deps: Deps, event: ApiEvent) {
   });
 }
 
+// The old body keeps its old answer. A body with `mode: "direction"` gets a short BeatDirection back (DS-9).
+const AnyDoubtSchema = z.union([DoubtDirectionRequestSchema, DoubtRequestSchema]);
+
 export async function doubt(deps: Deps, event: ApiEvent) {
   return guarded(deps, event, 'doubt', async () => {
-    const body = readJsonBody(event, DoubtRequestSchema);
+    const body = readJsonBody(event, AnyDoubtSchema);
+    if ('mode' in body) {
+      const out = await directDoubt({ cascade: await deps.cascade(), catalog: deps.catalog ?? defaultCatalog, media: deps.media, now: deps.now }, body);
+      logEvent('doubt_direction_ok', { provider: out.meta.provider, model: out.meta.model, latencyMs: out.meta.latencyMs, fallbacks: out.meta.fallbackFrom.length });
+      return json(200, out);
+    }
     const out = await generateDoubt(await deps.cascade(), body);
     logEvent('doubt_ok', { provider: out.meta.provider, model: out.meta.model, latencyMs: out.meta.latencyMs, fallbacks: out.meta.fallbackFrom.length });
     return json(200, out);

@@ -31,3 +31,16 @@ Contract: `backend/src/lib/direction.ts`.
 - **SEC-501 (CWE-1427)** WHEN agent prompts are built THE SYSTEM SHALL pass student text and retrieved catalog text as quoted data and keep instructions fixed.
 - **SEC-502 (CWE-20)** WHEN an agent names an object, part, action, shot, lighting preset or clip THE SYSTEM SHALL accept only values from the premade lists and the chosen object's manifest.
 - **SEC-503 (CWE-770)** WHEN a lesson is directed THE SYSTEM SHALL count it as one lesson against the rate limit, cap agent calls at 1 planner + 8 finders + 8 directors + 8 retries, and stop early when the cascade deadline is reached.
+
+## Property-based invariants
+- **INV-DS-1** WHEN `validateDirection` receives any JSON value THE SYSTEM SHALL either return a direction that passes `BeatDirectionSchema` or throw `DirectionError`, and no other error type.
+- **INV-DS-2** WHEN `validateDirection` returns THE SYSTEM SHALL have only equipment actions from the common list or the chosen object's actions, only parts from its manifest, and no object id, equipment cue or table shot when no object was chosen.
+- **INV-DS-3** WHEN `validateDirection` returns THE SYSTEM SHALL report dropped cues no greater than counted cues, and applying it again to its own output SHALL change nothing.
+- **INV-DS-4** WHEN a model answer carries keys such as `__proto__` or `constructor`, at any depth, THE SYSTEM SHALL leave them out of the direction and SHALL NOT change any object prototype.
+
+Tests: `backend/src/director/validate.property.test.ts`, plus the example tests next to it.
+
+## Backend interface notes
+- `POST /api/lesson/outline` counts one lesson under the `lesson` rate-limit scope. `POST /api/lesson/beat` has its own `beat` scope with 8 times the lesson budget, so one outline pays for up to 8 beats. `POST /api/doubt` with `mode: "direction"` uses the existing `doubt` scope and returns `{ direction, meta }`, where `direction` has 1 to 3 lines, an optional slide and no lighting.
+- A direction without an object has no `objectId` (the contract turns `null` into absent).
+- `meta` keeps the old fields (provider, model, latencyMs, totalMs, usage, fallbackFrom) for the agent that wrote the words, adds `agents[]` with one entry per call (`source` is `model`, `rules` or `skipped`) and `usedRules`.

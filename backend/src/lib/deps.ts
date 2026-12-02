@@ -2,6 +2,7 @@ import { createCascade, type Cascade } from '../providers/cascade';
 import { loadProviderEnv, type Env } from './env';
 import { createMediaService, dynamoMediaCache, memoryMediaCache, type MediaService } from './media';
 import { parseKeyList } from '../providers/key-pool';
+import type { CatalogPort } from '../director/catalog';
 import { dynamoCounter, memoryCounter, type Counter } from './rate-limit';
 import { dynamoSessionStore, memorySessionStore, type SessionStore } from './session-store';
 
@@ -10,6 +11,8 @@ export interface Deps {
   counter: Counter;
   sessions: SessionStore;
   media: MediaService;
+  // Optional until catalog v2 lands. The handlers fall back to the empty stand-in in director/catalog.ts.
+  catalog?: CatalogPort;
   env: Env;
   fetch: typeof fetch;
   now: () => number;
@@ -46,6 +49,7 @@ export function createDeps(env: Env = process.env, overrides: Partial<Deps> = {}
         cache: mediaCache,
         now,
       }),
+    catalog: overrides.catalog,
     fetch: doFetch,
     now,
     cascade:
