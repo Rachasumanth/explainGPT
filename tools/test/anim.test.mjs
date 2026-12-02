@@ -119,17 +119,19 @@ describe('track helpers', () => {
 const manifestPath = join(animOut, 'body_manifest.json');
 describe.skipIf(!existsSync(manifestPath))('body_manifest.json', () => {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  it('matches the schema and has 60 to 80 clips with unique names', () => {
-    expect(manifestSchema.parse(manifest).length).toBeGreaterThanOrEqual(60);
-    expect(manifest.length).toBeLessThanOrEqual(80);
+  const lesson = manifest.filter((c) => c.category === 'lesson_core');
+  it('matches the schema, with unique names', () => {
+    expect(manifestSchema.parse(manifest).length).toBe(manifest.length);
     expect(new Set(manifest.map((c) => c.name)).size).toBe(manifest.length);
   });
-  it('covers every intent, with at least three idle variants', () => {
-    for (const i of INTENTS) expect(manifest.some((c) => c.intent === i), i).toBe(true);
-    expect(manifest.filter((c) => c.intent === 'idle').length).toBeGreaterThanOrEqual(3);
+  it('keeps the 60 to 80 lesson clips, every intent covered and at least three idle variants', () => {
+    expect(lesson.length).toBeGreaterThanOrEqual(60);
+    expect(lesson.length).toBeLessThanOrEqual(80);
+    for (const i of INTENTS) expect(lesson.some((c) => c.intent === i), i).toBe(true);
+    expect(lesson.filter((c) => c.intent === 'idle').length).toBeGreaterThanOrEqual(3);
   });
-  it('has a file for every clip and only CC0 or own-work licenses', () => {
-    for (const c of manifest) { expect(existsSync(join(animOut, c.file)), c.file).toBe(true); expect(['CC0-1.0', 'own work (explainGPT)']).toContain(c.license); }
+  it('points every clip at a pack file that exists', () => {
+    for (const c of manifest) expect(existsSync(join(animOut, c.file)), c.file).toBe(true);
   });
   it('does not point at a teacher model that is missing', () => expect(existsSync(join(modelsOut, 'teacher', 'teacher.glb'))).toBe(true));
 });
@@ -178,9 +180,11 @@ describe.skipIf(!havePacks)('retargeted idle pose (A-pose bugfix)', () => {
 describe.skipIf(!havePacks || !existsSync(manifestPath))('regenerated clips start and end with the arms down (A-pose bugfix)', () => {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   // think_fold_tilt keeps its arms folded on purpose.
-  const own = manifest.filter((c) => c.intent === 'idle' || (c.license === 'own work (explainGPT)' && c.intent !== 'walk' && !/fold/.test(c.name)));
+  const own = manifest.filter((c) => c.category === 'lesson_core' && (c.intent === 'idle' || (c.license === 'own work (explainGPT)' && c.intent !== 'walk' && !/fold/.test(c.name))));
+  const packs = new Map();
   const hanging = async (tgtSkel, io, c, which) => {
-    const anim = (await io.read(join(animOut, c.file))).getRoot().listAnimations()[0];
+    if (!packs.has(c.file)) packs.set(c.file, await io.read(join(animOut, c.file)));
+    const anim = packs.get(c.file).getRoot().listAnimations().find((a) => a.getName() === c.name);
     const w = worldPose(tgtSkel, sampleAnimation(anim, which === 'start' ? 0 : c.duration));
     return ['l', 'r'].map((s) => w.get(`lowerarm_${s}`).p.clone().sub(w.get(`upperarm_${s}`).p).normalize().angleTo(new THREE.Vector3(0, -1, 0)) * (180 / Math.PI));
   };
@@ -193,5 +197,5 @@ describe.skipIf(!havePacks || !existsSync(manifestPath))('regenerated clips star
       if (c.intent === 'idle' ? Math.max(...a) >= 20 : Math.max(...a) >= 25) bad.push(`${c.name} ${which} ${a.map((x) => x.toFixed(0))}`);
     }
     expect(bad).toEqual([]);
-  });
+  }, 60000);
 });

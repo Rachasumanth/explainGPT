@@ -36,9 +36,38 @@ Two notes:
 - quaternius.com/license.html currently describes a "Quaternius Asset License (QAL) v1.0" that forbids redistributing assets, modified or not, as standalone assets. The three pack pages and the files inside the zips say CC0, so CC0 applies to what we used. If you add another Quaternius pack, read its own `License.txt` first.
 - The Pro and Source tiers of the Universal Animation Library are paid. We only used the free Standard files.
 
-Clips in `body_manifest.json` carry `license: "CC0-1.0"` when they come from a pack, and `"own work (explainGPT)"` when they are gestures authored in `tools/anim/gestures.mjs`. Authored clips still use the pack's idle or walk for legs, spine and breathing, so they are derived from a CC0 clip as well.
+Clips in `body_manifest.json` carry `license: "CC0-1.0"` when they come from a pack, and `"own work (explainGPT)"` when they are gestures authored in `tools/anim/gestures.mjs` or `library-gestures.mjs`. Authored clips still use a pack's idle or walk for legs, spine and breathing, so they are derived from a CC0 clip as well.
 
 Face clips in `face_manifest.json` carry `license: "own work (explainGPT)"`. All 127 library clips and the base clips are authored in code under `tools/face/`. No face data set, video or motion capture was downloaded. Some clip names in `clip-library.json` mention data sets (RAVDESS, EmoTalk, eNTERFACE, a keyframe face set), and those names are only labels. No weights from them are used.
+
+## Motion capture (body library)
+
+Downloaded by `npm run anim:download -w tools` (`tools/download-mocap.mjs`) into `assets-src/anim/bandai` and `assets-src/anim/cmu` (both gitignored). Only the retargeted clips are committed, inside `web/public/anim/pack_*.glb`. Every clip in `body_manifest.json` records its source and license, the `license` field is one of the four values below.
+
+| Source | Where | License | `license` in the manifest | Clips |
+| --- | --- | --- | --- | --- |
+| Bandai Namco Research Motion Dataset 1 and 2 (Bandai Namco Research Inc.) | https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset, commit `74ead3ba1ae4696404e6086233779f60de8bf9ef` | CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/ (the `LICENSE` file of each dataset folder) | `CC-BY-NC-4.0` | 25 |
+| CMU Graphics Lab Motion Capture Database | http://mocap.cs.cmu.edu, 36 trials, listed below | "free for all uses", see the terms below | `CMU-mocap (free for all uses, no direct resale)` | 41 |
+| Quaternius Universal Animation Library 1 and 2, KayKit Character Animations | see the table above | CC0 1.0 | `CC0-1.0` | 62 |
+| Gestures written for explainGPT (`tools/anim/gestures.mjs`, `library-gestures.mjs`) | this repo | own work | `own work (explainGPT)` | 142 |
+
+Authored clips are keyframed arm, head and leg poses played over a retargeted CC0 or Bandai/CMU base clip, which `source` names.
+
+### Bandai Namco Research Motion Dataset (CC BY-NC 4.0)
+
+Attribution: Bandai Namco Research Inc., "Bandai-Namco-Research-Motiondataset-1" and "-2", https://github.com/BandaiNamcoResearchInc/Bandai-Namco-Research-Motiondataset, licensed under CC BY-NC 4.0. Changes: the BVH skeleton was retargeted onto the teacher character, clips were cut to a window, turned to face forward, played in place and in some cases mirrored. Paper: Kobayashi et al., "Motion Capture Dataset for Practical Use of AI-based Motion Editing and Stylization", arXiv:2306.08861.
+
+**NonCommercial.** CC BY-NC 4.0 does not allow commercial use. The 25 clips are the ones whose manifest `license` is `CC-BY-NC-4.0` (names starting `bandai_dataset_` plus `walk`, `gesture_open_welcome`, `gesture_small_pinch_right` and `gesture_expand_width`). If explainGPT is ever offered commercially, take them out of the library first. The earlier clause TA-3 allowed only CC0 and CC-BY packs, TA-17 added this dataset on purpose.
+
+### CMU Graphics Lab Motion Capture Database
+
+Terms from the database FAQ: "This data is free for use in research projects. You may include this data in commercially-sold products, but you may not resell this data directly, even in converted form." The clips ship inside the app, which is not reselling the data on its own, but do not publish `pack_*.glb` as a standalone download. Acknowledgement the database asks for: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217."
+
+Trials used (subject_trial): 01_02 01_04 01_09 01_12 02_06 05_02 05_11 13_09 13_17 13_19 13_29 13_30 13_31 14_06 42_01 49_06 49_18 49_19 49_20 62_18 75_02 75_03 75_06 77_04 77_17 77_18 79_18 85_01 85_04 85_05 88_02 90_12 90_16 90_18 139_18 140_03.
+
+### Not used
+
+Mixamo and any other source that needs a login or forbids redistribution (TA-18).
 
 ## Tools used at build time
 

@@ -3,43 +3,55 @@
 Everything here is under `tools/` and writes to `web/public/anim/`.
 
 ```
-npm run anim:download -w tools     # CC0 packs into assets-src/anim (needs network)
-npm run anim:retarget -w tools     # body_*.glb + body_manifest.json
-npm run face -w tools              # face_base.json, face_pack_*.glb, face_manifest.json
-npm run face:sheet -w tools        # close-up renders of face clips, see the Face section
-npm run anim:sheet -w tools        # contact sheet of every body clip at its stroke time
+npm run anim:download -w tools     # CC0 packs, the Bandai Namco dataset and the CMU trials into assets-src/anim (needs network)
+npm run anim:retarget -w tools     # pack_*.glb + body_manifest.json, about 40 s
+npm run face -w tools              # face_*.json + face_manifest.json
+npm run anim:sheet -w tools        # contact sheet of every body clip at its stroke time (add -- --triple for first, stroke, last)
+node anim-survey.mjs cmu:13_11 bandai:1/walk_normal_002 ual1:Idle_Loop    # frames across source clips, to choose a window
 ```
 
-`npm run convert:character -w tools` has to run first, because the retargeter reads `web/public/models/teacher/teacher.glb`.
+`npm run convert:character -w tools` has to run first, because the retargeter reads `web/public/models/teacher/teacher.glb`. `node retarget-anim.mjs --only=a,b` builds just those clips into `assets-src/anim-preview`, `web/public` stays as it is.
 
 ## Body clips
 
-73 clips across the eleven intents (see `body_manifest.json`). Entry shape:
+270 clips: the 73 lesson clips the lesson engine picks by intent (`category: "lesson_core"`) and the 197 clips of `.kiro/specs/teacher-animation/clip-library.json` (TA-15 to TA-22). Entry shape, one per clip in `body_manifest.json`:
 
 ```json
-{ "name": "trace_point_forward_r", "intent": "trace", "duration": 2.6, "strokeTime": 1.2, "loop": false,
-  "source": "authored for explainGPT on top of ...", "license": "own work (explainGPT)", "file": "body_trace_point_forward_r.glb" }
+{ "name": "gesture_open_welcome", "intent": "open", "duration": 2.67, "strokeTime": 0.92, "loop": false,
+  "source": "Bandai Namco Research Motion Dataset, dataset-2_wave-right-hand_masculine_012, 2.1-4.8 s, retargeted",
+  "license": "CC-BY-NC-4.0", "file": "pack_core.glb", "pack": "core", "category": "core_teacher",
+  "description": "Wave Right Hand Confident", "keywords": "wave right hand confident greet welcome ...",
+  "fit": "good", "lesson": true, "upright": true, "armsDown": true }
 ```
 
-`file` is an addition to the fields in the spec, and walk clips have an optional `speed` (ground speed in m/s on the teacher, measured from the root-motion version of the pack clip) so the controller can match stride to travel.
+- `file` is the pack, `name` is also the name of the animation inside it. Walk clips have an optional `speed` (ground speed in m/s on the teacher, measured from the root-motion version of the pack clip) so the controller can match stride to travel.
+- `fit` says how close the motion is to the description: `good`, `approx` (same kind of motion, other details: no prop, other style, a stand-in) or `weak` (loosely related). Weak clips are kept for a direct request ("lie down") and never picked for a lesson.
+- `lesson` marks the clips the lesson may pick by intent and idle. It is true for upright clips of the lesson core, the core teacher, talk gesture and conversational categories that are not weak and not about violence, panic, props or locomotion (see `lessonClip` in `tools/retarget-anim.mjs`). `upright` and `armsDown` are measured on the built clip (`tools/anim/clip-stats.mjs`), idle variants need both.
 
-Each glb holds flat bone nodes and one animation. Tracks are named after teacher bones, so `AnimationMixer` binds them to the loaded `teacher.glb` by node name. Rotation tracks use linear interpolation, keyed at 30 fps and thinned to 0.2 degrees. Pelvis translation is included, root motion is not.
+Each pack is a glb with flat bone nodes and one animation per clip. Tracks are named after teacher bones, so `AnimationMixer` binds them to the loaded `teacher.glb` by node name. Rotation tracks use linear interpolation, keyed at 30 fps and thinned to 0.2 degrees. Pelvis translation is included, root motion is not.
 
-| Intent | Clips | From packs | Authored |
-| --- | --- | --- | --- |
-| idle | 5 | idle_relaxed (+mirror), idle_a, idle_b (+mirror) | none |
-| open | 5 | open_wave, open_wave_left, open_call | open_arms_welcome, open_wave_small |
-| emphasize | 13 | talk (full, three windows, three mirrored), interact, use_item | chop_r, beat_both, beat_r, beat_l |
-| trace | 9 | none | point forward / up / side (both hands), underline, circle, present with both hands |
-| contrast | 5 | none | left_right, right_left, balance, split, one_hand |
-| question | 5 | none | shrug, tilt, ask_class (both hands), wonder |
-| expand | 6 | none | wide, up, open_palms, grow, circle, sweep |
-| reassure | 5 | none | palms_down, press, nod, hand_chest, open_hands |
-| affirm | 6 | affirm_yes, affirm_cheer | nod, nod_big, thumbs_up (both hands) |
-| walk | 10 | walk_formal (+slow), walk_casual, walk_a/b/c, walk_backwards | turn_left, turn_right, stop |
-| think | 4 | none | chin (both hands), look_up, fold_tilt |
+| Pack | Holds | Loaded |
+| --- | --- | --- |
+| `core` | every idle clip, library category `core_teacher` | first, alone, the idle starts when it arrives |
+| `lesson_gestures`, `lesson_walk` | the lesson clips by intent, the walk clips | right after core |
+| `conversational_1..3`, `daily_1..3`, `locomotion_1..2`, `idle_posture`, `seated`, `talk_gesture`, `greeting`, `reaction_dance` | the library categories, big ones split | when a clip from the pack is asked for (`teacher.ensureClip`) |
 
-The free packs have no pointing, spreading, palms-down or hand-to-chin motion, so those intents are authored. 47 of the 74 clips are authored, 27 come straight from the packs (some mirrored or cut).
+16 packs, 20.5 MB of the 25 MB budget (TA-22).
+
+### Sources of the library
+
+`tools/anim/library-map.mjs` has one recipe per library clip:
+
+| Recipe | Source | Clips |
+| --- | --- | --- |
+| `bn` | Bandai Namco dataset (BVH, `tools/anim/bvh.mjs`) | 25 |
+| `cm` | CMU trials (ASF and AMC, `tools/anim/amc.mjs`), window chosen by `tools/anim/windows.mjs` (`jump`, `active`, `calm` or seconds) | 41 |
+| `pk` | Quaternius and KayKit packs | 36 |
+| `au`, `ex` | gestures keyframed on a retargeted base clip: `library-gestures.mjs` (83) and the earlier `gestures.mjs` (12) | 95 |
+
+Mocap sources (`ctx.mocap`) differ from the pack rigs in four ways. They are turned to face +Z at the start of the window, played in place (horizontal root motion is dropped), kept on the floor by the lowest foot joint, and the arm carriage correction is off because they are real people, not game rigs. Bandai files share one skeleton and one reference pose (`BANDAI_REF` in `anim/context.mjs`, a frame with both feet flat), CMU skeletons are per subject and rest in the ASF zero pose.
+
+A clip whose source is a little short is slowed down (at most 0.87x), a source that is much shorter is looped. `build` fails a clip whose duration ends more than 15% from the library value.
 
 ## How retargeting works
 
@@ -102,6 +114,14 @@ Output is deterministic: two runs write identical bytes.
 
 `tools/face/sheet.mjs` renders close-ups of clips on the teacher head (`--labels`, `--emotions`, `--names`, `--at=0,0.5,apex`, `--nohair`). It uses `tools/face/viewer.html`, which loads the model once, and applies the weights the same way as `tools/screenshot.mjs --weights`.
 
+## Runtime
+
+`web/src/scene/teacher.ts` loads `body_manifest.json`, then `pack_core.glb` alone (the idle starts as soon as it is in), then `pack_lesson_gestures.glb` and `pack_lesson_walk.glb`. Every other pack is fetched the first time a clip in it is asked for, through `teacher.ensureClip(name)`. `teacher.library` lists every manifest entry, loaded or not.
+
+`web/src/teacher/intents.ts` picks lesson gestures by intent among the clips marked `lesson`, preferring clips whose name or keywords fit the gesture, never the clip used last. Idle variants must also be `upright`, `armsDown` and loop.
+
+`teacher.perform({ bodyQuery, hold })` (`controller.ts`, scoring in `perform.ts`): the query words are reduced to stems, each clip is scored by the words in its name, description and keywords (rare words count more, a clip with every word beats one with a single word), a category the words point to (sit, wave, bow, walk) gets a bonus, `good` fits beat `weak` ones, loops are preferred when `hold` is set. One of the clips within 5% of the best is played, not the one played last. The pack is loaded first if needed. Without `hold` the clip plays once and the teacher returns to idle, with `hold` it loops until the next `perform`, `gesture` or `walkTo` (`settle()` keeps it). It resolves with the clip name, or `null` if nothing matched or the pack failed to load. `faceQuery` is not handled here, the face layer owns it.
+
 ## Known limits
 
 - Authored gestures were checked by rendering stills (`npm run anim:sheet`), not by watching them move. Timing and easing are untuned.
@@ -109,3 +129,7 @@ Output is deterministic: two runs write identical bytes.
 - Hair bangs cover the brows on the teacher model, so brow expressions are subtle on screen. Sad, angry and confused lean on the eyelids and mouth because of that.
 - The face clips were checked in stills and filmstrips, not played at 60 fps on a GPU. Angry and serious read as stern more than furious. The face clips cannot turn or tilt the head, so expressions that want it (head scratching, a shy look away) only show the eye and mouth part.
 - Poses were not checked for hand-body intersections in every clip.
+- The library clips were checked in stills (first, stroke and last frame, `npm run anim:sheet -- --triple`), not watched in motion. Pops at loop points, foot sliding and timing are unchecked.
+- 59 library clips are `approx` and 15 are `weak` in `fit`, `tools/anim/library-map.mjs` has them. Clips that name a prop or a second person (bow and arrow, hostage, lucha libre throw) have the body motion of one person without the prop.
+- Mocap clips are scaled by hip height only. Arm and leg proportions differ from the source person, so hands can miss a body part a prop or a chin was supposed to touch.
+- `casual_daily_swimming` and a few other floor-level clips are posed at the height the source had, there is no water or floor to explain it.

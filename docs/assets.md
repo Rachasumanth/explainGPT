@@ -6,7 +6,7 @@ Source art lives outside git. Converted, web-ready files are committed.
 | --- | --- | --- | --- |
 | `~/fab-3d models/*.unitypackage`, `fbx.zip` | read only | `tools/convert-character.mjs`, `tools/convert-classroom.mjs` | `web/public/models/teacher`, `web/public/models/classroom` |
 | nothing (generated from code) | | `tools/generate-equipment.mjs` | `web/public/models/equipment` |
-| CC0 animation packs from itch.io | `assets-src/anim` | `tools/download-anim-packs.mjs`, `tools/retarget-anim.mjs` | `web/public/anim/body_*` |
+| CC0 animation packs from itch.io, Bandai Namco and CMU motion capture | `assets-src/anim` | `tools/download-anim-packs.mjs`, `tools/download-mocap.mjs`, `tools/retarget-anim.mjs` | `web/public/anim/pack_*.glb`, `body_manifest.json` |
 | nothing (generated from code) | | `tools/face/generate.mjs` | `web/public/anim/face_*` |
 
 `assets-src/` is gitignored. Set `FAB_MODELS_DIR` if the archives are not in `~/fab-3d models`.

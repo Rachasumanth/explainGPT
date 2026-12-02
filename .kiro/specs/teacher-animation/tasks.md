@@ -9,8 +9,10 @@
 - [ ] review clip quality in motion on a GPU machine, not just stills
 - [ ] add a second walk-turn clip for tighter turns at the board
 - [ ] check retargeting against a second character to confirm the bone map is the only coupling
-- [ ] fix the A-pose first (see `.kiro/specs/bugfix-teacher-a-pose/`)
-- [ ] full body library from `clip-library.json` (197 clips), packed
+- [x] fix the A-pose first (see `.kiro/specs/bugfix-teacher-a-pose/`)
+- [x] full body library from `clip-library.json` (197 clips), packed (59 clips `approx`, 15 `weak`, see `tools/anim/library-map.mjs`)
 - [x] full face library from `clip-library.json` (127 clips), packed
-- [ ] `teacher.perform` keyword matching, holds, lazy packs
-- [ ] renders of every clip checked by eye, at least first, stroke and last frame
+- [x] `teacher.perform` body: keyword matching, holds, lazy packs
+- [ ] `teacher.perform` `faceQuery` (face side)
+- [x] renders of every clip checked by eye, at least first, stroke and last (stills at 160 px per cell, not motion)
+- [ ] watch the library clips in motion on a GPU machine: loop points, foot sliding, timing frame
