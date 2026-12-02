@@ -32,7 +32,9 @@ export async function checkOne(entry: CatalogEntry, modelsUrl: string, loader: G
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const buf = await res.arrayBuffer();
     // A missing file can come back as the dev server's index.html with status 200, which the loader rejects with a parse error.
-    const gltf = await loader.parseAsync(buf, `${modelsUrl}/equipment/`);
+    const gltf = await loader.parseAsync(buf, `${modelsUrl}/equipment/`).catch((e: unknown) => {
+      throw new Error(`not a readable glb: ${e instanceof Error ? e.message : String(e)}`);
+    });
     const result = resultFor(entry, factsFromScene(gltf.scene, buf.byteLength));
     disposeScene(gltf.scene);
     return result;

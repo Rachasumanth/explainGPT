@@ -1,0 +1,1 @@
+import '../src/viewer/main';
