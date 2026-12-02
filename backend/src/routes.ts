@@ -1,6 +1,6 @@
 import { HttpError, errorResponse, logEvent, normalizedPath, type ApiEvent, type ApiResult } from './lib/http';
 import type { Deps } from './lib/deps';
-import { doubt, lesson } from './handlers/ai';
+import { chat, doubt, lesson } from './handlers/ai';
 import { health } from './handlers/health';
 import { media } from './handlers/media';
 import { getSession, putSession } from './handlers/sessions';
@@ -18,6 +18,7 @@ const routes: Route[] = [
   { group: 'health', method: 'GET', pattern: /^\/health$/, handle: (_d, e) => health(e) },
   { group: 'ai', method: 'POST', pattern: /^\/api\/lesson$/, handle: (d, e) => lesson(d(), e) },
   { group: 'ai', method: 'POST', pattern: /^\/api\/doubt$/, handle: (d, e) => doubt(d(), e) },
+  { group: 'ai', method: 'POST', pattern: /^\/api\/chat$/, handle: (d, e) => chat(d(), e) },
   { group: 'media', method: 'GET', pattern: /^\/api\/media$/, handle: (d, e) => media(d(), e) },
   { group: 'sessions', method: 'GET', pattern: /^\/api\/sessions\/([^/]+)$/, handle: (d, e, m) => getSession(d(), e, m[1]) },
   { group: 'sessions', method: 'PUT', pattern: /^\/api\/sessions\/([^/]+)$/, handle: (d, e, m) => putSession(d(), e, m[1]) },

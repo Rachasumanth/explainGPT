@@ -1,10 +1,13 @@
 import type { ZodError } from 'zod';
 import type { Cascade } from '../providers/cascade';
 import { parseModelJson } from './json-repair';
-import { buildDoubtRequest, buildLessonRequest } from './prompts';
+import { buildChatRequest, buildDoubtRequest, buildLessonRequest } from './prompts';
 import {
+  ChatReplySchema,
   DoubtAnswerSchema,
   LessonSchema,
+  type ChatBody,
+  type ChatReply,
   type DoubtAnswer,
   type DoubtRequest,
   type Lesson,
@@ -36,4 +39,9 @@ export async function generateLesson(cascade: Cascade, body: LessonRequest): Pro
 export async function generateDoubt(cascade: Cascade, body: DoubtRequest): Promise<{ answer: DoubtAnswer; meta: ResponseMeta }> {
   const { value, meta } = await cascade.run(buildDoubtRequest(body), parserFor<DoubtAnswer>(DoubtAnswerSchema));
   return { answer: value, meta };
+}
+
+export async function generateChat(cascade: Cascade, body: ChatBody): Promise<{ reply: ChatReply; meta: ResponseMeta }> {
+  const { value, meta } = await cascade.run(buildChatRequest(body), parserFor<ChatReply>(ChatReplySchema));
+  return { reply: value, meta };
 }

@@ -1,9 +1,9 @@
 import { identityFrom } from '../lib/auth';
 import type { Deps } from '../lib/deps';
-import { generateDoubt, generateLesson } from '../lib/generate';
+import { generateChat, generateDoubt, generateLesson } from '../lib/generate';
 import { HttpError, json, logEvent, readJsonBody, type ApiEvent } from '../lib/http';
 import { enforceRate, limitsFrom } from '../lib/rate-limit';
-import { DoubtRequestSchema, LessonRequestSchema } from '../lib/schema';
+import { ChatRequestSchema, DoubtRequestSchema, LessonRequestSchema } from '../lib/schema';
 import { AllProvidersFailedError } from '../providers/cascade';
 
 async function guarded<T>(deps: Deps, event: ApiEvent, scope: string, work: () => Promise<T>): Promise<T> {
@@ -35,6 +35,16 @@ export async function doubt(deps: Deps, event: ApiEvent) {
     const body = readJsonBody(event, DoubtRequestSchema);
     const out = await generateDoubt(await deps.cascade(), body);
     logEvent('doubt_ok', { provider: out.meta.provider, model: out.meta.model, latencyMs: out.meta.latencyMs, fallbacks: out.meta.fallbackFrom.length });
+    return json(200, out);
+  });
+}
+
+// Same limits as doubt (SEC-204) but its own counter scope, so chatting cannot use up the doubt budget.
+export async function chat(deps: Deps, event: ApiEvent) {
+  return guarded(deps, event, 'chat', async () => {
+    const body = readJsonBody(event, ChatRequestSchema);
+    const out = await generateChat(await deps.cascade(), body);
+    logEvent('chat_ok', { provider: out.meta.provider, model: out.meta.model, latencyMs: out.meta.latencyMs, fallbacks: out.meta.fallbackFrom.length });
     return json(200, out);
   });
 }

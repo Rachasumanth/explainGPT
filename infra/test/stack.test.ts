@@ -27,8 +27,8 @@ describe('api routes', () => {
     expect(keys).toEqual(
       [
         'GET /health',
-        'POST /api/lesson', 'POST /api/doubt', 'GET /api/media', 'GET /api/sessions/{id}', 'PUT /api/sessions/{id}',
-        'POST /guest/api/lesson', 'POST /guest/api/doubt', 'GET /guest/api/media', 'GET /guest/api/sessions/{id}', 'PUT /guest/api/sessions/{id}',
+        'POST /api/lesson', 'POST /api/doubt', 'POST /api/chat', 'GET /api/media', 'GET /api/sessions/{id}', 'PUT /api/sessions/{id}',
+        'POST /guest/api/lesson', 'POST /guest/api/doubt', 'POST /guest/api/chat', 'GET /guest/api/media', 'GET /guest/api/sessions/{id}', 'PUT /guest/api/sessions/{id}',
       ].sort(),
     );
   });
@@ -58,10 +58,25 @@ describe('api routes', () => {
     const [stage] = resources('AWS::ApiGatewayV2::Stage');
     expect(stage.Properties.DefaultRouteSettings.ThrottlingRateLimit).toBeGreaterThan(0);
     const settings = stage.Properties.RouteSettings as Record<string, { ThrottlingRateLimit: number }>;
-    for (const path of ['/api/lesson', '/api/doubt', '/api/media']) {
+    for (const path of ['/api/lesson', '/api/doubt', '/api/chat', '/api/media']) {
       const method = path.endsWith('media') ? 'GET' : 'POST';
       expect(settings[`${method} /guest${path}`]!.ThrottlingRateLimit).toBeLessThan(settings[`${method} ${path}`]!.ThrottlingRateLimit);
     }
+  });
+
+  it('sends /api/chat to the ai function with the same throttle as /api/doubt (SEC-204)', () => {
+    const [stage] = resources('AWS::ApiGatewayV2::Stage');
+    const settings = stage.Properties.RouteSettings as Record<string, { ThrottlingRateLimit: number; ThrottlingBurstLimit: number }>;
+    expect(settings['POST /api/chat']).toEqual(settings['POST /api/doubt']);
+    expect(settings['POST /guest/api/chat']).toEqual(settings['POST /guest/api/doubt']);
+    // Both routes must reach the same integration, which is the ai function that holds the provider secret.
+    const lambdaOf = (key: string) => {
+      const route = resources('AWS::ApiGatewayV2::Route').find((r) => r.Properties.RouteKey === key)!;
+      const integrationId = JSON.stringify(route.Properties.Target).match(/"Ref":"([^"]+)"/)![1]!;
+      return JSON.stringify(json.Resources[integrationId].Properties.IntegrationUri);
+    };
+    expect(lambdaOf('POST /api/chat')).toBe(lambdaOf('POST /api/doubt'));
+    expect(lambdaOf('POST /guest/api/chat')).toBe(lambdaOf('POST /guest/api/doubt'));
   });
 
   it('writes access logs without headers or bodies', () => {

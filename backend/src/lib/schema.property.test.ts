@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
+  CAMERA_SHOTS, CHAT_MAX_WORDS, CHAT_QUERY_MAX, ChatReplySchema, ChatRequestSchema, EMOTIONS, LIGHTING_MOODS,
   DOUBT_MAX_WORDS, DoubtAnswerSchema, DoubtRequestSchema, LESSON_MAX_BEATS, LESSON_MIN_BEATS, LessonRequestSchema,
   LessonSchema, PROMPT_MAX_CHARS, stripHtml,
 } from './schema';
@@ -87,5 +88,52 @@ describe('model output boundaries', () => {
       const res = DoubtAnswerSchema.safeParse({ answer });
       if (res.success) expect(res.data.answer.split(/\s+/).length).toBeLessThanOrEqual(DOUBT_MAX_WORDS + 1);
     }));
+  });
+});
+
+describe('chat schema', () => {
+  it('accepts a message if and only if it is 1 to 4000 characters after trimming', () => {
+    fc.assert(fc.property(fc.integer({ min: 0, max: PROMPT_MAX_CHARS + 200 }), fc.integer({ min: 0, max: 5 }), (len, pad) => {
+      const message = `${' '.repeat(pad)}${'m'.repeat(len)}${' '.repeat(pad)}`;
+      expect(ChatRequestSchema.safeParse({ message }).success).toBe(len >= 1 && len <= PROMPT_MAX_CHARS);
+    }));
+  });
+
+  it('never lets an action field outside the allowed lists or caps through', () => {
+    const anything = fc.oneof(fc.string({ maxLength: 200 }), fc.constantFrom(...EMOTIONS, ...CAMERA_SHOTS, ...LIGHTING_MOODS), fc.integer(), fc.constant(null));
+    fc.assert(fc.property(anything, anything, anything, anything, anything, (body, face, emotion, camera, lighting) => {
+      const out = ChatReplySchema.parse({ text: 'hello there', action: { bodyQuery: body, faceQuery: face, emotion, camera, lighting } });
+      const a = out.action!;
+      expect(a.bodyQuery === undefined || a.bodyQuery.length <= CHAT_QUERY_MAX).toBe(true);
+      expect(a.faceQuery === undefined || a.faceQuery.length <= CHAT_QUERY_MAX).toBe(true);
+      expect(a.emotion === undefined || (EMOTIONS as readonly string[]).includes(a.emotion)).toBe(true);
+      expect(a.camera === undefined || (CAMERA_SHOTS as readonly string[]).includes(a.camera)).toBe(true);
+      expect(a.lighting === undefined || (LIGHTING_MOODS as readonly string[]).includes(a.lighting)).toBe(true);
+    }));
+  });
+
+  it('keeps reply text to the word limit with no tag and no markdown marker', () => {
+    fc.assert(fc.property(fc.array(fc.constantFrom('hello', '<b>', '</b>', '**x**', '`y`', '# z', 'a<script>', 'plain.'), { minLength: 1, maxLength: 400 }), (parts) => {
+      const parsed = ChatReplySchema.safeParse({ text: parts.join(' ') });
+      if (!parsed.success) return;
+      const { text } = parsed.data;
+      expect(text.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(CHAT_MAX_WORDS);
+      expect(text).not.toMatch(/<\/?[a-zA-Z!][^>]*>/);
+      expect(text).not.toMatch(/[*_`#>~]/);
+    }));
+  });
+
+  it('allows at most three suggestions of 80 characters', () => {
+    fc.assert(fc.property(fc.array(fc.string({ minLength: 1, maxLength: 200 }), { maxLength: 10 }), (suggestions) => {
+      const out = ChatReplySchema.parse({ text: 'hello there', suggestions });
+      expect(out.suggestions.length).toBeLessThanOrEqual(3);
+      for (const s of out.suggestions) expect(s.length).toBeLessThanOrEqual(80);
+    }));
+  });
+
+  it('ignores prototype keys inside the action', () => {
+    const out = ChatReplySchema.parse(JSON.parse('{"text":"hi there","action":{"__proto__":{"polluted":true},"constructor":{"x":1},"bodyQuery":"wave"}}'));
+    expect(out.action).toEqual({ bodyQuery: 'wave' });
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });

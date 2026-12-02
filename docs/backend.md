@@ -27,9 +27,10 @@ Checks: `npm run typecheck && npm test`. One real provider call: `RUN_LIVE=1 npm
 | `GET /health` | none | `{ "ok": true }` and nothing else |
 | `POST /api/lesson` | JWT | body `{ topic, level? }`, returns `{ lesson, meta }` |
 | `POST /api/doubt` | JWT | body has `question`, `topic`, `beat`, optional `spokenChars`, `target`, `history`. Returns `{ answer, meta }` |
+| `POST /api/chat` | JWT | body `{ message, target?, history? }`, returns `{ reply: { text, action?, suggestions }, meta }`. `action` holds optional `bodyQuery`, `faceQuery`, `emotion`, `camera`, `lighting`, `hold`, `startLesson`. Same limits as doubt, counted under its own scope |
 | `GET /api/media?q=` | JWT | Wikimedia Commons search, free licenses only, hosts allow-listed |
 | `GET/PUT /api/sessions/{id}` | JWT | stored under the caller's identity, 30 day TTL |
-| `/guest/api/...` | IAM | same five routes for anonymous visitors |
+| `/guest/api/...` | IAM | same routes for anonymous visitors |
 
 `POST /api/stt` from the spec is not implemented. It was marked optional.
 

@@ -27,8 +27,16 @@ export const EFFECT_IDS = [
 ] as const;
 export const EQUIPMENT_ACTIONS = ['show', 'highlight', 'rotate', 'explode', 'effect', 'reset'] as const;
 
+// Camera shots and light moods the chat route may ask for. The web app maps each id to a pose or a light setting.
+export const CAMERA_SHOTS = [
+  'overview', 'two_shot', 'hero_angle', 'face_closeup', 'board_focus', 'ots_board', 'ots_tool', 'lab_bench',
+] as const;
+export const LIGHTING_MOODS = ['neutral', 'cozy', 'bright', 'cool', 'dramatic'] as const;
+
 export const PROMPT_MAX_CHARS = 4000;
 export const DOUBT_MAX_WORDS = 120;
+export const CHAT_MAX_WORDS = 120;
+export const CHAT_QUERY_MAX = 60;
 
 export type Emotion = (typeof EMOTIONS)[number];
 export type Gesture = (typeof GESTURES)[number];
@@ -209,6 +217,42 @@ export const DoubtAnswerSchema = z.object({
   followUpSlide: z.preprocess(nullToUndefined, SlideSchema.optional().catch(undefined)),
 });
 
+// Unknown or malformed values for optional enum fields mean "no change", not a default value.
+function optionalEnum<const T extends readonly [string, ...string[]]>(values: T) {
+  return z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase().replace(/[\s-]+/g, '_') : undefined),
+    z.enum(values).optional().catch(undefined),
+  );
+}
+
+function shortQuery(max: number) {
+  return z.preprocess(
+    (v) => (typeof v === 'string' ? stripMarkdown(stripHtml(v)).slice(0, max) || undefined : undefined),
+    z.string().optional().catch(undefined),
+  );
+}
+
+// What the teacher does besides talking. Everything is optional, and anything outside the lists is dropped (SEC-202).
+export const ChatActionSchema = z.object({
+  bodyQuery: shortQuery(CHAT_QUERY_MAX),
+  faceQuery: shortQuery(CHAT_QUERY_MAX),
+  emotion: optionalEnum(EMOTIONS),
+  camera: optionalEnum(CAMERA_SHOTS),
+  lighting: optionalEnum(LIGHTING_MOODS),
+  // Loop the body clip until the next request, for dance or a held pose.
+  hold: z.preprocess(nullToUndefined, z.boolean().optional().catch(undefined)),
+  // Topic of a lesson to start. Only set when the student asked to be taught something.
+  startLesson: shortQuery(500),
+});
+
+export const ChatReplySchema = z.object({
+  text: speakable(2000)
+    .pipe(z.string().min(1))
+    .transform((s) => limitWords(s, CHAT_MAX_WORDS)),
+  action: z.preprocess(nullToUndefined, ChatActionSchema.optional().catch(undefined)),
+  suggestions: lenientArray(text(80).pipe(z.string().min(1)), 3),
+});
+
 const userText = (max = PROMPT_MAX_CHARS) => z.string().trim().min(1).max(max);
 
 export const LessonRequestSchema = z.object({
@@ -227,6 +271,16 @@ export const DoubtRequestSchema = z.object({
   }),
   // Characters of narration already spoken when the student paused.
   spokenChars: z.number().int().min(0).max(1500).optional(),
+  // Name of the 3D node the student clicked, if any.
+  target: z.string().trim().max(100).optional(),
+  history: z
+    .array(z.object({ role: z.enum(['student', 'teacher']), text: z.string().max(1000) }))
+    .max(6)
+    .optional(),
+});
+
+export const ChatRequestSchema = z.object({
+  message: userText(),
   // Name of the 3D node the student clicked, if any.
   target: z.string().trim().max(100).optional(),
   history: z
@@ -254,6 +308,7 @@ export const ResponseMetaSchema = z.object({
 
 export const LessonResponseSchema = z.object({ lesson: LessonSchema, meta: ResponseMetaSchema });
 export const DoubtResponseSchema = z.object({ answer: DoubtAnswerSchema, meta: ResponseMetaSchema });
+export const ChatResponseSchema = z.object({ reply: ChatReplySchema, meta: ResponseMetaSchema });
 
 export const SessionTurnSchema = z.object({
   role: z.enum(['student', 'teacher']),
@@ -272,6 +327,11 @@ export type Slide = z.output<typeof SlideSchema>;
 export type Beat = z.output<typeof BeatSchema>;
 export type Lesson = z.output<typeof LessonSchema>;
 export type DoubtAnswer = z.output<typeof DoubtAnswerSchema>;
+export type ChatAction = z.output<typeof ChatActionSchema>;
+export type ChatReply = z.output<typeof ChatReplySchema>;
+export type ChatBody = z.output<typeof ChatRequestSchema>;
+export type CameraShot = (typeof CAMERA_SHOTS)[number];
+export type LightingMood = (typeof LIGHTING_MOODS)[number];
 export type LessonRequest = z.output<typeof LessonRequestSchema>;
 export type DoubtRequest = z.output<typeof DoubtRequestSchema>;
 export type ResponseMeta = z.output<typeof ResponseMetaSchema>;
