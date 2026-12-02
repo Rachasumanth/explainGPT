@@ -1,6 +1,7 @@
 import {
   BoxGeometry, CanvasTexture, Group, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3,
 } from 'three';
+import { isAllowedImageUrl } from '../../lib/image-hosts';
 import type { BoardApi, BoardShowOptions, SceneAnchors, Slide } from '../api';
 import { easeInOutQuad } from './anim';
 import { drawBackground, drawIdle, drawSlide, THEME, type DrawEnv, type ImageState } from './draw';
@@ -52,6 +53,8 @@ export function createBoard(anchors: SceneAnchors, maxAnisotropy: number): Board
   object.add(frame, screen, tray);
 
   const image: ImageState = { image: null, failed: false };
+  // A photo that arrives after the slide or the photo was replaced is dropped.
+  let imageTicket = 0;
   let current: Slide | null = null;
   let highlight: number | undefined;
   let trans: Transition | null = null;
@@ -116,6 +119,9 @@ export function createBoard(anchors: SceneAnchors, maxAnisotropy: number): Board
       highlight = slide.highlightIndex;
       image.image = null;
       image.failed = false;
+      image.caption = undefined;
+      image.credit = undefined;
+      imageTicket++;
       dirty = true;
       if (kind === 'none') return Promise.resolve();
       return new Promise<void>((resolve) => {
@@ -132,15 +138,19 @@ export function createBoard(anchors: SceneAnchors, maxAnisotropy: number): Board
       highlight = undefined;
       dirty = true;
     },
-    setImage(url) {
+    setImage(url, info) {
       image.image = null;
       image.failed = false;
+      image.caption = info?.caption || undefined;
+      image.credit = info?.credit || undefined;
+      const ticket = ++imageTicket;
       dirty = true;
-      if (!url || !(/^https?:\/\//i.test(url) || (url.startsWith('/') && !url.startsWith('//')))) return;
+      const sameOrigin = !!url && url.startsWith('/') && !url.startsWith('//');
+      if (!url || !(sameOrigin || isAllowedImageUrl(url))) return;
       const img = new Image();
       img.crossOrigin = 'anonymous';
-      img.onload = () => { if (image.failed === false) { image.image = img; dirty = true; } };
-      img.onerror = () => { image.failed = true; dirty = true; };
+      img.onload = () => { if (ticket === imageTicket) { image.image = img; dirty = true; } };
+      img.onerror = () => { if (ticket === imageTicket) { image.failed = true; dirty = true; } };
       img.src = url;
     },
     update(dt) {

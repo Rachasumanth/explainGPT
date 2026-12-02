@@ -88,8 +88,11 @@ export interface BoardApi {
   /** Highlight one row/node/column/bar (Slide.highlightIndex semantics), animated. `undefined` clears it. */
   highlight(index: number | undefined): void;
   clear(): void;
-  /** Image slides need a url. The backend media proxy owns host allow-listing, this only fetches what it is given. */
-  setImage(url: string | undefined): void;
+  /**
+   * Image slides need a url. Only https URLs on the allowed image hosts load. `caption` and `credit` (for example
+   * "Photo by Ada on Unsplash") are drawn with the photo.
+   */
+  setImage(url: string | undefined, info?: { caption?: string; credit?: string }): void;
   /** World position of the board centre, for look-at and pointing. */
   readonly center: Vector3;
 }

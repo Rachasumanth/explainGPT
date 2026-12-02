@@ -19,7 +19,13 @@ export const THEME = {
 const FONT = `'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif`;
 const MONO = `'Cambria Math', 'Times New Roman', Georgia, serif`;
 
-export interface ImageState { image: HTMLImageElement | null; failed: boolean }
+export interface ImageState {
+  image: HTMLImageElement | null;
+  failed: boolean;
+  /** Caption and attribution that come with a photo from the media route. Drawn as text on the canvas. */
+  caption?: string;
+  credit?: string;
+}
 export interface DrawEnv {
   ctx: CanvasRenderingContext2D;
   w: number;
@@ -426,21 +432,34 @@ function drawChart(env: DrawEnv, slide: Slide, body: Rect, reveal: number) {
 
 function drawImage(env: DrawEnv, slide: Slide, body: Rect, reveal: number) {
   const { ctx } = env;
-  const caption = slide.bullets[0];
-  const area: Rect = caption ? { ...body, h: body.h * 0.86 } : body;
+  const { caption: photoCaption, credit } = env.image;
+  const bullets = slide.bullets;
+  // Key points go beside a photo that has its own caption, or when there is more than one. A lone bullet is the caption.
+  const side = bullets.length >= 2 || (!!photoCaption && bullets.length >= 1);
+  const caption = photoCaption || (!side ? bullets[0] : undefined);
+  const gap = body.w * 0.03;
+  const photoBox: Rect = side ? { ...body, w: body.w * 0.6 } : body;
+  const footer = (caption ? 0.12 : 0) + (credit ? 0.06 : 0);
+  const area: Rect = { ...photoBox, h: body.h * (1 - footer) };
   const p = easeOutCubic(reveal / 0.6);
   ctx.globalAlpha = p;
   const img = env.image.image;
+  let frame: Rect;
   if (img && img.naturalWidth > 0) {
-    const r = containRect(img.naturalWidth, img.naturalHeight, area);
-    ctx.drawImage(img, r.x, r.y, r.w, r.h);
+    frame = containRect(img.naturalWidth, img.naturalHeight, area);
+    ctx.save();
+    roundRect(ctx, frame, 24);
+    ctx.clip();
+    ctx.drawImage(img, frame.x, frame.y, frame.w, frame.h);
+    ctx.restore();
+    roundRect(ctx, frame, 24);
     ctx.strokeStyle = THEME.line;
     ctx.lineWidth = 3;
-    ctx.strokeRect(r.x, r.y, r.w, r.h);
+    ctx.stroke();
   } else {
-    const r = containRect(16, 10, area);
+    frame = containRect(16, 10, area);
     ctx.fillStyle = THEME.panel;
-    roundRect(ctx, r, 24);
+    roundRect(ctx, frame, 24);
     ctx.fill();
     ctx.setLineDash([16, 12]);
     ctx.strokeStyle = THEME.line;
@@ -450,21 +469,36 @@ function drawImage(env: DrawEnv, slide: Slide, body: Rect, reveal: number) {
     const label = env.image.failed ? 'image unavailable' : 'image';
     ctx.fillStyle = THEME.muted;
     ctx.font = font(env.h * 0.04);
-    ctx.fillText(label, r.x + r.w / 2 - ctx.measureText(label).width / 2, r.y + r.h / 2 - env.h * 0.02);
+    ctx.fillText(label, frame.x + frame.w / 2 - ctx.measureText(label).width / 2, frame.y + frame.h / 2 - env.h * 0.02);
     if (slide.imageKeyword) {
-      const fit = fitLine(slide.imageKeyword, r.w * 0.8, measurer(ctx, 700), env.h * 0.07, 20);
+      const fit = fitLine(slide.imageKeyword, frame.w * 0.8, measurer(ctx, 700), env.h * 0.07, 20);
       ctx.fillStyle = THEME.text;
       ctx.font = font(fit.px, 700);
-      ctx.fillText(fit.text, r.x + r.w / 2 - ctx.measureText(fit.text).width / 2, r.y + r.h / 2 + fit.px * 0.9);
+      ctx.fillText(fit.text, frame.x + frame.w / 2 - ctx.measureText(fit.text).width / 2, frame.y + frame.h / 2 + fit.px * 0.9);
     }
   }
   ctx.globalAlpha = 1;
+  let y = frame.y + frame.h;
   if (caption) {
-    const fit = fitText(caption, { x: body.x, y: 0, w: body.w, h: body.h * 0.12 }, measurer(ctx), env.h * 0.045, 18, 2);
+    const fit = fitText(caption, { x: photoBox.x, y: 0, w: photoBox.w, h: body.h * 0.1 }, measurer(ctx), env.h * 0.045, 18, 2);
     ctx.fillStyle = THEME.text;
     ctx.globalAlpha = easeOutCubic((reveal - 0.3) / 0.5);
     ctx.font = font(fit.px);
-    fit.lines.forEach((line, k) => ctx.fillText(line, body.x + body.w / 2 - ctx.measureText(line).width / 2, body.y + body.h * 0.9 + fit.px * (0.9 + k * LINE_HEIGHT)));
+    fit.lines.forEach((line, k) => ctx.fillText(line, photoBox.x + photoBox.w / 2 - ctx.measureText(line).width / 2, y + fit.px * (1.1 + k * LINE_HEIGHT)));
+    y += fit.px * (1.1 + fit.lines.length * LINE_HEIGHT);
     ctx.globalAlpha = 1;
+  }
+  if (credit) {
+    // Unsplash asks for the photographer and the service by name next to every photo.
+    const fit = fitLine(credit, photoBox.w, measurer(ctx, 500), env.h * 0.028, 14);
+    ctx.fillStyle = THEME.muted;
+    ctx.globalAlpha = easeOutCubic((reveal - 0.3) / 0.5);
+    ctx.font = font(fit.px, 500);
+    ctx.fillText(fit.text, frame.x + frame.w / 2 - ctx.measureText(fit.text).width / 2, y + fit.px * 1.3);
+    ctx.globalAlpha = 1;
+  }
+  if (side) {
+    const box: Rect = { x: photoBox.x + photoBox.w + gap, y: body.y, w: body.w - photoBox.w - gap, h: body.h };
+    drawBulletList(env, bullets, box, reveal, env.h * 0.05);
   }
 }
