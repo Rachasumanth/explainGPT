@@ -102,6 +102,14 @@ export async function authorClip(spec, env) {
       const e = new THREE.Quaternion().setFromEuler(new THREE.Euler(hk.pitch * DEG, hk.yaw * DEG * m, hk.roll * DEG * m, 'YXZ'));
       desired.set('head', e.multiply(desired.get('head')));
     }
+    // Hip isolation for dancing: the pelvis tilts (roll, about the forward axis) and turns (yaw) while the legs and the spine keep their
+    // world orientation, so the feet stay planted and the hips swing under a steady chest.
+    const hp = sampleKeys(spec.keys.map((k) => ({ t: k.t, roll: k.hips?.roll ?? 0, yaw: k.hips?.yaw ?? 0 })), tOut, (a, c, k) => ({ roll: a.roll + (c.roll - a.roll) * k, yaw: a.yaw + (c.yaw - a.yaw) * k }));
+    if (hp && (hp.roll || hp.yaw) && desired.has('pelvis')) {
+      const m = mirror ? -1 : 1;
+      const e = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, hp.yaw * DEG * m, hp.roll * DEG * m, 'YXZ'));
+      desired.set('pelvis', e.multiply(desired.get('pelvis')));
+    }
     const by = sampleKeys(spec.keys.map((k) => ({ t: k.t, yaw: k.body?.yaw ?? 0 })), tOut, (a, c, k) => a.yaw + (c.yaw - a.yaw) * k);
     if (by) for (const n of chest) desired.set(n, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (by / chest.length) * DEG * (mirror ? -1 : 1)).multiply(desired.get(n)));
     const sh = sampleKeys(spec.keys.map((k) => ({ t: k.t, shrug: k.shrug ?? 0 })), tOut, (a, c, k) => a.shrug + (c.shrug - a.shrug) * k);

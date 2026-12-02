@@ -7,6 +7,19 @@ const HANG = arm(D(0.05, -1, 0), D(0.05, -1, 0.05));
 const osc = (t0, t1, n, a, b, extra = {}) => Array.from({ length: n * 2 + 1 }, (_, i) => ({ t: t0 + ((t1 - t0) * i) / (n * 2), ...(i % 2 ? b : a), ...extra }));
 const ramp = (t) => ({ t });
 
+
+const TAU = Math.PI * 2;
+const unit = (a) => { const n = Math.hypot(...a); return a.map((v) => v / n); };
+const dir3 = (a) => D(...unit(a));
+// A gesture sampled at the output frame rate, for motion that has to stay smooth (circles, waves). Between hand-placed keys the
+// author eases every segment to a stop, which would make a circle pulse.
+const FPS = 30;
+const dense = (T, at) => Array.from({ length: Math.round(T * FPS) + 1 }, (_, i) => ({ t: Math.min(T, i / FPS), ...at(Math.min(T, i / FPS)) }));
+// Eases a dance gesture in and out so that the first and last frame are the plain dance base, which makes the clip loop.
+const envelope = (t, T, rise, fall) => { const e = (x) => x * x * (3 - 2 * x); return Math.min(1, e(Math.min(1, t / rise)), e(Math.min(1, (T - t) / fall))); };
+// Step-touch on the beat: the left foot lifts on the first half beat, the right foot on the second.
+const stepLegs = (T, beat, lift) => dense(T, (t) => { const ph = ((t / beat) % 1 + 1) % 1; const l = Math.max(0, Math.sin(ph * TAU)); const r = Math.max(0, -Math.sin(ph * TAU)); return { L: { hip: lift * l, knee: lift * 1.4 * l }, R: { hip: lift * r, knee: lift * 1.4 * r } }; });
+
 export const LIB_GESTURES = {
   // Hands joined behind the back, standing calmly.
   arms_behind: (T) => ({ keys: [ramp(0), ...hold(0.25 * T, T, both(arm(D(0.1, -0.95, -0.3), D(-0.8, -0.2, -0.55), { fingers: 'relaxed' })), { head: { pitch: 2 } })] }),
@@ -88,6 +101,12 @@ export const LIB_GESTURES = {
   // Counting three points with the right hand, one beat each.
   enumerate: (T) => ({ keys: [ramp(0), ...[0.18, 0.45, 0.72].flatMap((f, i) => [{ t: f * T, R: arm(D(0.45, -0.3 - i * 0.05, 0.7), D(0.3, 0.3 + i * 0.1, 0.95), { roll: 50, fingers: 'point' }), head: { pitch: 3 } }, { t: (f + 0.1) * T, R: arm(D(0.45, -0.5, 0.6), D(0.3, 0.05, 1), { roll: 50, fingers: 'flat' }) }]), ramp(T)] }),
   // Head nods while talking.
+  // The right hand opens out to the side while talking, then the head nods twice.
+  nods_talk: (T) => {
+    const open = arm(D(0.35, -0.5, 0.55), D(0.2, 0.05, 1), { roll: 60, fingers: 'flat' });
+    const out = arm(D(0.65, -0.3, 0.6), D(0.6, 0.25, 0.85), { roll: 70, fingers: 'flat' });
+    return { keys: [ramp(0), { t: 0.15 * T, R: open }, { t: 0.32 * T, R: out }, { t: 0.5 * T, R: open }, { t: 0.55 * T }, ...[0.62, 0.8].flatMap((f) => [{ t: f * T, head: { pitch: 10 } }, { t: (f + 0.07) * T, head: { pitch: -1 } }]), ramp(T)] };
+  },
   nods: (T) => ({ keys: [ramp(0), ...[0.15, 0.4, 0.65, 0.85].flatMap((f) => [{ t: f * T, head: { pitch: 10 } }, { t: (f + 0.06) * T, head: { pitch: -1 } }]), ramp(T)] }),
   // Slow arms circle in front of the body, as in tai chi.
   slow_circle: (T) => ({ keys: [ramp(0), ...Array.from({ length: 5 }, (_, i) => { const a = (i / 4) * Math.PI; return { t: (0.15 + 0.17 * i) * T, ...both(arm(D(0.35 + Math.sin(a) * 0.25, -0.55 + Math.sin(a) * 0.75, 0.7), D(0.3, -0.1 + Math.sin(a) * 0.6, 0.95), { roll: 70, fingers: 'flat' })) }; }), ramp(T)] }),
@@ -101,12 +120,6 @@ export const LIB_GESTURES = {
   door: (T) => ({ keys: [ramp(0), { t: 0.2 * T, R: arm(D(0.25, -0.3, 0.9), D(0.15, -0.2, 1), { fingers: 'flat' }) }, { t: 0.4 * T, R: arm(D(0.25, -0.35, 0.9), D(0.15, -0.25, 1), { fingers: 'fist', roll: -30 }) }, { t: 0.55 * T, R: arm(D(0.25, -0.35, 0.9), D(0.15, -0.25, 1), { fingers: 'fist', roll: 30 }), head: { pitch: 5 } }, { t: 0.8 * T, R: arm(D(0.3, -0.6, 0.5), D(0.1, -0.2, 0.9), { fingers: 'fist' }) }, ramp(T)], lean: -4 }),
   // Hands held up and out in front, helping someone: palms up, leaning in.
   help_hand: (T) => ({ keys: [ramp(0), ...hold(0.2 * T, 0.85 * T, { R: arm(D(0.3, -0.35, 0.85), D(0.2, 0.0, 1), { roll: 80, fingers: 'flat' }), L: arm(D(0.4, -0.45, 0.8), D(0.3, -0.1, 1), { roll: 80, fingers: 'flat' }) }, { head: { pitch: 8 } }), ramp(T)], lean: 8 }),
-  // The right hand opens out to the side while talking, then the head nods twice.
-  nods_talk: (T) => {
-    const open = arm(D(0.35, -0.5, 0.55), D(0.2, 0.05, 1), { roll: 60, fingers: 'flat' });
-    const out = arm(D(0.65, -0.3, 0.6), D(0.6, 0.25, 0.85), { roll: 70, fingers: 'flat' });
-    return { keys: [ramp(0), { t: 0.15 * T, R: open }, { t: 0.32 * T, R: out }, { t: 0.5 * T, R: open }, { t: 0.55 * T }, ...[0.62, 0.8].flatMap((f) => [{ t: f * T, head: { pitch: 10 } }, { t: (f + 0.07) * T, head: { pitch: -1 } }]), ramp(T)] };
-  },
   // Right arm swings forward in a throwing motion.
   throw_over: (T) => ({ keys: [ramp(0), { t: 0.3 * T, R: arm(D(0.5, 0.5, -0.5), D(0.3, 0.85, -0.3), { fingers: 'fist' }), body: { yaw: 14 } }, { t: 0.55 * T, R: arm(D(0.3, 0.3, 0.95), D(0.2, 0.2, 1), { fingers: 'flat' }), body: { yaw: -12 } }, { t: 0.8 * T, R: arm(D(0.3, -0.5, 0.8), D(0.2, -0.4, 0.9), { fingers: 'relaxed' }) }, ramp(T)] }),
   // Holds a stick or rod in both hands in front of the body.
@@ -125,4 +138,26 @@ export const LIB_GESTURES = {
   draw_bow: (T) => ({ keys: [ramp(0), { t: 0.25 * T, L: arm(D(0.15, 0.1, 0.98), D(0.1, 0.1, 1), { fingers: 'fist' }), R: arm(D(0.5, 0.0, 0.85), D(0.2, 0.05, 0.95), { fingers: 'fist' }), body: { yaw: -14 } }, { t: 0.7 * T, L: arm(D(0.15, 0.1, 0.98), D(0.1, 0.1, 1), { fingers: 'fist' }), R: arm(D(0.95, 0.15, -0.1), D(0.4, 0.1, 0.1), { fingers: 'fist' }), body: { yaw: -14 }, head: { yaw: 12 } }, ramp(T)] }),
   // Left hand on the neck of an instrument, right hand strumming.
   guitar: (T) => ({ keys: [ramp(0), ...osc(0.1 * T, 0.95 * T, Math.round(T / 0.4), { L: arm(D(0.5, -0.35, 0.7), D(0.1, 0.1, 1), { fingers: 'fist' }), R: arm(D(0.3, -0.65, 0.4), D(-0.45, -0.4, 0.85), { fingers: 'flat' }) }, { L: arm(D(0.5, -0.35, 0.7), D(0.1, 0.1, 1), { fingers: 'fist' }), R: arm(D(0.3, -0.6, 0.35), D(-0.4, -0.6, 0.65), { fingers: 'flat' }) }, { head: { pitch: 12 } }), ramp(T)] }),
+  // Dance: both arms raised and drawn in big circles in the plane of the body, once per beat, hips swinging and a small step on the beat.
+  dance_circles: (T) => {
+    const beat = 1;
+    const circle = (t, phase, w) => { const a = (t / beat) * TAU + phase; return arm(dir3([0.6 + 0.55 * Math.cos(a), 0.3 + 0.7 * Math.sin(a), 0.3]), dir3([0.35 + 0.7 * Math.cos(a + 0.7), 0.55 + 0.75 * Math.sin(a + 0.7), 0.2]), { roll: 60, fingers: 'flat', w }); };
+    return {
+      keys: dense(T, (t) => { return { L: circle(t, 0.35, 1), R: circle(t, 0, 1), head: { roll: 7 * Math.sin((t / beat) * TAU), pitch: -4 }, hips: { roll: 7 * Math.sin((t / beat) * TAU), yaw: 8 * Math.sin((t / beat) * TAU) }, body: { yaw: -7 * Math.sin((t / beat) * TAU) } }; }),
+      legs: stepLegs(T, beat, 14),
+    };
+  },
+  // Dance: arms thrown up into a V, then waved overhead from side to side, hips swinging and a step on the beat.
+  dance_wave: (T) => {
+    const beat = 1;
+    const up = (t, side, w) => {
+      const sway = Math.sin((t / (2 * beat)) * TAU) * side; // both hands go to the same side of the room
+      const flap = Math.sin((t / (beat / 2)) * TAU);
+      return arm(dir3([0.5 + 0.4 * sway, 0.85, 0.12]), dir3([0.2 + 0.55 * sway + 0.3 * flap, 1.0, 0.1]), { roll: 20, fingers: 'flat', w });
+    };
+    return {
+      keys: dense(T, (t) => { const w = envelope(t, T, 1.2, 1.2); return { L: up(t, -1, w), R: up(t, 1, w), head: { roll: 9 * Math.sin((t / (2 * beat)) * TAU), pitch: -10 * w }, hips: { roll: 7 * Math.sin((t / beat) * TAU), yaw: 8 * Math.sin((t / beat) * TAU) }, body: { yaw: -6 * Math.sin((t / (2 * beat)) * TAU) } }; }),
+      legs: stepLegs(T, beat, 14),
+    };
+  },
 };

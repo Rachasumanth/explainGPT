@@ -13,6 +13,8 @@ const SITF = { pack: 'kaykit-sim', src: 'Sit_Floor_Idle', neutralLegs: false };
 const CROUCH = { pack: 'ual1', src: 'Crouch_Idle_Loop', neutralLegs: false };
 const WALKF = { pack: 'ual1', src: 'Walk_Formal_Loop', neutralLegs: false };
 const BACK = { pack: 'kaykit-adv', src: 'Walking_Backwards', neutralLegs: false };
+// One second of step and bounce, played over and over as the legs and hips of the authored dances.
+const DANCE = { pack: 'ual1', src: 'Dance_Loop', neutralLegs: false };
 const KIDLE_B = { pack: 'kaykit-general', src: 'Idle_B', neutralLegs: false };
 
 const bn = (id, o = {}) => ({ kind: 'bandai', id, ...o });
@@ -128,8 +130,8 @@ export const RECIPES = {
   posture_think_mx_thinking: au('chin', { mirror: true }),
   posture_listen_mx_looking_around: cm('77_04', 'active'),
   casual_walk_walk_backwards: approx(pk('kaykit-adv', 'Walking_Backwards', { loop: true, speed: 0.8 })),
-  mgv_002578: pk('ual1', 'Dance_Loop', { loop: true }),
-  mgv_009404_p1: pk('ual1', 'Dance_Loop', { loop: true, at: 1.5 }),
+  mgv_002578: au('dance_circles', { base: DANCE, loop: true }),
+  mgv_009404_p1: au('dance_wave', { base: { ...DANCE, speed: 6 / 5.97 }, loop: true }),
   mgv_023346: au('hands_on_hips', { base: { pack: 'kaykit-general', src: 'Idle_A', neutralLegs: false }, loop: true }),
   mgv_005037_p1: approx(cm('05_02', 'active')),
   mgv_004333: au('clap', { base: WALKF }),
