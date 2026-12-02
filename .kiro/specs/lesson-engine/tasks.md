@@ -5,7 +5,7 @@
 - [x] web `LessonDirector` driving teacher, board, equipment and audio from beat data
 - [x] template fallback lessons for common topics
 - [x] status strip
-- [x] json repair handles literal `<think>` and code fences inside string values (see `.kiro/specs/bugfix-template/`)
+- [x] json repair handles literal `<think>` and code fences inside string values (see `.kiro/specs/bugfix-json-repair-literal-markup/`)
 - [x] property tests for INV-JR-1 to 5 and INV-SC-1 to 5
 - [ ] SEC-101: add an explicit test with `__proto__` keys in a model reply
 - [ ] SEC-102: add a long-input timing test for `repairJson`
