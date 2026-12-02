@@ -71,12 +71,13 @@ export function presetPose(preset: CameraPreset, ctx: PoseContext): Pose {
     case 'ots_tool':
       return { position: new Vector3(teacher.x - 0.55, 1.7, teacher.z + 1.5), target: new Vector3(table.x, table.y + 0.25, table.z), fov: 36 };
     case 'lab_bench':
-      return { position: new Vector3(table.x - 0.15, 1.3, table.z + 1.4), target: new Vector3(table.x, table.y + 0.2, table.z), fov: 38 };
+      // Centred on the primary slot, where the lesson puts the main item.
+      return { position: new Vector3(anchors.slots.primary.x - 0.05, 1.3, anchors.slots.primary.z + 1.4), target: new Vector3(anchors.slots.primary.x, anchors.slots.primary.y + 0.2, anchors.slots.primary.z), fov: 38 };
     case 'orbit_360': {
       const a = (ctx.time ?? 0) * ORBIT_SPEED;
       const x = Math.min(ROOM_MARGIN.x, Math.max(-ROOM_MARGIN.x, teacher.x + Math.sin(a) * ORBIT_RADIUS));
       const z = Math.min(ROOM_MARGIN.zMax, Math.max(ROOM_MARGIN.zMin, teacher.z + Math.cos(a) * ORBIT_RADIUS));
-      return { position: new Vector3(x, 1.65, z), target: new Vector3(teacher.x, 1.3, teacher.z), fov: 46 };
+      return { position: new Vector3(x, 1.65, z), target: new Vector3(teacher.x, 1.25, teacher.z), fov: 56 };
     }
   }
 }
