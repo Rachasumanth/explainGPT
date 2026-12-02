@@ -166,6 +166,7 @@ export function createPerformer(deps: PerformerDeps): Performer {
         return;
       }
       scene.setLighting?.(d.lighting);
+      objectId = undefined;
       const slide = slideFor(plan);
       guard(() => scene.board.show(slide));
       if (slide.layout === 'image' && plan.image) {
@@ -198,7 +199,8 @@ export function createPerformer(deps: PerformerDeps): Performer {
       const wantsEquipment = cues.some((c) => c.action.kind === 'equipment');
       const hasHighlight = cues.some((c) => c.action.kind === 'highlight');
       const gestureCue = cues.find((c) => c.action.kind === 'gesture')?.action;
-      const objectOn = hasObject();
+      // The chosen object may still be loading on the first line of its beat. The camera and the eyes plan for it anyway.
+      const objectOn = hasObject() || !!objectId;
 
       teacher.setEmotion(onset.emotion);
       scene.setMood(onset.emotion);

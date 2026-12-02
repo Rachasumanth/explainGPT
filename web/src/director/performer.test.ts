@@ -170,6 +170,27 @@ describe('performer: lines', () => {
     expect(t.teacher.lookAt).toHaveBeenCalledWith('student');
   });
 
+  it('frames the object on the first line of its beat while the glb is still loading', () => {
+    const t = setup({ current: null });
+    let finish!: () => void;
+    (t.scene.equipment.showById as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise((r) => { finish = () => r(null); }));
+    t.performer.beginBeat({ direction: WATER_BEATS[1]! }, { first: false });
+    t.performer.beginLine(buildLine(line({ shot: 'object_closeup', look: 'equipment', equipment: [{ action: 'highlight', part: 'ocean' }] }), 0), { clock: () => 0, cut: true });
+    expect(t.shots[0]).toBe('object_closeup');
+    expect(t.teacher.lookAt).toHaveBeenLastCalledWith('equipment');
+    expect(t.teacher.walkTo).toHaveBeenCalledWith('table_center');
+    finish();
+  });
+
+  it('stops planning for an object once its load failed', async () => {
+    const t = setup({ current: null });
+    (t.scene.equipment.showById as ReturnType<typeof vi.fn>).mockResolvedValue(null);
+    t.performer.beginBeat({ direction: WATER_BEATS[1]! }, { first: false });
+    await vi.advanceTimersByTimeAsync(10);
+    t.performer.beginLine(buildLine(line({ shot: 'lab_bench', equipment: [{ action: 'highlight' }] }), 0), { clock: () => 0, cut: true });
+    expect(t.shots[0]).not.toBe('lab_bench');
+  });
+
   it('highlights a board bullet at the first word', () => {
     const t = setup();
     t.performer.beginLine(buildLine(line({ highlight: 1 }), 0), { clock: () => 0, cut: true }).started();
