@@ -1,5 +1,58 @@
 # Equipment catalog
 
+There are two catalogs in the repo while the move to catalog v2 is under way. v2 is described first. The old 1500-item variant catalog follows and is removed in one commit once v2 has more built objects than the old catalog had families (67).
+
+## Catalog v2: one object per concept
+
+`tools/equipment/concepts.json` is the list of things the catalog should cover: 710 concepts, `{ id, name, aliases[], category, subjects[], tier }`, 166 of them tier 1 (hero objects). A concept becomes an object when `tools/equipment/objects/<category>/<id>.mjs` exists. Output goes to `web/public/models/equipment/` as `<id>.glb` plus `catalog.v2.json` (it is renamed `catalog.json` when the old catalog goes).
+
+```
+npm run objects -w tools                       # build every object that has a file, or --only=rocket,heart
+npm run objects:validate -w tools              # EC2-16 checks, add -- --render for contact sheets
+npm run objects:sheet -w tools                 # contact sheets into assets-src/sheets/
+node tools/screenshot.mjs --model web/public/models/equipment/rocket.glb --out /tmp/a.png --clip=act_liftoff --time=3
+node tools/screenshot.mjs --model ... --cut=part_a,part_b --axis=z     # what the cutaway action shows
+```
+
+The output is deterministic, so a rebuild with no code change gives no git diff. Glbs are meshopt compressed (the web loaders call `setMeshoptDecoder`).
+
+### Adding an object
+
+1. Make sure the concept is in `concepts.json`. Set `tier` honestly: tier 1 needs at least 6 parts, 3 actions of its own and stays under 400 KB, tier 2 needs 3 parts, 1 action and 200 KB.
+2. Write `tools/equipment/objects/<category>/<id>.mjs` exporting `meta`, `build(b)` and `actions`. `rocket.mjs`, `heart.mjs` and `battery.mjs` are the reference objects.
+
+```js
+export const meta = { grade: '6-8', unit: 0.001, description: 'One sentence: what it is and what is interesting inside.' };
+export async function build(b) {
+  const { G } = b;                                   // geometry helpers
+  const body = b.part('body', b.root, { label: 'Body', info: 'What this part does.' });
+  b.add(body, G.rcyl(0.02, 0.1, 0.004), 'steel', { p: [0, 0.05, 0] });
+  const lid = b.moving('lid', b.root, { at: [0, 0.1, 0] });          // pivot at the hinge
+  b.add(lid.part, G.rbox(0.04, 0.004, 0.04, 0.001), 'paint:#d6453d', { p: [0, 0.102, 0] });
+  b.clip('open', [{ node: lid.pivot, rotate: [[0, [0, 0, 0]], [1, [0, 0, -1.2]]] }]);   // animation act_open
+}
+export const actions = [{ id: 'open', label: 'Open', description: '...', parts: ['part_lid'], durationSec: 1, loop: false, reversible: true }];
+```
+
+- Write in metres, Y up, standing on y=0 with the origin at the centre of the base. `meta.unit` scales the numbers you write (0.001 for millimetres, 1e-6 for micrometres, 100 for 100 m), so the glb is true size. `displayScale` in the catalog is the factor that fits it on the demo table.
+- Every addressable part is `b.part(name, parent, { label, info })`, which makes a node `part_<name>`. `fixed: true` keeps it still when the object is exploded (a base, a stand).
+- Anything that moves gets a pivot from `b.moving`, and clips drive the pivot, never the part or a mesh node (explode moves the part, so animating it too would fight). Move and rotate values are relative to the rest pose, scale values are absolute. A part that should be absent at rest (a flame, a beam, rain) sits in a pivot with scale 0.001 and a clip that scales it to 1. The runtime measures such parts at full size so effects still find their box.
+- An action needs at least one of: a clip named `act_<id>`, `effects` from the registry (`{ id, part, params }`), or `params.shell` for a cutaway. Common actions (`highlight`, `isolate`, `explode`, `assemble`, `rotate`, `reset`, `label`) are never listed.
+- Effect params the runtime understands: `scale` (particle size and speed), `down` (flame_flicker points down), `path` and `speed` (electron_flow follows the points, in metres). Looping actions set `loop: true`, and `params.clipLoop: false` when the clip is a one-off start-up.
+- A cutaway lists the shell parts. They are clipped by a plane through the object centre (`axis` x, y or z), shown double-sided. List the layers you want cut, solid parts inside stay whole.
+- Material strings: `steel`, `chrome`, `brass`, `copper`, `aluminium`, `gold`, `glass`, `wood`, `rubber`, `ceramic`, `tissue`, `lava`, `ice`, or `kind:#hex` with kind `paint`, `plastic`, `metal`, `brushed`, `ceramic`, `rubber`, `fabric`, `organic`, `liquid`, `glow`, `translucent`, `glass`. A trailing `!` makes it double-sided.
+- Kit helpers beyond the primitives: `G.rbox`, `G.rcyl` (bevelled), `G.profile` (lathe with spline smoothing, `[r, y, 1]` marks a corner), `G.extrudeB` (bevelled extrude with holes), `G.sweep` (tube along a curve with a radius function), `G.blob`, `G.terrain`, `G.displace`, `G.paint` (vertex colours), `G.text` and `G.bend` (text as geometry, wrapped round a cylinder), `b.decal` (small baked PNG), `tools/equipment/recipes.mjs` (plate, glass wall, liquid, scale marks).
+
+### Runtime
+
+`web/src/scene/equipment/actions.ts` runs the actions. `scene.equipment.parts(slot)`, `actions(slot)` and `act(slot, id, { part, params })` are on `EquipmentApi`. `act` resolves true when the action has finished (or has settled, for a looping one) and false for an unknown action or part. Pass `params: { off: true }` to stop a looping action or play a reversible one backwards. `search` and `show` use `backend/src/lib/catalog-search.ts`: a candidate has to share a whole stem with the query's head noun, so `rocket` never finds `rock`.
+
+The viewer (`npm run viewer -w web`, port 5174) lists parts and gives a button per action. In dev builds `window.__viewer` holds `{ runtime, camera, controls }` for headless checks.
+
+---
+
+# Old variant catalog
+
 1500 teaching tools generated from code by `tools/generate-equipment.mjs`. No downloaded meshes. Output goes to `web/public/models/equipment/`:
 
 - `<id>.glb`, one per item, under 150 KB, meshes quantised (needs `KHR_mesh_quantization`, which three.js `GLTFLoader` handles).

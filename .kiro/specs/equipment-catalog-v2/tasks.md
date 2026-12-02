@@ -1,11 +1,11 @@
 # Catalog v2 tasks
-- [ ] concepts.json with at least 500 concepts and tiers, every template-lesson object included
-- [ ] kit upgrades: bevel, lathe, extrude, tube, text, decals, material presets
-- [ ] tier 1 objects (120+) with interior parts and authored actions
-- [ ] tier 2 objects
-- [ ] catalog schema v2, generator, validator rules per tier
-- [ ] web action runtime and `equipment.act/parts/actions`
-- [ ] shared catalog search with the no-match rule
-- [ ] viewer: parts and actions panel
-- [ ] remove the old variant catalog
-- [ ] contact sheets of every object, checked by eye
+- [x] concepts.json with at least 500 concepts and tiers, every template-lesson object included (710 concepts, 166 tier 1)
+- [x] kit upgrades: bevel, lathe, extrude, tube, text, decals, material presets
+- [ ] tier 1 objects (120+) with interior parts and authored actions (21 built, listed in `docs/equipment-catalog.md` and `catalog.v2.json`)
+- [ ] tier 2 objects (7 built)
+- [x] catalog schema v2, generator, validator rules per tier
+- [x] web action runtime and `equipment.act/parts/actions`
+- [x] shared catalog search with the no-match rule
+- [x] viewer: parts and actions panel
+- [ ] remove the old variant catalog (waits for more built objects than the old 67 families, see `docs/equipment-catalog.md`)
+- [ ] contact sheets of every object, checked by eye (done for the 28 built so far)
