@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BeatDirection, Line } from '../lib/direction';
 import { createCameraOperator } from './camera-operator';
-import { createPerformer, speaksWhileWalking, creditLine, type PerformerScene, type PerformerTeacher } from './performer';
+import { createPerformer, firstLineKeepsObject, speaksWhileWalking, creditLine, type PerformerScene, type PerformerTeacher } from './performer';
 import { CLOUD_IMAGE, WATER_BEATS } from './fixtures';
 import { buildLine } from './timeline';
 
@@ -61,10 +61,17 @@ describe('performer: beat start', () => {
   });
 
   it('shows no object for a beat without one and clears the table (DS-4)', () => {
-    const t = setup();
+    const t = setup({ current: { id: 'rocket', nodes: ['part_x'] } });
     t.performer.beginBeat({ direction: WATER_BEATS[0]! }, { first: false });
     expect(t.scene.equipment.showById).not.toHaveBeenCalled();
     expect(t.scene.equipment.reset).toHaveBeenCalled();
+  });
+
+  it('keeps the object for a board-only beat whose first line still talks about it', () => {
+    const t = setup({ current: { id: 'heart', nodes: ['part_x'] } });
+    const d: BeatDirection = { ...WATER_BEATS[0]!, objectId: undefined, lines: [line({ text: 'So the heart does not spray blood everywhere.' })] };
+    t.performer.beginBeat({ direction: d }, { first: false });
+    expect(t.scene.equipment.reset).not.toHaveBeenCalled();
   });
 
   it('does not reload the object that is already on the table', () => {
@@ -249,6 +256,19 @@ describe('performer: lines', () => {
     expect(t.shots).toEqual(['lab_bench', 'ots_tool']);
   });
 
+  it('hands a long line after a short one the walk that is still going, and none once she arrived', async () => {
+    const t = setup();
+    let arrive!: () => void;
+    (t.teacher.walkTo as ReturnType<typeof vi.fn>).mockImplementation(() => new Promise<boolean>((r) => { arrive = () => r(true); }));
+    const first = t.performer.beginLine(buildLine(line({ zone: 'table_center', text: 'Come here.' }), 0), { clock: () => 0, cut: true });
+    const second = t.performer.beginLine(buildLine(line({ zone: 'table_center' }), 1), { clock: () => 0, cut: false });
+    expect(second.walk).toBe(first.walk);
+    arrive();
+    await first.walk;
+    const third = t.performer.beginLine(buildLine(line({ zone: 'table_center' }), 2), { clock: () => 0, cut: false });
+    expect(third.walk).toBeUndefined();
+  });
+
   it('keeps the bench for the next line while she is still on her way, and moves on when she arrives', async () => {
     const t = setup();
     let arrive!: () => void;
@@ -346,3 +366,18 @@ describe('performer: over the shoulder and sentence cuts (DS-19, DS-20)', () => 
   });
 });
 
+
+describe('firstLineKeepsObject', () => {
+  const heart = { id: 'heart', name: 'Human heart' };
+  it('keeps the object when the line has an equipment cue', () => {
+    expect(firstLineKeepsObject({ text: 'Watch this.', equipment: [{ action: 'beat' }] }, heart)).toBe(true);
+  });
+  it('keeps it when the line names the object, by id or by name', () => {
+    expect(firstLineKeepsObject({ text: "Now the heart's valves close.", equipment: [] }, heart)).toBe(true);
+    expect(firstLineKeepsObject({ text: 'A human can feel it.', equipment: [] }, heart)).toBe(true);
+  });
+  it('lets it go when the line is about something else or there is no line', () => {
+    expect(firstLineKeepsObject({ text: 'Now the lungs fill with air.', equipment: [] }, heart)).toBe(false);
+    expect(firstLineKeepsObject(undefined, heart)).toBe(false);
+  });
+});

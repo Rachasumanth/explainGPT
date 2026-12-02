@@ -24,6 +24,20 @@ describe('timeline', () => {
     expect(t.cues.find((c) => c.action.kind === 'equipment')!.atMs).toBe(word.startMs);
   });
 
+  it('puts a cutaway on the word "cut", not on the valve named later in the line', () => {
+    const line: Line = { ...base, text: "I'll cut the heart open so we can watch the tricuspid valve close.", equipment: [{ action: 'cutaway', part: 'part_tricuspid_valve' }] };
+    const t = buildLine(line, 0);
+    const cut = t.lip.words.find((w) => w.text === 'cut')!;
+    expect(t.cues.find((c) => c.action.kind === 'equipment')!.atMs).toBe(cut.startMs);
+  });
+
+  it('falls back to the part word when the line does not name the action', () => {
+    const line: Line = { ...base, text: 'Look at the nozzle for a moment.', equipment: [{ action: 'highlight', part: 'nozzle' }] };
+    const t = buildLine(line, 0);
+    const nozzle = t.lip.words.find((w) => w.text === 'nozzle')!;
+    expect(t.cues.find((c) => c.action.kind === 'equipment')!.atMs).toBe(nozzle.startMs);
+  });
+
   it('spreads cues that match no word through the line, in order, inside the line', () => {
     const line: Line = { ...base, equipment: [{ action: 'ignite' }, { action: 'liftoff' }, { action: 'cutaway' }] };
     const t = buildLine(line, 0);

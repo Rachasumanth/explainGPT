@@ -15,6 +15,7 @@ import { isLightingPreset } from './lighting-presets';
 import { tuneClassroomMaterials, tuneEquipmentMaterial, tuneTeacherMaterials } from './materials';
 import { createPost, type Post } from './post';
 import { defaultLimits, featuresOf, initialTier, stepTier, tierLabel } from './quality';
+import { wallClockDt } from './frame-time';
 import { loadTeacher } from './teacher';
 
 export type { ClassroomScene, CreateSceneOptions } from './api';
@@ -183,7 +184,10 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
   let raf = 0;
   const tick = () => {
     raf = requestAnimationFrame(tick);
-    const dt = Math.min(clock.getDelta(), 0.1);
+    const rawDt = clock.getDelta();
+    const dt = Math.min(rawDt, 0.1);
+    // Board wipes, camera moves, object actions and her walk last their wall-clock time. The clamped dt would stretch them several times over at a low frame rate.
+    const wallDt = wallClockDt(rawDt);
     time += dt;
     sampleFrames++;
     sampleTime += dt;
@@ -202,11 +206,11 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
       stats.pixelRatio = quality.pixelRatio;
       stats.tier = tierLabel(quality, limits);
     }
-    director.update(dt);
-    teacher.update(dt);
-    board.update(dt);
-    equipment.update(dt, time);
-    for (const cb of frameCbs) cb({ dt, time });
+    director.update(wallDt);
+    teacher.update(wallDt);
+    board.update(wallDt);
+    equipment.update(wallDt, time);
+    for (const cb of frameCbs) cb({ dt: wallDt, time });
     chest.set(teacher.root.position.x, teacher.root.position.y + 1.3, teacher.root.position.z);
     tuneNewEquipment();
     lights.update(dt, camera);

@@ -192,7 +192,7 @@ export interface PickEvent {
 }
 
 export interface FrameInfo {
-  /** Seconds since last frame, clamped to 0.1. */
+  /** Seconds since last frame. Wall-clock, only a stall of several seconds is cut short (see frame-time.ts). */
   dt: number;
   /** Seconds since the scene started. */
   time: number;

@@ -31,7 +31,16 @@ interface Region {
   cam: OrthographicCamera;
   rt: WebGLRenderTarget;
   rtBlur: WebGLRenderTarget;
+  /** Was the region drawn on the last pass. */
+  drawn: boolean;
 }
+
+/**
+ * The passes draw every other frame. A region that just turned on or off must not wait for the skipped frame:
+ * its decal would stay on the table after the object is gone.
+ */
+export const skipsFrame = (frame: number, active: readonly boolean[], drawn: readonly boolean[]): boolean =>
+  (frame & 1) === 1 && active.every((a, i) => a === drawn[i]);
 
 const shadowTarget = (px: number) => new WebGLRenderTarget(px, px, { generateMipmaps: false });
 
@@ -81,7 +90,7 @@ export function createContactShadows(scene: Scene, specs: readonly ContactSpec[]
     const cam = new OrthographicCamera(-h, h, h, -h, 0, spec.reach);
     // Looks up from the floor, so things near the floor are close to the camera and come out dark.
     cam.rotation.x = Math.PI / 2;
-    return { spec, plane, cam, rt, rtBlur };
+    return { spec, plane, cam, rt, rtBlur, drawn: false };
   });
 
   function blur(renderer: WebGLRenderer, from: WebGLRenderTarget, to: WebGLRenderTarget, material: ShaderMaterial, amount: number) {
@@ -108,8 +117,10 @@ export function createContactShadows(scene: Scene, specs: readonly ContactSpec[]
     },
     update(renderer, scene3d, casters) {
       if (!enabled) return;
+      // A region that went inactive loses its decal at once, whatever the frame parity.
+      for (const r of regions) if (r.plane.visible && !r.spec.active()) { r.plane.visible = false; r.drawn = false; }
       // Feet move slowly compared with the frame rate, every other frame is enough.
-      if ((frame++ & 1) === 1) return;
+      if (skipsFrame(frame++, regions.map((r) => r.spec.active()), regions.map((r) => r.drawn))) return;
       const prevTarget = renderer.getRenderTarget();
       const prevAuto = renderer.autoClear;
       const prevBackground = scene3d.background;
@@ -130,7 +141,7 @@ export function createContactShadows(scene: Scene, specs: readonly ContactSpec[]
       renderer.autoClear = true;
 
       for (const r of regions) {
-        if (!r.spec.active()) continue;
+        if (!r.spec.active()) { r.drawn = false; continue; }
         r.spec.centre(at);
         // A hair above the floor so the decal never fights with it.
         r.plane.position.set(at.x, at.y + 0.004, at.z);
@@ -148,6 +159,7 @@ export function createContactShadows(scene: Scene, specs: readonly ContactSpec[]
         scene3d.overrideMaterial = depthMaterial;
         r.plane.material.map = r.rt.texture;
         r.plane.visible = true;
+        r.drawn = true;
       }
 
       scene3d.overrideMaterial = null;

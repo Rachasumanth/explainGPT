@@ -1,11 +1,12 @@
 // Plays a directed beat on the scene and the teacher (DS-15): lighting and board at the beat start, the face emotion and
 // the look at the line start, the gesture and the equipment cues at their place in the line, the camera through the operator.
-import type { LightingPreset, Shot } from '../lib/direction';
+import type { Line, LightingPreset, Shot } from '../lib/direction';
 import type { Emotion, Slide, Zone } from '../lib/schema';
 import type { BoardApi, CameraApi, EquipmentApi } from '../scene/api';
 import type { LookTarget, TeacherController } from '../teacher/controller';
 import type { CameraOperator } from './camera-operator';
 import type { PlannedBeat } from './plan';
+import { stem } from '../teacher/perform';
 import { sentenceStartsMs, type TimedCue, type TimedLine } from './timeline';
 
 export interface PerformerScene {
@@ -59,6 +60,17 @@ export const WALK_AND_TALK_CHARS = 70;
 /** How long a line waits for a walk that does not finish. */
 export const WALK_WAIT_MAX_MS = 6000;
 
+/**
+ * A board-only beat takes the object off the table, unless its first line still works with it: the line carries an
+ * equipment cue or names the object ("so the heart ..."). The next beat that does not talk about it clears the table.
+ */
+export function firstLineKeepsObject(first: Pick<Line, 'text' | 'equipment'> | undefined, shown: { id: string; name?: string }): boolean {
+  if (!first) return false;
+  if (first.equipment.length > 0) return true;
+  const names = new Set([...shown.id.split('_'), ...(shown.name ? shown.name.split(/\s+/) : [])].map(stem).filter((t) => t.length > 2));
+  return first.text.split(/\s+/).some((w) => names.has(stem(w)));
+}
+
 /** She stands still for an explanation: only a short line is spoken on the move. */
 export const speaksWhileWalking = (text: string): boolean => text.length <= WALK_AND_TALK_CHARS;
 
@@ -90,6 +102,8 @@ export function createPerformer(deps: PerformerDeps): Performer {
   let beatTicket = 0;
   // The object of this beat while its glb loads. A cue that comes due before it is on the table waits for it.
   let loading: Promise<unknown> | undefined;
+  /** The walk that is still going, so a long line after a short one waits for her too. */
+  let pendingWalk: Promise<void> | undefined;
 
   // Staging must never stop a lesson: a call that throws or rejects is dropped.
   const guard = (work: () => unknown) => {
@@ -191,7 +205,8 @@ export function createPerformer(deps: PerformerDeps): Performer {
       objectId = want;
       if (!want) {
         // Board only: whatever the last beat left on the table goes away.
-        if (hasObject()) scene.equipment.reset();
+        const shown = scene.equipment.current('primary');
+        if (shown && !firstLineKeepsObject(d.lines[0], { id: shown.entry.id, name: (shown.entry as { name?: string }).name })) scene.equipment.reset();
         return;
       }
       if (scene.equipment.current('primary')?.entry.id === want) return;
@@ -227,7 +242,8 @@ export function createPerformer(deps: PerformerDeps): Performer {
       scene.setMood(onset.emotion);
 
       let walking = false;
-      let walk: Promise<void> | undefined;
+      // A walk begun by an earlier short line may still be going: a long line has to wait for it as well.
+      let walk: Promise<void> | undefined = pendingWalk;
       const toZone = onset.zone ?? (line.index === 0 && objectId && objectOn ? 'table_center' : undefined);
       if (toZone && toZone !== zone) {
         zone = toZone;
@@ -244,6 +260,9 @@ export function createPerformer(deps: PerformerDeps): Performer {
             resolve();
           }
         });
+        const mine = walk;
+        pendingWalk = mine;
+        void mine.then(() => { if (pendingWalk === mine) pendingWalk = undefined; });
       }
 
       // A shot of an empty table is never what the beat director meant. A 360 orbit is the student's tab, not a shot.

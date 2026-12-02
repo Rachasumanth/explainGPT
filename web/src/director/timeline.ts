@@ -58,8 +58,11 @@ export function sentenceStartsMs(text: string, lip: LipTimeline): number[] {
   return out;
 }
 
-const wordsOfCue = (cue: EquipmentCue): string[] =>
-  [...cue.action.split('_'), ...(cue.part ? cue.part.replace(/^part_/, '').split('_') : [])].map(stem).filter((t) => t.length > 2);
+const tokens = (id: string): string[] => id.split('_').map(stem).filter((t) => t.length > 2);
+const actionWords = (cue: EquipmentCue): string[] => tokens(cue.action);
+const partWords = (cue: EquipmentCue): string[] => (cue.part ? tokens(cue.part.replace(/^part_/, '')) : []);
+/** A word names an action when it is one of its words or the start of one: "cut" and "cutting" name `cutaway`. */
+const namesAction = (word: string, action: string[]): boolean => word.length > 2 && action.some((a) => a === word || a.startsWith(word));
 
 /**
  * Where in the line an equipment cue happens. A cue whose action or part is named in the sentence goes on that word,
@@ -69,11 +72,13 @@ const wordsOfCue = (cue: EquipmentCue): string[] =>
 export function cueWordIndex(cue: EquipmentCue, k: number, n: number, lip: LipTimeline): number {
   const words = lip.words;
   if (words.length === 0) return 0;
-  const wanted = wordsOfCue(cue);
-  if (wanted.length) {
-    const hit = words.findIndex((w) => wanted.includes(stem(w.text)));
-    if (hit >= 0) return hit;
-  }
+  // The action named in the line wins over a part named earlier in it: "I'll cut the heart open so we can watch the valve" cuts on "cut".
+  const action = actionWords(cue);
+  const byAction = words.findIndex((w) => namesAction(stem(w.text), action));
+  if (byAction >= 0) return byAction;
+  const part = partWords(cue);
+  const byPart = part.length ? words.findIndex((w) => part.includes(stem(w.text))) : -1;
+  if (byPart >= 0) return byPart;
   const ideal = Math.min(words.length - 1, Math.round((words.length * (k + 1)) / (n + 1)));
   let best = ideal;
   let bestDist = SNAP_WORDS + 1;
