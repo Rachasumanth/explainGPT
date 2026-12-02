@@ -15,7 +15,8 @@ beforeAll(() => {
   const app = new App({ context: { 'aws:cdk:bundling-stacks': [] } });
   template = Template.fromStack(new ExplainGptStack(app, 'Test', { repoRoot }));
   json = template.toJSON();
-});
+  // Synthesising the stack takes about 6 s alone and over 10 s when the machine is busy.
+}, 60_000);
 
 const resources = (type: string) => Object.values(json.Resources as Record<string, any>).filter((r) => r.Type === type);
 
