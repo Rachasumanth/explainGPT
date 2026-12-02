@@ -8,8 +8,9 @@ import type { AgentMeta, AgentName, DirectorMeta } from './api';
 // Planner and finder are small decisions, and a doubt is a student waiting. Beat directors write the lines.
 export const AGENT_TIERS: Record<AgentName, ModelTier> = { planner: 'fast', finder: 'fast', beat: 'strong', doubt: 'fast' };
 export const AGENT_DEADLINE_MS = 8000;
-// Shorter than the budget so a slow first provider leaves time for the next one.
-export const AGENT_ATTEMPT_MS = 6000;
+// Shorter than the budget so a slow first provider leaves time for the next one. A fast-tier answer
+// normally lands in about a second, so a stalled one gives up at 3 s and the next provider still has 5 s.
+export const AGENT_ATTEMPT_MS: Record<ModelTier, number> = { fast: 3000, strong: 6000 };
 
 export interface AgentResult<T> {
   value: T;
@@ -26,7 +27,7 @@ export async function runAgent<T>(
   const out = await cascade.run(req, parse, {
     tier: AGENT_TIERS[agent],
     deadlineMs: Math.max(1, Math.min(AGENT_DEADLINE_MS, budgetMs)),
-    attemptTimeoutMs: AGENT_ATTEMPT_MS,
+    attemptTimeoutMs: AGENT_ATTEMPT_MS[AGENT_TIERS[agent]],
   });
   const meta: AgentMeta = {
     agent,
@@ -53,7 +54,7 @@ export function skippedMeta(agent: AgentName): AgentMeta {
 
 // Names, numbers and provider ids only. Never prompts or student text (SEC-008, SEC-106).
 function logAgent(m: AgentMeta): void {
-  logEvent('director_agent', { agent: m.agent, source: m.source, provider: m.provider, model: m.model, latencyMs: m.latencyMs, tokens: m.tokens, fallbacks: m.fallbackFrom.length });
+  logEvent('director_agent', { agent: m.agent, source: m.source, provider: m.provider, model: m.model, latencyMs: m.latencyMs, tokens: m.tokens, fallbacks: m.fallbackFrom.length, reasons: m.fallbackFrom.map((f) => `${f.provider}:${f.reason}`).join(",") });
 }
 
 export function failureList(err: unknown): AgentMeta['fallbackFrom'] {
