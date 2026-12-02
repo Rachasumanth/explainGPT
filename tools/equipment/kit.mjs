@@ -371,6 +371,7 @@ export function createItem(id, opts = {}) {
   }
 
   function place(node, t) {
+    for (const key of ['p', 'r', 's']) if (Array.isArray(t[key]) && (t[key].length !== 3 || t[key].some((v) => !Number.isFinite(v)))) throw new Error(`bad ${key} ${JSON.stringify(t[key])} on ${node.getName() || 'node'}`);
     if (t.p) node.setTranslation(t.p);
     if (t.r) { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...t.r)); node.setRotation([q.x, q.y, q.z, q.w]); }
     if (t.s !== undefined) node.setScale(typeof t.s === 'number' ? [t.s, t.s, t.s] : t.s);
