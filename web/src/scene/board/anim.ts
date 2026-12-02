@@ -30,3 +30,16 @@ export function resolveLayout(slide: Slide): Layout {
   const order: Layout[] = ['bullets', 'formula', 'table', 'chart', 'diagram', 'compare'];
   return order.find(has) ?? 'bullets';
 }
+
+/** How many items of the drawn layout a highlight can point at. A highlight outside 0..count-1 has no target and must not dim anything. */
+export function highlightableCount(slide: Slide, layout: Layout = resolveLayout(slide)): number {
+  switch (layout) {
+    case 'bullets': return slide.bullets.length;
+    case 'formula': return slide.formula ? 1 : 0;
+    case 'diagram': return slide.diagramNodes.length;
+    case 'compare': return Math.max(slide.leftColumn?.items.length ?? 0, slide.rightColumn?.items.length ?? 0);
+    case 'table': return slide.tableRows.length;
+    case 'chart': return slide.chartData.length;
+    case 'image': return slide.bullets.length;
+  }
+}

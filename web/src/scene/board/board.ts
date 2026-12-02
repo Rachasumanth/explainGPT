@@ -63,6 +63,8 @@ export function createBoard(anchors: SceneAnchors, maxAnisotropy: number): Board
   let sincePulse = 0;
 
   const env = (): DrawEnv => ({ ctx, w, h, time, highlight, image });
+  // The outgoing slide has its own item indices, so the new slide's highlight must not frame anything on it.
+  const outgoingEnv = (): DrawEnv => ({ ...env(), highlight: undefined, image: { image: null, failed: false } });
 
   function paint() {
     const e = env();
@@ -70,7 +72,7 @@ export function createBoard(anchors: SceneAnchors, maxAnisotropy: number): Board
     if (trans) {
       const k = easeInOutQuad(trans.elapsed / trans.duration);
       if (trans.kind === 'wipe') {
-        if (trans.from) drawSlide(e, trans.from, 1); else drawIdle(e);
+        if (trans.from) drawSlide(outgoingEnv(), trans.from, 1); else drawIdle(e);
         const edge = k * (w + 40);
         ctx.save();
         ctx.beginPath();
@@ -86,7 +88,7 @@ export function createBoard(anchors: SceneAnchors, maxAnisotropy: number): Board
           ctx.globalAlpha = 1;
         }
       } else {
-        if (trans.from) drawSlide(e, trans.from, 1); else drawIdle(e);
+        if (trans.from) drawSlide(outgoingEnv(), trans.from, 1); else drawIdle(e);
         ctx.globalAlpha = k;
         drawBackground(ctx, w, h);
         if (current) drawSlide(e, current, k);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SlideSchema } from '../../lib/schema';
-import { resolveLayout, stagger } from './anim';
+import { highlightableCount, resolveLayout, stagger } from './anim';
 
 const slide = (o: object) => SlideSchema.parse({ title: 't', ...o });
 
@@ -32,5 +32,15 @@ describe('resolveLayout', () => {
   });
   it('empty slide is bullets', () => {
     expect(resolveLayout(slide({ layout: 'table' }))).toBe('bullets');
+  });
+});
+
+describe('highlightableCount', () => {
+  it('counts the items of the layout that is really drawn', () => {
+    expect(highlightableCount(slide({ layout: 'bullets', bullets: ['a', 'b'] }))).toBe(2);
+    expect(highlightableCount(slide({ layout: 'diagram', diagramNodes: [{ id: 'a', label: 'A' }] }))).toBe(1);
+    // An empty diagram falls back to bullets, so the highlight counts bullets.
+    expect(highlightableCount(slide({ layout: 'diagram', bullets: ['x', 'y', 'z'] }))).toBe(3);
+    expect(highlightableCount(slide({ layout: 'bullets' }))).toBe(0);
   });
 });

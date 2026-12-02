@@ -385,3 +385,45 @@ export function containRect(iw: number, ih: number, box: Rect): Rect {
   const h = ih * s;
   return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
 }
+
+// ---- image slide
+
+export interface ImageSlideLayout {
+  /** Where the photo (or its placeholder) is drawn, aspect kept by containRect. */
+  photo: Rect;
+  /** Caption and credit lines sit under the photo column, never over the photo or the side content. */
+  caption: Rect | undefined;
+  credit: Rect | undefined;
+  /** Key points, to the right of the photo column. Undefined when the slide has none. */
+  content: Rect | undefined;
+}
+
+export function layoutImageSlide(
+  body: Rect,
+  opts: { side: boolean; caption: boolean; credit: boolean },
+  imageAspect: number,
+): ImageSlideLayout {
+  const gap = body.w * 0.03;
+  const column: Rect = opts.side ? { ...body, w: body.w * 0.58 } : body;
+  const captionH = opts.caption ? body.h * 0.12 : 0;
+  const creditH = opts.credit ? body.h * 0.06 : 0;
+  const area: Rect = { ...column, h: column.h - captionH - creditH };
+  const photo = containRect(imageAspect, 1, area);
+  const caption = opts.caption ? { x: column.x, y: area.y + area.h, w: column.w, h: captionH } : undefined;
+  const credit = opts.credit ? { x: column.x, y: area.y + area.h + captionH, w: column.w, h: creditH } : undefined;
+  const content = opts.side ? { x: column.x + column.w + gap, y: body.y, w: body.w - column.w - gap, h: body.h } : undefined;
+  return { photo, caption, credit, content };
+}
+
+// ---- highlight
+
+/** The frame for a highlighted item: the item grown by `pad`, kept inside `bounds` so it never reaches neighbouring content. Undefined when there is no target. */
+export function highlightRect(target: Rect | undefined, bounds: Rect, pad: number): Rect | undefined {
+  if (!target || target.w <= 0 || target.h <= 0) return undefined;
+  const x0 = Math.max(bounds.x, target.x - pad);
+  const y0 = Math.max(bounds.y, target.y - pad);
+  const x1 = Math.min(bounds.x + bounds.w, target.x + target.w + pad);
+  const y1 = Math.min(bounds.y + bounds.h, target.y + target.h + pad);
+  if (x1 <= x0 || y1 <= y0) return undefined;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}

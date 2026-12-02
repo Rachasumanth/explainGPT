@@ -1,8 +1,8 @@
 import type { Slide } from '../api';
-import { clamp01, easeOutCubic, resolveLayout, stagger } from './anim';
+import { clamp01, easeOutCubic, highlightableCount, resolveLayout, stagger } from './anim';
 import {
-  bodyBox, center, containRect, fitLine, fitText, headerBox, inset, layoutBullets, layoutChart, layoutCompare, layoutDiagram,
-  layoutFormula, layoutTable, type Measure, type Rect, LINE_HEIGHT,
+  bodyBox, center, containRect, fitLine, fitText, headerBox, highlightRect, inset, layoutBullets, layoutChart, layoutCompare, layoutDiagram,
+  layoutFormula, layoutImageSlide, layoutTable, type Measure, type Rect, LINE_HEIGHT,
 } from './layout';
 
 export const THEME = {
@@ -75,14 +75,16 @@ export function drawIdle(env: DrawEnv) {
 }
 
 /** Draws one slide. `reveal` goes 0..1 while it animates in. */
-export function drawSlide(env: DrawEnv, slide: Slide, reveal: number) {
+export function drawSlide(drawEnv: DrawEnv, slide: Slide, reveal: number) {
+  const layout = resolveLayout(slide);
+  const hl = drawEnv.highlight;
+  const env = hl !== undefined && (hl < 0 || hl >= highlightableCount(slide, layout)) ? { ...drawEnv, highlight: undefined } : drawEnv;
   const { ctx, w, h } = env;
   ctx.save();
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   drawHeader(env, slide, reveal);
   const body = bodyBox(w, h);
-  const layout = resolveLayout(slide);
   switch (layout) {
     case 'bullets': drawBullets(env, slide, body, reveal); break;
     case 'formula': drawFormula(env, slide, body, reveal); break;
@@ -152,7 +154,10 @@ function drawBulletList(env: DrawEnv, bullets: readonly string[], box: Rect, rev
     if (p <= 0) continue;
     ctx.globalAlpha = itemAlpha(env, it.index, p);
     const dx = (1 - p) * 60;
-    if (env.highlight === it.index) highlightBand(env, { x: box.x - 16, y: it.y - l.px * 0.18, w: box.w + 32, h: it.h + l.px * 0.1 });
+    if (env.highlight === it.index) {
+      const band = highlightRect({ x: l.markerX, y: it.y, w: box.w, h: it.h }, box, l.px * 0.12);
+      if (band) highlightBand(env, band);
+    }
     ctx.fillStyle = markerColor;
     ctx.beginPath();
     ctx.arc(l.markerX + dx + l.px * 0.28, it.y + l.px * 0.62, l.px * 0.17, 0, Math.PI * 2);
@@ -302,7 +307,10 @@ function drawCompare(env: DrawEnv, slide: Slide, body: Rect, reveal: number) {
       const ip = stagger(Math.max(0, (reveal - 0.25) / 0.75), it.index, n);
       if (ip <= 0) continue;
       ctx.globalAlpha = itemAlpha(env, it.index, ip);
-      if (env.highlight === it.index) highlightBand(env, { x: col.rect.x + 14, y: it.y - col.list.px * 0.18, w: col.rect.w - 28, h: it.h + col.list.px * 0.1 });
+      if (env.highlight === it.index) {
+        const band = highlightRect({ x: col.list.markerX, y: it.y, w: col.rect.x + col.rect.w - col.list.markerX, h: it.h }, col.rect, col.list.px * 0.12);
+        if (band) highlightBand(env, band);
+      }
       ctx.fillStyle = ci === 0 ? THEME.accent2 : THEME.accent;
       ctx.beginPath();
       ctx.arc(col.list.markerX + col.list.px * 0.28, it.y + col.list.px * 0.62, col.list.px * 0.16, 0, Math.PI * 2);
@@ -437,16 +445,14 @@ function drawImage(env: DrawEnv, slide: Slide, body: Rect, reveal: number) {
   // Key points go beside a photo that has its own caption, or when there is more than one. A lone bullet is the caption.
   const side = bullets.length >= 2 || (!!photoCaption && bullets.length >= 1);
   const caption = photoCaption || (!side ? bullets[0] : undefined);
-  const gap = body.w * 0.03;
-  const photoBox: Rect = side ? { ...body, w: body.w * 0.6 } : body;
-  const footer = (caption ? 0.12 : 0) + (credit ? 0.06 : 0);
-  const area: Rect = { ...photoBox, h: body.h * (1 - footer) };
+  const img = env.image.image;
+  const loaded = !!img && img.naturalWidth > 0;
+  const lay = layoutImageSlide(body, { side, caption: !!caption, credit: !!credit }, loaded ? img.naturalWidth / img.naturalHeight : 16 / 10);
+  const area = lay.photo;
   const p = easeOutCubic(reveal / 0.6);
   ctx.globalAlpha = p;
-  const img = env.image.image;
-  let frame: Rect;
-  if (img && img.naturalWidth > 0) {
-    frame = containRect(img.naturalWidth, img.naturalHeight, area);
+  const frame = area;
+  if (loaded && img) {
     ctx.save();
     roundRect(ctx, frame, 24);
     ctx.clip();
@@ -457,7 +463,6 @@ function drawImage(env: DrawEnv, slide: Slide, body: Rect, reveal: number) {
     ctx.lineWidth = 3;
     ctx.stroke();
   } else {
-    frame = containRect(16, 10, area);
     ctx.fillStyle = THEME.panel;
     roundRect(ctx, frame, 24);
     ctx.fill();
@@ -478,27 +483,24 @@ function drawImage(env: DrawEnv, slide: Slide, body: Rect, reveal: number) {
     }
   }
   ctx.globalAlpha = 1;
-  let y = frame.y + frame.h;
-  if (caption) {
-    const fit = fitText(caption, { x: photoBox.x, y: 0, w: photoBox.w, h: body.h * 0.1 }, measurer(ctx), env.h * 0.045, 18, 2);
+  if (caption && lay.caption) {
+    const cb = lay.caption;
+    const fit = fitText(caption, cb, measurer(ctx), env.h * 0.045, 18, 2);
     ctx.fillStyle = THEME.text;
     ctx.globalAlpha = easeOutCubic((reveal - 0.3) / 0.5);
     ctx.font = font(fit.px);
-    fit.lines.forEach((line, k) => ctx.fillText(line, photoBox.x + photoBox.w / 2 - ctx.measureText(line).width / 2, y + fit.px * (1.1 + k * LINE_HEIGHT)));
-    y += fit.px * (1.1 + fit.lines.length * LINE_HEIGHT);
+    fit.lines.forEach((line, k) => ctx.fillText(line, cb.x + cb.w / 2 - ctx.measureText(line).width / 2, cb.y + fit.px * (0.95 + k * LINE_HEIGHT)));
     ctx.globalAlpha = 1;
   }
-  if (credit) {
+  if (credit && lay.credit) {
     // Unsplash asks for the photographer and the service by name next to every photo.
-    const fit = fitLine(credit, photoBox.w, measurer(ctx, 500), env.h * 0.028, 14);
+    const cb = lay.credit;
+    const fit = fitLine(credit, cb.w, measurer(ctx, 500), Math.min(env.h * 0.028, cb.h * 0.8), 14);
     ctx.fillStyle = THEME.muted;
     ctx.globalAlpha = easeOutCubic((reveal - 0.3) / 0.5);
     ctx.font = font(fit.px, 500);
-    ctx.fillText(fit.text, frame.x + frame.w / 2 - ctx.measureText(fit.text).width / 2, y + fit.px * 1.3);
+    ctx.fillText(fit.text, cb.x + cb.w / 2 - ctx.measureText(fit.text).width / 2, cb.y + fit.px * 1.0);
     ctx.globalAlpha = 1;
   }
-  if (side) {
-    const box: Rect = { x: photoBox.x + photoBox.w + gap, y: body.y, w: body.w - photoBox.w - gap, h: body.h };
-    drawBulletList(env, bullets, box, reveal, env.h * 0.05);
-  }
+  if (lay.content) drawBulletList(env, bullets, lay.content, reveal, env.h * 0.05);
 }

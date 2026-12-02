@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  boardCanvasSize, bodyBox, containRect, diagramLayers, ellipsize, fitLine, fitText, layoutBullets, layoutChart,
-  layoutCompare, layoutDiagram, layoutFormula, layoutTable, niceTicks, parseFormula, rectEdge, wrapText, type Measure, type Rect,
+  boardCanvasSize, bodyBox, containRect, diagramLayers, ellipsize, fitLine, fitText, headerBox, highlightRect, layoutBullets, layoutChart,
+  layoutCompare, layoutDiagram, layoutFormula, layoutImageSlide, layoutTable, niceTicks, parseFormula, rectEdge, wrapText, type Measure, type Rect,
 } from './layout';
 
 // 0.5 em per character, deterministic and close enough to a sans font.
@@ -248,5 +248,78 @@ describe('misc', () => {
   it('letterboxes images', () => {
     const r = containRect(1000, 500, { x: 0, y: 0, w: 400, h: 400 });
     expect(r).toEqual({ x: 0, y: 100, w: 400, h: 200 });
+  });
+});
+
+const W = 2048;
+const H = 1152;
+const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w - 0.001 && b.x < a.x + a.w - 0.001 && a.y < b.y + b.h - 0.001 && b.y < a.y + a.h - 0.001;
+const within = (inner: Rect, outer: Rect) =>
+  inner.x >= outer.x - 0.001 && inner.y >= outer.y - 0.001 && inner.x + inner.w <= outer.x + outer.w + 0.001 && inner.y + inner.h <= outer.y + outer.h + 0.001;
+
+describe('image slide layout', () => {
+  const body = bodyBox(W, H);
+  const aspects = [0.5, 1, 1.5, 16 / 10, 3, 6];
+  for (const side of [false, true]) {
+    for (const caption of [false, true]) {
+      for (const credit of [false, true]) {
+        it(`keeps photo, captions and content apart (side=${side} caption=${caption} credit=${credit})`, () => {
+          for (const aspect of aspects) {
+            const l = layoutImageSlide(body, { side, caption, credit }, aspect);
+            const parts = [l.photo, l.caption, l.credit, l.content].filter((r): r is Rect => !!r);
+            for (const r of parts) expect(within(r, body)).toBe(true);
+            for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) expect(overlaps(parts[i]!, parts[j]!)).toBe(false);
+            expect(!!l.content).toBe(side);
+          }
+        });
+      }
+    }
+  }
+
+  it('keeps a diagram laid out in the content column clear of the photo', () => {
+    const l = layoutImageSlide(body, { side: true, caption: true, credit: true }, 1.5);
+    const d = layoutDiagram(
+      [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }],
+      [{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }],
+      l.content!,
+    );
+    for (const n of d.nodes) {
+      expect(within(n.rect, l.content!)).toBe(true);
+      expect(overlaps(n.rect, l.photo)).toBe(false);
+    }
+  });
+});
+
+describe('title safe area', () => {
+  const header = headerBox(W, H);
+  const titles = ['Rocket Parts', 'How a Rocket Engine Converts Chemical Energy into Thrust and Why It Matters', 'Pneumonoultramicroscopicsilicovolcanoconiosis'.repeat(2)];
+  for (const t of titles) {
+    it(`keeps every line inside the header: ${t.slice(0, 20)}`, () => {
+      const r = fitText(t, header, measure, H * 0.08, 28, 2);
+      expect(r.lines.length).toBeLessThanOrEqual(2);
+      for (const l of r.lines) expect(measure(l, r.px)).toBeLessThanOrEqual(header.w + 0.001);
+      expect(r.lines.length * r.px * 1.28).toBeLessThanOrEqual(header.h + 0.001);
+    });
+  }
+});
+
+describe('highlight frame', () => {
+  const bounds: Rect = { x: 100, y: 100, w: 800, h: 600 };
+  it('contains its target and stays inside the bounds', () => {
+    const target: Rect = { x: 100, y: 100, w: 700, h: 80 };
+    const r = highlightRect(target, bounds, 20)!;
+    expect(within(target, r)).toBe(true);
+    expect(within(r, bounds)).toBe(true);
+  });
+  it('does not reach a neighbouring item when the pad is smaller than the gap', () => {
+    const l = layoutBullets(['one', 'two', 'three'], bounds, measure, 60);
+    const [a, b] = l.items;
+    const r = highlightRect({ x: bounds.x, y: b!.y, w: bounds.w, h: b!.h }, bounds, 60 * 0.12)!;
+    expect(overlaps(r, { x: bounds.x, y: a!.y, w: bounds.w, h: a!.h })).toBe(false);
+  });
+  it('is dropped when the target is missing or empty', () => {
+    expect(highlightRect(undefined, bounds, 10)).toBeUndefined();
+    expect(highlightRect({ x: 0, y: 0, w: 0, h: 10 }, bounds, 10)).toBeUndefined();
+    expect(highlightRect({ x: 2000, y: 2000, w: 50, h: 50 }, bounds, 10)).toBeUndefined();
   });
 });
