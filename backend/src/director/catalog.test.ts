@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { catalogCandidates, catalogEntry, createCatalogPort, parseCatalogEntries } from './catalog';
+import { catalogCandidates, catalogEntry, createCatalogPort, loadCatalogFile, parseCatalogEntries } from './catalog';
 import { ROCK, ROCKET } from './testing';
 
 describe('catalog port', () => {
@@ -30,5 +32,32 @@ describe('catalog port', () => {
     ]);
     expect(entries.map((e) => e.id)).toEqual(['cake']);
     expect(parseCatalogEntries({ not: 'a list' })).toEqual([]);
+  });
+});
+
+// The built catalog, when it is there. These are the topics a lesson is judged on: the object that is the topic wins,
+// a typo still finds it, and a topic with no object finds none.
+const BUILT = resolve(import.meta.dirname, '../../../web/public/models/equipment/catalog.json');
+describe.skipIf(!existsSync(BUILT))('built catalog', () => {
+  const port = createCatalogPort(existsSync(BUILT) ? loadCatalogFile(BUILT) : []);
+  const top = (q: string) => port.candidates(q)[0];
+
+  it.each([
+    ['rocket', 'rocket'],
+    ['roket', 'rocket'],
+    ['explain how a rocket works', 'rocket'],
+    ['rocket engine fuel tank', 'rocket'],
+    ['how do space shuttles land', 'space_shuttle'],
+    ['heart', 'heart'],
+  ])('%s -> %s as the exact match', (query, id) => {
+    expect(top(query)).toMatchObject({ id, exact: true });
+  });
+
+  it('finds the leaf for photosynthesis', () => {
+    expect(top('explain photosynthesis')?.id).toMatch(/leaf|plant/);
+  });
+
+  it('finds no object for a topic without one', () => {
+    expect(port.candidates('explain the french revolution')).toEqual([]);
   });
 });

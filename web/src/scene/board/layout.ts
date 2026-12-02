@@ -285,7 +285,8 @@ export function layoutChart(data: readonly { label: string; value: number }[], t
 // ---- diagram
 
 export interface DiagramNodeBox { id: string; label: string; index: number; rect: Rect }
-export interface DiagramEdgeLine { from: string; to: string; label?: string; a: Pt; b: Pt }
+/** `labelLines` and `labelRect` are set with a label: the wrapped text and the box it is drawn in, clear of the node boxes. */
+export interface DiagramEdgeLine { from: string; to: string; label?: string; labelLines?: string[]; labelRect?: Rect; a: Pt; b: Pt }
 export interface DiagramLayout { nodes: DiagramNodeBox[]; edges: DiagramEdgeLine[] }
 
 /** Longest prefix of nodes reachable by BFS gives each node a column. Back edges (cycles) never move a node. */
@@ -322,6 +323,7 @@ export function layoutDiagram(
   nodes: readonly { id: string; label: string }[],
   edges: readonly { from: string; to: string; label?: string | undefined }[],
   box: Rect,
+  labels?: { measure: Measure; px: number },
 ): DiagramLayout {
   if (nodes.length === 0) return { nodes: [], edges: [] };
   const layers = diagramLayers(nodes, edges);
@@ -330,7 +332,19 @@ export function layoutDiagram(
   const cols = Math.min(layerCount, PER_ROW);
   const colW = box.w / cols;
   const bandH = box.h / bands;
-  const nodeW = Math.min(colW * 0.8, box.w * 0.3);
+  // The gap between two boxes in a row has to hold the edge labels, wrapped to at most two lines. Boxes give way to it.
+  const gapFor = (): number => {
+    if (!labels) return colW * 0.2;
+    let widest = 0;
+    for (const e of edges) {
+      if (!e.label) continue;
+      const lines = wrapText(e.label, colW * 0.4, labels.px, labels.measure);
+      widest = Math.max(widest, ...lines.map((l) => labels.measure(l, labels.px)));
+    }
+    return Math.max(colW * 0.2, Math.min(widest + labels.px, colW * 0.45));
+  };
+  const gap = gapFor();
+  const nodeW = Math.min(colW - gap, box.w * 0.3);
 
   const byLayer: number[][] = Array.from({ length: layerCount }, () => []);
   layers.forEach((l, i) => byLayer[l]?.push(i));
@@ -356,7 +370,18 @@ export function layoutDiagram(
     if (!from || !to || from === to) continue;
     const ca = center(from.rect);
     const cb = center(to.rect);
-    lines.push({ from: e.from, to: e.to, ...(e.label ? { label: e.label } : {}), a: rectEdge(from.rect, cb), b: rectEdge(to.rect, ca) });
+    const a = rectEdge(from.rect, cb);
+    const b = rectEdge(to.rect, ca);
+    let placed: Pick<DiagramEdgeLine, 'labelLines' | 'labelRect'> = {};
+    if (e.label && labels) {
+      const width = Math.max(Math.abs(b.x - a.x), colW * 0.2) - labels.px * 0.5;
+      const wrapped = wrapText(e.label, Math.max(width, labels.px * 3), labels.px, labels.measure).slice(0, 3);
+      const w = Math.max(...wrapped.map((l) => labels.measure(l, labels.px)));
+      const h = wrapped.length * labels.px * LINE_HEIGHT;
+      // Above the line, so the arrow stays visible.
+      placed = { labelLines: wrapped, labelRect: { x: (a.x + b.x) / 2 - w / 2, y: (a.y + b.y) / 2 - h - labels.px * 0.2, w, h } };
+    }
+    lines.push({ from: e.from, to: e.to, ...(e.label ? { label: e.label } : {}), ...placed, a, b });
   }
   return { nodes: boxes, edges: lines };
 }

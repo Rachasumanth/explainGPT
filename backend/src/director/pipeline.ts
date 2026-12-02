@@ -65,6 +65,10 @@ export async function directBeat(deps: DirectorDeps, req: BeatRequest): Promise<
     if (!candidates.length) {
       agents.push(skippedMeta('finder'));
       objectMissing = true;
+    } else if (candidates[0]!.exact) {
+      // The query names this object (name, alias or a typo of one), so the model does not get to swap it for a look-alike.
+      agents.push({ agent: 'finder', source: 'rules', provider: 'rules', model: 'name match', latencyMs: 0, fallbackFrom: [] });
+      object = candidates[0];
     } else if (callBudget() < MIN_CALL_MS) {
       agents.push(rulesMeta('finder', [{ provider: 'agent', reason: 'out of time' }], 0));
       objectMissing = true;

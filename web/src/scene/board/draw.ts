@@ -204,7 +204,7 @@ function drawFormula(env: DrawEnv, slide: Slide, body: Rect, reveal: number) {
 
 function drawDiagram(env: DrawEnv, slide: Slide, body: Rect, reveal: number) {
   const { ctx } = env;
-  const l = layoutDiagram(slide.diagramNodes, slide.diagramEdges, inset(body, body.w * 0.02, body.h * 0.04));
+  const l = layoutDiagram(slide.diagramNodes, slide.diagramEdges, inset(body, body.w * 0.02, body.h * 0.04), { measure: measurer(ctx, 500), px: env.h * 0.028 });
   const nodeP = (i: number) => stagger(Math.min(1, reveal / 0.7), i, l.nodes.length);
   const edgeP = clamp01((reveal - 0.35) / 0.65);
 
@@ -231,17 +231,15 @@ function drawDiagram(env: DrawEnv, slide: Slide, body: Rect, reveal: number) {
       ctx.lineTo(e.b.x - s * Math.cos(ang + 0.4), e.b.y - s * Math.sin(ang + 0.4));
       ctx.closePath();
       ctx.fill();
-      if (e.label) {
+      if (e.labelRect && e.labelLines) {
         const m = measurer(ctx, 500);
         const px = env.h * 0.028;
-        const mx = (e.a.x + e.b.x) / 2;
-        const my = (e.a.y + e.b.y) / 2;
-        const tw = m(e.label, px);
+        const r = e.labelRect;
         ctx.fillStyle = THEME.bg0;
-        ctx.fillRect(mx - tw / 2 - 6, my - px, tw + 12, px * 1.4);
+        ctx.fillRect(r.x - 6, r.y - 2, r.w + 12, r.h + 4);
         ctx.fillStyle = THEME.muted;
         ctx.font = font(px);
-        ctx.fillText(e.label, mx - tw / 2, my + px * 0.1);
+        e.labelLines.forEach((line, i) => ctx.fillText(line, r.x + (r.w - m(line, px)) / 2, r.y + px * (0.9 + i * LINE_HEIGHT)));
       }
     }
   });

@@ -17,6 +17,8 @@ export interface SearchableEntry {
 export interface Candidate<T extends SearchableEntry = SearchableEntry> {
   entry: T;
   score: number;
+  /** The query names this entry: all words of its name or an alias are in the query. Set on at most one candidate, always first. */
+  exact?: boolean;
 }
 
 export const MAX_CANDIDATES = 8;
@@ -69,6 +71,18 @@ export function headNoun(tokens: readonly string[]): string | undefined {
   return tokens[tokens.length - 1];
 }
 
+// Edit distance of at most `max`, or max + 1 when it is larger. Typos in the middle or end of a word, not the first letter.
+function editDistance(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min((prev[j] as number) + 1, (row[j - 1] as number) + 1, (prev[j - 1] as number) + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return Math.min(prev[b.length] as number, max + 1);
+}
+
 // Weight of a token found in each field. Names and aliases say what the thing is, the rest says what it is near.
 const W = { name: 10, alias: 8, family: 6, tag: 4, part: 2, description: 1.6, subject: 1 };
 
@@ -78,6 +92,7 @@ interface Indexed<T extends SearchableEntry> {
   nameKey: string;
   alias: Set<string>;
   aliasKeys: Set<string>;
+  aliasWords?: Set<string>[];
   family: Set<string>;
   tag: Set<string>;
   part: Set<string>;
@@ -100,6 +115,7 @@ export function buildCatalogIndex<T extends SearchableEntry>(entries: readonly T
     nameKey: key(tokenize(entry.name)),
     alias: new Set((entry.aliases ?? []).flatMap(tokenize)),
     aliasKeys: new Set((entry.aliases ?? []).map((a) => key(tokenize(a)))),
+    aliasWords: (entry.aliases ?? []).map((a) => new Set(tokenize(a))),
     family: new Set(tokenize((entry.family ?? '').replace(/_/g, ' '))),
     tag: new Set((entry.tags ?? []).flatMap(tokenize)),
     part: new Set((entry.parts ?? []).flatMap((p) => tokenize(p.label))),
@@ -107,6 +123,42 @@ export function buildCatalogIndex<T extends SearchableEntry>(entries: readonly T
     subject: new Set((entry.subjects ?? []).flatMap(tokenize)),
   }));
   const byId = new Map(entries.map((e) => [e.id, e]));
+
+  // Typo tolerance ("roket" for "rocket"): a word that no field knows becomes the closest name or alias word, one edit
+  // away (two for long words), same first letter, so "french" never turns into "trench".
+  const known = new Set(items.flatMap((it) => [...it.name, ...it.alias, ...it.family, ...it.tag, ...it.part, ...it.description, ...it.subject]));
+  const nameWords = [...new Set(items.flatMap((it) => [...it.name, ...it.alias]))].sort();
+  const correct = (tokens: string[]): string[] =>
+    tokens.map((t) => {
+      if (t.length < 5 || known.has(t) || GENERIC.has(t)) return t;
+      const max = t.length >= 9 ? 2 : 1;
+      let best = t;
+      let bestD = max + 1;
+      for (const w of nameWords) {
+        if (w[0] !== t[0]) continue;
+        const d = editDistance(t, w, max);
+        if (d < bestD) { best = w; bestD = d; }
+      }
+      return best;
+    });
+
+  // The entry whose name or alias is wholly in the query. More words win, then one that has the head noun, then the
+  // word that comes first in the query.
+  const findExact = (tokens: string[], head: string): Indexed<T> | undefined => {
+    const at = new Map<string, number>();
+    tokens.forEach((t, i) => { if (!at.has(t)) at.set(t, i); });
+    let found: Indexed<T> | undefined;
+    let foundSize = 0;
+    let foundAt = Infinity;
+    for (const it of items) {
+      for (const words of [it.name, ...(it.aliasWords ?? [])]) {
+        if (!words.size || words.size < foundSize || [...words].some((w) => !at.has(w) || (words.size === 1 && GENERIC.has(w)))) continue;
+        const first = words.has(head) ? -1 : Math.min(...[...words].map((w) => at.get(w) as number));
+        if (words.size > foundSize || first < foundAt || (first === foundAt && found && it.entry.id < found.entry.id)) { found = it; foundSize = words.size; foundAt = first; }
+      }
+    }
+    return found;
+  };
 
   const fields = ['name', 'alias', 'family', 'tag', 'part', 'description', 'subject'] as const;
   const best = (it: Indexed<T>, token: string): number => {
@@ -119,14 +171,16 @@ export function buildCatalogIndex<T extends SearchableEntry>(entries: readonly T
     size: items.length,
     get: (id) => byId.get(id),
     search(query, limit = MAX_CANDIDATES) {
-      const tokens = [...new Set(tokenize(query))];
-      const head = headNoun(tokenize(query));
+      const corrected = correct(tokenize(query));
+      const tokens = [...new Set(corrected)];
+      const head = headNoun(corrected);
       if (!tokens.length || !head) return [];
       const queryKey = key(tokens);
+      const exact = findExact(corrected, head);
       const out: Candidate<T>[] = [];
       for (const it of items) {
         // The gate: a candidate has to mention the head noun somewhere, whole stem only.
-        if (!best(it, head)) continue;
+        if (it !== exact && !best(it, head)) continue;
         let total = 0;
         let matched = 0;
         for (const t of tokens) {
@@ -139,7 +193,8 @@ export function buildCatalogIndex<T extends SearchableEntry>(entries: readonly T
         else if (it.aliasKeys.has(queryKey)) total += 16;
         // An entry whose name is the head noun alone ("cake") beats "cake pops" for the query "cake".
         if (it.name.size === 1 && it.name.has(head)) total += 3;
-        out.push({ entry: it.entry, score: Math.round(total * 100) / 100 });
+        if (it === exact) total += 40;
+        out.push({ entry: it.entry, score: Math.round(total * 100) / 100, ...(it === exact ? { exact: true } : {}) });
       }
       out.sort((a, b) => b.score - a.score || (a.entry.id < b.entry.id ? -1 : a.entry.id > b.entry.id ? 1 : 0));
       return out.slice(0, Math.max(0, limit));

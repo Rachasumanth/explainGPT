@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BeatDirectionSchema, OutlineSchema } from '../lib/direction';
 import { BeatRequestSchema } from './api';
+import { createCatalogPort } from './catalog';
 import { directBeat, directDoubt, planOutline, type DirectorDeps } from './pipeline';
 import { buildBeatRequest, buildFinderRequest, buildPlannerRequest } from './prompts';
 import { rulesDirection, templateOutline } from './rules';
@@ -165,6 +166,17 @@ describe('beat without an object (DS-4)', () => {
     const out = await directBeat(d, beatReq(1));
     expect(out.direction.objectId).toBeUndefined();
     expect(out.meta.agents[0]).toMatchObject({ agent: 'finder', source: 'rules', provider: 'rules' });
+  });
+
+  it('uses the object the query names without asking the finder, even when the finder would pick a look-alike', async () => {
+    const SHUTTLE = { ...ROCKET, id: 'space_shuttle', name: 'Space shuttle', aliases: ['orbiter'], description: 'An orbiter with engines and a fuel tank.', parts: [...ROCKET.parts, { id: 'part_tank', label: 'Fuel tank' }] };
+    const catalog = createCatalogPort([SHUTTLE, ROCKET]);
+    const asked = BeatRequestSchema.parse({ topic: 'explain how a rocket works', outline: { ...outline, beats: outline.beats.map((b, i) => (i === 1 ? { ...b, objectQuery: 'rocket engine fuel tank' } : b)) }, index: 1 });
+    const { d, calls } = deps(by({ finder: finderSays('space_shuttle'), beat: directionJson() }), { catalog });
+    const out = await directBeat(d, asked);
+    expect(calls.map((c) => c.kind)).toEqual(['beat']);
+    expect(calls[0]!.user.object.id).toBe('rocket');
+    expect(out.meta.agents[0]).toMatchObject({ agent: 'finder', source: 'rules', model: 'name match', fallbackFrom: [] });
   });
 
   it('does not run the finder for diagram or talk beats', async () => {

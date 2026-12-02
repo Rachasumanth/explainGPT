@@ -216,6 +216,25 @@ describe('diagram', () => {
     expect(l.edges).toHaveLength(7);
   });
 
+  it.each([3, 4, 5, 6])('fits %i nodes with long labels and keeps edge labels clear of the boxes', (count) => {
+    const long = ['Liquid hydrogen and liquid oxygen', 'Combustion in the chamber', 'Liquid H2', 'Hot gas expands through the nozzle', 'Thrust pushes the rocket up', 'Orbit insertion burn'];
+    const many = long.slice(0, count).map((label, i) => ({ id: `n${i}`, label }));
+    const edges = many.slice(1).map((n, i) => ({ from: `n${i}`, to: n.id, label: i % 2 ? 'produces hot gas' : 'makes a much longer thing' }));
+    const px = 22;
+    const l = layoutDiagram(many, edges, box, { measure, px });
+    const hit = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    const inside = (r: Rect) => r.x >= box.x - 0.001 && r.y >= box.y - 0.001 && r.x + r.w <= box.x + box.w + 0.001 && r.y + r.h <= box.y + box.h + 0.001;
+    expect(l.nodes).toHaveLength(count);
+    for (const n of l.nodes) expect(inside(n.rect)).toBe(true);
+    expect(l.edges).toHaveLength(count - 1);
+    for (const e of l.edges) {
+      expect(e.labelRect && inside(e.labelRect)).toBe(true);
+      for (const line of e.labelLines ?? []) expect(measure(line, px)).toBeLessThanOrEqual(e.labelRect!.w + 0.001);
+      expect((e.labelLines ?? []).join(' ')).toBe(e.label);
+      for (const n of l.nodes) expect(hit(e.labelRect!, n.rect)).toBe(false);
+    }
+  });
+
   it('starts edges on the node borders, not at the centres', () => {
     const l = layoutDiagram(nodes.slice(0, 2), [{ from: 'sun', to: 'ocean' }], box);
     const e = l.edges[0]!;

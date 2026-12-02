@@ -103,3 +103,24 @@ describe('searchCatalog', () => {
     expect(buildCatalogIndex(CATALOG).get('heart')?.name).toBe('Human heart');
   });
 });
+
+describe('exact and misspelled names', () => {
+  const found = (q: string) => searchCatalog(CATALOG, q)[0];
+
+  it('marks the entry whose name or alias is in the query, and puts it first', () => {
+    expect(found('explain how a rocket works')).toMatchObject({ exact: true, entry: { id: 'rocket' } });
+    expect(found('space rocket')).toMatchObject({ exact: true, entry: { id: 'rocket' } });
+    expect(searchCatalog(CATALOG, 'rock cycle')[0]).toMatchObject({ exact: true, entry: { id: 'rock_cycle' } });
+  });
+
+  it('finds the rocket for a misspelling, and never the rock', () => {
+    const r = searchCatalog(CATALOG, 'roket');
+    expect(r[0]).toMatchObject({ exact: true, entry: { id: 'rocket' } });
+    expect(r.map((c) => c.entry.id)).not.toContain('rocks_minerals');
+  });
+
+  it('does not correct words that are not close to a name, or that change the first letter', () => {
+    expect(searchCatalog(CATALOG, 'french revolution')).toEqual([]);
+    expect(searchCatalog(CATALOG, 'fandle')).toEqual([]);
+  });
+});

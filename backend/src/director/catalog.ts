@@ -31,6 +31,8 @@ export interface CatalogObject {
 
 export interface Candidate extends CatalogObject {
   score: number;
+  /** The beat's query names this object. It wins without asking the finder. */
+  exact?: boolean;
 }
 
 export interface CatalogPort {
@@ -44,7 +46,7 @@ export const MAX_CANDIDATES = SEARCH_MAX;
 export function createCatalogPort(entries: readonly CatalogObject[]): CatalogPort {
   const index = buildCatalogIndex(entries);
   return {
-    candidates: (query) => index.search(query, MAX_CANDIDATES).map(({ entry, score }) => ({ ...entry, score })),
+    candidates: (query) => index.search(query, MAX_CANDIDATES).map(({ entry, score, exact }) => ({ ...entry, score, ...(exact ? { exact } : {}) })),
     entry: (id) => index.get(id),
   };
 }
