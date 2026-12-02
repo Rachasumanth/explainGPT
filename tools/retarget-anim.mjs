@@ -18,7 +18,7 @@ import { clipDuration, readSkeleton, sampleAnimation, worldPose } from './anim/s
 import { strokeTime } from './anim/stroke.mjs';
 import { packDocument } from './anim/write-clip.mjs';
 import { createIO } from './lib/gltf-io.mjs';
-import { animOut, modelsOut } from './lib/paths.mjs';
+import { animOut, assetsSrc, modelsOut } from './lib/paths.mjs';
 
 const only = process.argv.find((a) => a.startsWith('--only='))?.split('=')[1]?.split(',');
 const keepGoing = process.argv.includes('--keep-going');
@@ -121,18 +121,20 @@ async function main() {
 
   // 3. Packs.
   const plan = planPacks(built.map((b) => b.entry));
-  mkdirSync(animOut, { recursive: true });
-  if (!only) for (const f of readdirSync(animOut)) if (/^(body|pack)_.*\.glb$/.test(f)) rmSync(join(animOut, f));
+  // A partial build must not replace the shipped packs with partial ones.
+  const outDir = only ? join(assetsSrc, 'anim-preview') : animOut;
+  mkdirSync(outDir, { recursive: true });
+  if (!only) for (const f of readdirSync(outDir)) if (/^(body|pack)_.*\.glb$/.test(f)) rmSync(join(outDir, f));
   const sizes = {};
   for (const pack of plan) {
     const members = built.filter((b) => pack.names.has(b.entry.name));
     const file = `pack_${pack.id}.glb`;
-    await io.write(join(animOut, file), packDocument(members.map((m) => ({ name: m.entry.name, clip: m.clip }))));
-    sizes[file] = statSync(join(animOut, file)).size;
+    await io.write(join(outDir, file), packDocument(members.map((m) => ({ name: m.entry.name, clip: m.clip }))));
+    sizes[file] = statSync(join(outDir, file)).size;
     for (const m of members) { m.entry.pack = pack.id; m.entry.file = file; }
   }
   const manifest = built.map((b) => b.entry);
-  if (!only || process.argv.includes('--force-manifest')) writeFileSync(join(animOut, 'body_manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
+  if (!only || process.argv.includes('--force-manifest')) writeFileSync(join(outDir, 'body_manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
   const total = Object.values(sizes).reduce((a, b) => a + b, 0);
   console.log(`${manifest.length} clips in ${plan.length} packs, ${(total / 1e6).toFixed(1)} MB`);
   for (const [f, s] of Object.entries(sizes)) console.log(` ${f.padEnd(28)} ${(s / 1e3).toFixed(0).padStart(6)} KB`);
