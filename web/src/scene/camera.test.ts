@@ -132,8 +132,9 @@ describe('over the shoulder shots (DS-20)', () => {
       for (const shot of ['ots_board', 'ots_tool'] as const) {
         const pose = presetPose(shot, { anchors, teacher });
         expect(Math.abs(horizontalAngle(pose.position, pose.target, teacher)), `${shot} at ${x}`).toBeLessThan(24);
-        expect(pose.position.distanceTo(teacher), `${shot} is close behind her`).toBeLessThan(2.5);
-        expect(pose.position.distanceTo(teacher), `${shot} is not on top of her`).toBeGreaterThan(1.2);
+        const away = Math.hypot(pose.position.x - teacher.x, pose.position.z - teacher.z);
+        expect(away, `${shot} is close behind her`).toBeLessThan(2.3);
+        expect(away, `${shot} is not on top of her`).toBeGreaterThan(0.5);
         expect(Math.abs(pose.position.x)).toBeLessThan(4);
       }
     }

@@ -73,12 +73,12 @@ export function presetPose(preset: CameraPreset, ctx: PoseContext): Pose {
       // Wide enough that the whole board fits a square stage card, the narrowest the layout gives.
       return { position: new Vector3(board.x, board.y - 0.1, board.z + 3.9), target: new Vector3(board.x, board.y, board.z), fov: 48 };
     case 'ots_board': {
-      // Close behind her, a little to the side of the middle of the board, aimed past her at the board a short way toward its
+      // Behind her, a little to the side of the middle of the board, aimed past her at the board a short way toward its
       // middle. Aimed at the board's centre she would be out of frame whenever she stands at either end.
       const side = board.x >= teacher.x ? 1 : -1;
       const half = anchors.smartboard.size[0] / 2;
       const aimX = Math.min(board.x + half, Math.max(board.x - half, teacher.x + side * 0.5));
-      return { position: new Vector3(teacher.x + side * 0.2, 1.7, teacher.z + 1.5), target: new Vector3(aimX, board.y - 0.1, board.z), fov: 42 };
+      return { position: new Vector3(teacher.x + side * 0.2, 1.7, teacher.z + 2.0), target: new Vector3(aimX, board.y - 0.1, board.z), fov: 46 };
     }
     case 'ots_tool': {
       // On the line from the table through her, 1.5 m behind her and a little to the side, so the table is beyond her shoulder
