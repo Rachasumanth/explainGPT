@@ -1,4 +1,4 @@
-// Smartphone lying face up on y=0, one unit is a millimetre. 147 mm long, 71 mm wide, 8 mm thick. Long axis is Z.
+// Smartphone propped up at 60 degrees on a small easel, screen facing the viewer (+z), one unit is a millimetre. 147 mm long, 71 mm wide, 8 mm thick. Long axis is Z.
 export const meta = {
   grade: '6-8',
   unit: 0.001,
@@ -12,7 +12,15 @@ const T = 8;
 export async function build(b) {
   const { G } = b;
   const root = b.root;
-  const ph = b.group('pivot_phone', root, { p: [0, T / 2 + 3.1, 0] });
+  const TILT = Math.PI / 3;
+  const Yc = (L / 2) * Math.sin(TILT) + (T / 2 + 0.6) * Math.cos(TILT) + 6;
+  const tilt = b.group('', root, { p: [0, Yc, 0], r: [TILT, 0, 0] });
+  const ph = b.group('pivot_phone', tilt, { p: [0, 0, 0] });
+  const easel = b.part('stand', root, { label: 'Phone stand', info: 'A small easel that props the phone up so you can read the screen. It is not part of the phone.', fixed: true });
+  const sd = b.std('#d8dadf', { rough: 0.5, name: 'stand' });
+  b.add(easel, G.rbox(70, 3, 125, 1.2), sd, { p: [0, 1.5, -12] });
+  b.add(easel, G.rbox(66, 4, 7, 1), sd, { p: [0, 5, 41] });
+  b.add(easel, G.rbox(12, 87, 2.4, 1), sd, { p: [0, 45, -30.4], r: [0.47, 0, 0] });
   const frame = b.part('frame', ph, { label: 'Metal frame', info: 'An aluminium frame round the edge. It holds the parts together and also works as the antenna, and the thin plastic lines in it are the gaps that let the radio signals out.' });
   b.add(frame, G.merge([[W, L / 2 - 0.8, 1.6, 0.8], [W, -L / 2 + 0.8, 1.6, 0.8]].map(([w, z, d]) => G.rbox(w, T - 0.8, d, 0.5).translate(0, 0, z)).concat([[-W / 2 + 0.8], [W / 2 - 0.8]].map(([x]) => G.rbox(1.6, T - 0.8, L, 0.5).translate(x, 0, 0)))), b.std('#8c9097', { metal: 1, rough: 0.35, double: true, name: 'frame' }));
 
@@ -46,13 +54,12 @@ export async function build(b) {
   b.add(disp, G.rbox(W - 3.4, 0.8, L - 3.4, 0.3), b.std('#050608', { rough: 0.2, coat: 0.6, name: 'display' }), { p: [0, T / 2 - 1.4, 0] });
   const screen = b.part('screen_glass', ph, { label: 'Glass front', info: 'A sheet of tough glass about 0.7 millimetres thick. A grid of transparent wires under it feels the electric field of your finger, which is how the phone knows where you touch.' });
   b.add(screen, G.rbox(W - 1.2, 0.9, L - 1.2, 0.3), b.std('#101820', { alpha: 0.3, rough: 0.05, coat: 1, double: true, name: 'cover_glass' }), { p: [0, T / 2 - 0.45, 0] });
-  const lit = b.moving('screen_light', ph, { at: [0, T / 2 - 0.05, 0], label: 'Screen picture', info: 'A picture shown on the display: a bright home screen.' });
-  b.add(lit.part, G.rbox(W - 5, 0.1, L - 8, 0.05), b.std('#4a8fe8', { emissive: '#3070d0', rough: 0.3, name: 'lit' }), { p: [0, T / 2 - 0.05, 0] });
-  b.add(lit.part, G.merge(Array.from({ length: 12 }, (_, i) => G.rbox(10, 0.12, 10, 2).translate(-20 + (i % 4) * 13.3, 0, -20 + Math.floor(i / 4) * 13.3 - 4))), b.std('#f2f2f0', { emissive: '#bbbbbb', rough: 0.3, name: 'icons' }), { p: [0, T / 2 - 0.02, 0] });
-  b.place(lit.pivot, { p: [0, T / 2 - 0.05, 0], s: 0.001 });
+  const lit = b.moving('screen_light', ph, { at: [0, T / 2 + 0.1, 0], label: 'Screen picture', info: 'A picture shown on the display: a bright home screen.' });
+  b.add(lit.part, G.rbox(W - 5, 0.1, L - 8, 0.05), b.std('#4a8fe8', { emissive: '#3070d0', rough: 0.3, name: 'lit' }), { p: [0, T / 2 + 0.1, 0] });
+  b.add(lit.part, G.merge(Array.from({ length: 12 }, (_, i) => G.rbox(10, 0.12, 10, 2).translate(-20 + (i % 4) * 13.3, 0, -20 + Math.floor(i / 4) * 13.3 - 4))), b.std('#f2f2f0', { emissive: '#bbbbbb', rough: 0.3, name: 'icons' }), { p: [0, T / 2 + 0.2, 0] });
 
   const o = [0, 0, 0];
-  b.clip('light_up', [{ node: lit.pivot, scale: [[0, [0.001, 0.001, 0.001]], [0.5, [1, 1, 1]]] }]);
+  b.clip('light_up', [{ node: lit.pivot, scale: [[0, [1, 1, 1]], [0.15, [0.001, 0.001, 0.001]], [0.5, [1, 1, 1]]] }]);
   const sh = (t, k) => [t, [Math.sin(t * 60) * 0.9 * k, 0, Math.cos(t * 47) * 0.6 * k]];
   b.clip('ring', [{ node: ph, move: Array.from({ length: 21 }, (_, i) => sh(i * 0.05, i % 20 === 0 ? 0 : 1)) }]);
   b.clip('flip', [{ node: ph, rotate: [[0, o], [1.5, [0, 0, Math.PI]]], move: [[0, o], [0.75, [0, 40, 0]], [1.5, o]] }]);
@@ -60,8 +67,8 @@ export async function build(b) {
 
 const shell = ['part_screen_glass', 'part_display', 'part_back_cover'];
 export const actions = [
-  { id: 'light_up', label: 'Light up the screen', description: 'The display turns on and shows a home screen.', parts: ['part_screen_light', 'part_display'], durationSec: 0.5, loop: false, reversible: true },
+  { id: 'light_up', label: 'Wake the screen', description: 'The display switches off and comes back on with the home screen.', parts: ['part_screen_light', 'part_display'], durationSec: 0.5, loop: false, reversible: true },
   { id: 'ring', label: 'Ring', description: 'The vibration motor makes the whole phone buzz on the table.', parts: ['part_vibration_motor', 'part_speaker'], durationSec: 1, loop: true, reversible: true },
   { id: 'flip', label: 'Flip it over', description: 'The phone turns over to show the camera on the back.', parts: ['part_camera', 'part_back_cover'], durationSec: 1.5, loop: false, reversible: true },
-  { id: 'cutaway', label: 'Cutaway', description: 'Removes the glass front, the display and the back glass to show the battery and the logic board.', parts: shell, params: { shell, axis: 'y' }, durationSec: 1.2, loop: false, reversible: true },
+  { id: 'cutaway', label: 'Cutaway', description: 'Removes the glass front, the display and the back glass to show the battery and the logic board.', parts: shell, params: { shell, axis: 'z' }, durationSec: 1.2, loop: false, reversible: true },
 ];

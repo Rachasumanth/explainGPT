@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { noise3 } from '../../kit.mjs';
-import { mix } from '../../anatomy.mjs';
+import { G } from '../../kit.mjs';
+import { surfaceColour } from '../../geo-data.mjs';
 
 // The Earth at true size with an eighth cut out, one unit is a thousand kilometres (radius 6.371). The cut-out piece
 // lifts away so each layer shows in section. Radii are real: crust 0 to 35 km deep, upper mantle to 670 km, lower
@@ -19,11 +19,12 @@ const LAYERS = [
   { id: 'outer_core', r0: 1.221, r1: 3.48, color: '#ffa526', emissive: '#e07510', label: 'Outer core', info: 'A sea of liquid iron and nickel 2,260 kilometres deep, at about 4,500 to 5,500 degrees Celsius. Its swirling currents make the Earth\'s magnetic field, which turns compasses and deflects the solar wind.' },
   { id: 'inner_core', r0: 0, r1: 1.221, color: '#ffeaa8', emissive: '#ffd070', label: 'Inner core', info: 'A solid ball of iron and nickel about three quarters the size of the Moon. It is as hot as the surface of the Sun, but the enormous pressure keeps it solid.' },
 ];
-const nz = noise3(14);
+// Land and ocean colours come from the same coastline data as the world globe.
+const paintEarth = (g) => G.paint(g, (x, y, z) => surfaceColour((Math.atan2(x, z) * 180) / Math.PI, (Math.asin(Math.max(-1, Math.min(1, y / R))) * 180) / Math.PI));
 
 // The cut-out is the part with x <= 0, z >= 0 and y >= 0.
-const sph = (r, wedge) => {
-  const S = (ps, pl, ts, tl) => new THREE.SphereGeometry(r, 48, 32, ps, pl, ts, tl);
+const sph = (r, wedge, w = 48, h = 32) => {
+  const S = (ps, pl, ts, tl) => new THREE.SphereGeometry(r, w, h, ps, pl, ts, tl);
   return wedge ? [S(0, Math.PI / 2, 0, Math.PI / 2)] : [S(Math.PI / 2, Math.PI * 1.5, 0, Math.PI), S(0, Math.PI / 2, Math.PI / 2, Math.PI / 2)];
 };
 
@@ -40,14 +41,8 @@ export async function build(b) {
   for (const L of LAYERS) {
     const part = b.part(L.id, spin, { label: L.label, info: L.info });
     const m = b.std(L.color, { emissive: L.emissive, rough: 0.7, double: true, name: L.id });
-    const geos = sph(L.r1, false);
-    if (L.id === 'crust') {
-      for (const g of geos) G.paint(g, (x, y, z) => {
-        const n = nz(x * 0.5, y * 0.5, z * 0.5) + 0.45 * nz(x * 1.3, y * 1.3, z * 1.3);
-        if (Math.abs(y / R) > 0.9) return [0.94, 0.97, 1];
-        return n > 0.15 ? mix([0.28, 0.5, 0.22], [0.58, 0.48, 0.28], n * 1.2) : mix([0.05, 0.22, 0.55], [0.1, 0.4, 0.7], 0.5 + n);
-      });
-    }
+    const geos = sph(L.r1, false, L.id === 'crust' ? 150 : 48, L.id === 'crust' ? 75 : 32);
+    if (L.id === 'crust') geos.forEach(paintEarth);
     b.add(part, G.merge(geos), L.id === 'crust' ? b.std('#ffffff', { rough: 0.5, coat: 0.4, double: true, name: 'crust' }) : m);
     // the three flat faces of the hole, this layer's ring only
     const faces = [sector(L.r0, L.r1), G.at(sector(L.r0, L.r1), { r: [-Math.PI / 2, 0, 0] }), G.at(sector(L.r0, L.r1), { r: [0, 0, -Math.PI / 2] })];
@@ -55,11 +50,8 @@ export async function build(b) {
   }
   // the wedge carries the same layers
   for (const L of LAYERS) {
-    const geos = sph(L.r1, true);
-    if (L.id === 'crust') G.paint(geos[0], (x, y, z) => {
-      const n = nz(x * 0.5, y * 0.5, z * 0.5) + 0.45 * nz(x * 1.3, y * 1.3, z * 1.3);
-      return n > 0.15 ? mix([0.28, 0.5, 0.22], [0.58, 0.48, 0.28], n * 1.2) : mix([0.05, 0.22, 0.55], [0.1, 0.4, 0.7], 0.5 + n);
-    });
+    const geos = sph(L.r1, true, L.id === 'crust' ? 150 : 48, L.id === 'crust' ? 75 : 32);
+    if (L.id === 'crust') paintEarth(geos[0]);
     b.add(wedge.part, geos[0], L.id === 'crust' ? b.std('#ffffff', { rough: 0.5, coat: 0.4, double: true, name: 'crust' }) : b.std(L.color, { emissive: L.emissive, rough: 0.7, double: true, name: L.id }));
   }
   // flat faces of the wedge itself

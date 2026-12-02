@@ -25,13 +25,16 @@ export async function build(b) {
   b.add(surface, g, b.std('#ffffff', { emissive: '#a04808', rough: 0.9, double: true, name: 'photosphere' }));
 
   const spots = b.part('sunspots', sun, { label: 'Sunspots', info: 'Dark patches about 1,500 degrees cooler than the rest of the surface, so they look dark beside it. They are places where strong magnetic fields hold back the heat, and some are bigger than the Earth. Their number rises and falls over an 11 year cycle.' });
-  const caps = [];
-  for (const [lon, lat, s] of [[0.2, 0.28, 0.06], [0.33, 0.24, 0.04], [-0.5, -0.22, 0.05], [-0.38, -0.27, 0.03], [0.75, -0.3, 0.04]]) {
+  const umbras = [];
+  const penumbras = [];
+  // Groups of spots at different latitudes, none placed to line up like a pattern.
+  for (const [lon, lat, s] of [[-0.62, 0.27, 0.07], [-0.5, 0.22, 0.03], [-0.71, 0.2, 0.025], [0.42, -0.19, 0.05], [0.52, -0.26, 0.022], [0.12, 0.43, 0.028], [-0.2, -0.5, 0.035], [0.95, 0.12, 0.04], [-1.05, -0.12, 0.03]]) {
     const n = dirOf(lon, lat);
-    const umbra = new THREE.SphereGeometry(R * 1.0015, 24, 4, 0, Math.PI * 2, 0, s);
-    caps.push(G.at(umbra, { r: orient(n) }));
+    umbras.push(G.at(new THREE.SphereGeometry(R * 1.002, 24, 4, 0, Math.PI * 2, 0, s), { r: orient(n) }));
+    penumbras.push(G.at(new THREE.SphereGeometry(R * 1.0012, 24, 4, 0, Math.PI * 2, 0, s * 1.9), { r: orient(n) }));
   }
-  b.add(spots, G.merge(caps), b.std('#3a1a08', { rough: 1, name: 'spot' }));
+  b.add(spots, G.merge(penumbras), b.std('#8a4510', { rough: 1, name: 'penumbra' }));
+  b.add(spots, G.merge(umbras), b.std('#1c0a04', { rough: 1, name: 'spot' }));
 
   const conv = b.part('convection_zone', sun, { label: 'Convection zone', info: 'The outer 30 per cent of the Sun. Hot gas rises to the surface, cools, and sinks again, like water boiling in a pan. Heat takes weeks to cross it.' });
   b.add(conv, G.sphere(R * 0.985, 48, 32), b.std('#e8641c', { emissive: '#c8400a', rough: 0.9, double: true, name: 'convection' }));
@@ -41,20 +44,21 @@ export async function build(b) {
   b.add(core, G.sphere(R * 0.25, 32, 22), b.std('#fff2b8', { emissive: '#fff0a0', rough: 0.6, name: 'core' }));
 
   const corona = b.part('corona', sun, { label: 'Corona', info: 'The thin outer atmosphere, a million degrees hot, far hotter than the surface below it. We only see it as a pale halo during a total solar eclipse.' });
-  b.add(corona, new THREE.SphereGeometry(R * 1.22, 40, 28, 0, Math.PI * 2, 0, Math.acos(-1 / 1.22)), b.std('#ffb040', { alpha: 0.1, rough: 1, double: true, name: 'corona' }));
+  for (const [k, a] of Array.from({ length: 10 }, (_, i) => [1.03 + i * 0.05, 0.07 * Math.exp(-i * 0.3)])) b.add(corona, new THREE.SphereGeometry(R * k, 40, 28, 0, Math.PI * 2, 0, Math.acos(-0.99 / k)), b.std('#ffc060', { alpha: a, emissive: '#ff9a30', rough: 1, double: true, name: `corona_${Math.round(k * 100)}` }));
 
   // Prominences: arcs of glowing gas that start and end on the surface. Each has its own pivot at the base.
   const loops = [
-    ['prominence_a', 'First prominence', 0.5, 0.0, 130, 0.12],
-    ['prominence_b', 'Second prominence', -0.9, 0.35, 100, 0.1],
-    ['prominence_c', 'Third prominence', -0.1, -0.35, 110, 0.11],
+    ['prominence_a', 'First prominence', 1.5, 0.15, 210, 0.16],
+    ['prominence_b', 'Second prominence', -1.46, -0.3, 150, 0.13],
+    ['prominence_c', 'Third prominence', 1.42, -0.55, 120, 0.11],
+    ['prominence_d', 'Fourth prominence', -1.52, 0.5, 100, 0.1],
   ];
   const pivots = [];
   for (const [id, label, lon, lat, h, w] of loops) {
     const n = dirOf(lon, lat);
     const base = n.map((v) => v * R);
     const m = b.moving(id, sun, { at: base, label, info: 'A huge loop of glowing gas lifted off the surface by magnetic field lines. Loops can be 100,000 kilometres high and last for weeks, and some break away and fly into space as a solar storm.' });
-    const t = [n[2], 0, -n[0]];
+    const t = [-Math.sin(lat) * Math.sin(lon), Math.cos(lat), -Math.sin(lat) * Math.cos(lon)];
     const tl = Math.hypot(...t);
     const tn = t.map((v) => v / tl);
     const pts = Array.from({ length: 11 }, (_, i) => {
@@ -62,7 +66,7 @@ export async function build(b) {
       const k = R * 0.99 + h * (1 - u * u);
       return [n[0] * k + tn[0] * u * R * w, n[1] * k + tn[1] * u * R * w, n[2] * k + tn[2] * u * R * w];
     });
-    b.add(m.part, G.sweep(pts, (tt) => 9 + 7 * Math.sin(tt * Math.PI), { seg: 30, radial: 8 }), b.std('#ff5a2a', { emissive: '#ff4010', rough: 0.8, name: 'prominence' }));
+    b.add(m.part, G.sweep(pts, (tt) => 16 + 10 * Math.sin(tt * Math.PI), { seg: 30, radial: 8 }), b.std('#ff5a2a', { emissive: '#ff4010', rough: 0.8, name: 'prominence' }));
     pivots.push(m.pivot);
   }
   b.clip('erupt', pivots.map((pv, i) => ({ node: pv, scale: [[0, [1, 1, 1]], [1.4, [1.9, 1.9, 1.9]], [2.6, [2.2, 2.2, 2.2]], [3.6, [1, 1, 1]]].map(([t, s]) => [t + i * 0.0, s]) })));
@@ -76,7 +80,7 @@ export async function build(b) {
 const shell = ['part_photosphere', 'part_convection_zone', 'part_radiative_zone', 'part_corona'];
 export const actions = [
   { id: 'cutaway', label: 'Cut the Sun open', description: 'Slices the surface, the convection zone and the radiative zone to show the bright core where fusion happens.', parts: shell, params: { shell, axis: 'z' }, durationSec: 1.4, loop: false, reversible: true },
-  { id: 'erupt', label: 'Erupt prominences', description: 'The loops of gas rise higher off the surface, then fall back.', parts: ['part_prominence_a', 'part_prominence_b', 'part_prominence_c'], durationSec: 3.6, loop: true, reversible: true },
+  { id: 'erupt', label: 'Erupt prominences', description: 'The loops of gas rise higher off the surface, then fall back.', parts: ['part_prominence_a', 'part_prominence_b', 'part_prominence_c', 'part_prominence_d'], durationSec: 3.6, loop: true, reversible: true },
   { id: 'spin', label: 'Rotate', description: 'The Sun turns once in about 25 days at its equator. It is gas, so the poles turn more slowly than the equator.', parts: ['part_photosphere', 'part_sunspots'], durationSec: 16, loop: true, reversible: true },
   { id: 'pulse', label: 'Shine', description: 'The corona and the core glow brighter and dimmer.', parts: ['part_corona', 'part_core'], durationSec: 2, loop: true, reversible: true, effects: [{ id: 'glow_pulse', part: 'part_corona' }, { id: 'glow_pulse', part: 'part_core' }] },
 ];

@@ -72,4 +72,4 @@ npm run viewer -w web      # http://localhost:5174
 - Decals are small baked PNGs of stripes, grids and checks. There are no photographic textures.
 - Cutaways clip a shell with a plane, so the cut edge of a shell has no thickness.
 - `quantize` is lossy at 14 bits for positions and normals are 8 bit.
-- 71 of 710 concepts are built. The rest need an object file.
+- 170 of 710 concepts are built. The rest need an object file.
