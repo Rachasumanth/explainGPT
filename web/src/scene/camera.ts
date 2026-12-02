@@ -70,7 +70,8 @@ export function presetPose(preset: CameraPreset, ctx: PoseContext): Pose {
     case 'face_closeup':
       return { position: new Vector3(teacher.x + 0.12, 1.6, teacher.z + 1.15), target: new Vector3(teacher.x, 1.57, teacher.z), fov: 28 };
     case 'board_focus':
-      return { position: new Vector3(board.x, board.y - 0.1, board.z + 3.9), target: new Vector3(board.x, board.y, board.z), fov: 40 };
+      // Wide enough that the whole board fits a square stage card, the narrowest the layout gives.
+      return { position: new Vector3(board.x, board.y - 0.1, board.z + 3.9), target: new Vector3(board.x, board.y, board.z), fov: 48 };
     case 'ots_board':
       // Behind the teacher's right shoulder, looking where she looks.
       return { position: new Vector3(teacher.x + 0.6, 1.7, teacher.z + 1.4), target: new Vector3(board.x, board.y - 0.1, board.z), fov: 42 };
