@@ -16,8 +16,9 @@ export async function build(b) {
   const nz = noise3(71);
   const sand = b.part('sand', b.root, { label: 'Sand', info: 'A patch of sand on the sea floor. A crab lives on sand, mud and rock, down to 100 m, and buries itself with only its eyes showing.', fixed: true });
   b.add(sand, G.rcyl(24, 1.0, 0.4, 40), b.std('#9a8658', { rough: 1, name: 'sand' }), { p: [0, 0.5, 0] });
-  const shellM = b.std('#ffffff', { rough: 0.55, coat: 0.3, double: true, name: 'crab_shell' });
-  const dark = b.std('#7a3a24', { rough: 0.5, coat: 0.3, name: 'crab_leg' });
+  const shellM = b.std('#ffffff', { rough: 0.65, double: true, name: 'crab_shell' });
+  const dark = b.std('#8a432a', { rough: 0.6, name: 'crab_leg' });
+  const joint = b.std('#c27a4c', { rough: 0.6, name: 'crab_joint' });
 
   const carp = b.part('carapace', b.root, { label: 'Carapace (shell)', info: 'The hard shell on the back, which covers the head and chest (the cephalothorax) and the gills. It is made of chitin hardened with calcium carbonate, and is edged with nine rounded lobes on each side, like a pie crust, which gives this crab its name, the pie-crust crab. As a crab grows it sheds the shell, and its soft new skin hardens in a few days.' });
   const cg = G.blob(1, { seed: 9, amp: 0.03, freq: 4, ws: 36, hs: 22, squash: [7.4, 2.8, 5.6] });
@@ -43,20 +44,28 @@ export async function build(b) {
     const nm = s > 0 ? 'left' : 'right';
     const arm = b.part(`${nm}_claw`, b.root, { label: `${s > 0 ? 'Left' : 'Right'} claw`, info: 'The big claw is the first of the ten legs, and is called the cheliped. The upper part has the muscle, the arm, the middle joint, the wrist, and the big hand, the propodus, which holds the muscle that closes the fingers. The left claw (on the crab\'s left) is a crusher, with blunt teeth, and the right is a cutter with sharp teeth.' });
     b.add(arm, limb(G, [[s * 4.4, CY + 0.3, 4.3], [s * 6.4, CY + 1.9, 5.8], [s * 8.4, CY + 1.2, 7.4]], 0.9, 0.8, { seg: 8, radial: 10 }), dark);
-    b.add(arm, G.blob(1, { seed: 3, amp: 0.04, ws: 18, hs: 12, squash: [2.6, 1.6, 2.0] }), b.std('#c0603a', { rough: 0.45, coat: 0.4, name: 'claw' }), { p: [s * 9.6, CY + 1.0, 9.4], r: [0, s * -0.35, 0] });
-    b.add(arm, G.cone(0.75, 4.4, 8), b.std('#c0603a', { rough: 0.45, coat: 0.4, name: 'claw' }), { p: [s * 10.6, CY + 0.5, 12.8], r: [Math.PI / 2, 0, s * 0.1] });
+    b.add(arm, G.blob(1, { seed: 3, amp: 0.04, ws: 18, hs: 12, squash: [2.6, 1.6, 2.0] }), b.std('#c0603a', { rough: 0.6, name: 'claw' }), { p: [s * 9.6, CY + 1.0, 9.4], r: [0, s * -0.35, 0] });
+    b.add(arm, G.cone(0.75, 4.4, 8), b.std('#c0603a', { rough: 0.6, name: 'claw' }), { p: [s * 10.6, CY + 0.5, 12.8], r: [Math.PI / 2, 0, s * 0.1] });
     const pin = b.moving(`${nm}_pincer`, b.root, { at: [s * 10.4, CY + 1.6, 10.6], label: `${s > 0 ? 'Left' : 'Right'} pincer finger`, info: 'The movable finger of the claw, hinged on the hand. It closes with a force of up to 1,000 newtons in a large crab, enough to crack a whelk shell, and the teeth on the inner edge grip the prey. The claws are also used to fight and signal, and to carry. A crab that loses a claw can grow a new one when it moults.' });
-    b.add(pin.part, G.cone(0.6, 4.2, 8), b.std('#2a1a14', { rough: 0.4, coat: 0.5, name: 'pincer_tip' }), { p: [s * 10.4 - s * 0.7, CY + 1.9, 12.6], r: [Math.PI / 2, 0, s * -0.2] });
+    b.add(pin.part, G.cone(0.6, 4.2, 8), b.std('#2a1a14', { rough: 0.5, coat: 0.25, name: 'pincer_tip' }), { p: [s * 10.4 - s * 0.7, CY + 1.9, 12.6], r: [Math.PI / 2, 0, s * -0.2] });
     cl.push(pin.pivot);
   }
 
   const legs = [];
-  const Z = [2.6, 0.9, -0.8, -2.4];
+  const Z = [2.8, 1.0, -0.9, -2.7];
+  const SWEEP = [[3.2, 3.8], [1.6, 2.2], [-0.8, -1.2], [-3.6, -4.6]]; // knee and foot drift forward (+z) or back, per leg
   for (const s of [-1, 1]) Z.forEach((z, i) => {
-    const hip = [s * 5.6, CY - 0.2, z];
+    const hip = [s * 6.4, CY - 0.5, z];
+    const knee = [s * 9.8, CY + 3.4, z + SWEEP[i][0] * 0.7];
+    const ankle = [s * 13.4, CY - 0.8, z + SWEEP[i][1]];
+    const foot = [s * 14.4, 1.1, z + SWEEP[i][1] * 1.08];
     const id = `${s > 0 ? 'left' : 'right'}_leg_${i + 1}`;
     const mv = b.moving(id, b.root, { at: hip, label: `${s > 0 ? 'Left' : 'Right'} walking leg ${i + 1}`, info: 'One of the eight walking legs, each with five bendy parts that bend one way only, out and down, like a knee. A crab walks sideways because its joints bend outwards: the legs on the side it moves to pull, and the legs on the other side push. A crab can move at 3 m per second in a sprint. The tip is a pointed claw that grips the sand.' });
-    b.add(mv.part, limb(G, [hip, [s * 8.4, CY + 2.8, z + 0.4], [s * 12.2, CY + 1.2, z + 0.8], [s * 15.2, 0.9, z + 1.2]], 0.62 - i * 0.04, 0.16, { seg: 12, radial: 6 }), dark);
+    const r0 = 1.0 - i * 0.06;
+    b.add(mv.part, limb(G, [hip, [(hip[0] + knee[0]) / 2, (hip[1] + knee[1]) / 2 + 0.3, (hip[2] + knee[2]) / 2], knee], r0, r0 * 0.85, { seg: 8, radial: 8 }), dark);
+    b.add(mv.part, limb(G, [knee, [(knee[0] + ankle[0]) / 2, (knee[1] + ankle[1]) / 2, (knee[2] + ankle[2]) / 2], ankle, foot], r0 * 0.8, 0.18, { seg: 12, radial: 8 }), dark);
+    b.add(mv.part, G.sphere(r0 * 1.05, 10, 8), joint, { p: knee });
+    b.add(mv.part, G.sphere(r0 * 0.8, 10, 8), joint, { p: ankle });
     legs.push({ pivot: mv.pivot, s, i });
   });
 
@@ -67,10 +76,10 @@ export async function build(b) {
   const gl = b.part('gills', b.root, { label: 'Gills', info: 'Feathery gills in two chambers under the sides of the shell, 8 on each side. Water is drawn in at the base of the claws, passes over the gills, and is pumped out near the mouth by a flap, the scaphognathite. A crab can breathe out of water, as long as the gills stay wet, and keeps some water in the chamber.' });
   for (const s of [-1, 1]) b.add(gl, G.merge(Array.from({ length: 8 }, (_, i) => ell(G, 0.18, 1.1, 0.9, { ws: 8, hs: 6 }).translate(s * (4.4 - i * 0.1), CY - 0.3, 3.0 - i * 0.7))), b.std('#e0a8a0', { rough: 0.5, name: 'gill' }));
   const ht = b.part('heart', b.root, { label: 'Heart', info: 'A small six-sided heart under the middle of the back of the shell, with several holes and valves. The blood is not in blood vessels all the way, it flows into spaces round the organs, and is blue from copper in the protein that carries the oxygen. The heart pumps it forward and to the gills.' });
-  b.add(ht, ell(G, 1.3, 0.6, 1.1, { ws: 12, hs: 8 }), b.std('#b8b8d0', { rough: 0.4, coat: 0.5, name: 'heart' }), { p: [0, CY + 1.8, -1.0] });
+  b.add(ht, ell(G, 1.3, 0.6, 1.1, { ws: 12, hs: 8 }), b.std('#b8b8d0', { rough: 0.5, coat: 0.25, name: 'heart' }), { p: [0, CY + 1.8, -1.0] });
   const stm = b.part('stomach', b.root, { label: 'Stomach (gastric mill)', info: 'A two-part stomach at the front. The first part has three hard teeth, which make a gastric mill that chews the food after the crab swallows it. The second part filters the soup, and passes the fine bits to the gland and the rest to the gut. The crab has no teeth in its mouth, only the soft bits.' });
-  b.add(stm, ell(G, 1.8, 1.1, 1.6, { ws: 12, hs: 8 }), b.std('#d8b070', { rough: 0.4, coat: 0.4, name: 'stomach' }), { p: [0, CY + 0.6, 2.6] });
-  b.add(stm, G.merge([-0.5, 0, 0.5].map((x) => G.cone(0.2, 0.7, 5).translate(x, 0, 0))), b.std('#f0e0b8', { rough: 0.3, name: 'mill_tooth' }), { p: [0, CY + 0.6, 2.4] });
+  b.add(stm, ell(G, 1.8, 1.1, 1.6, { ws: 12, hs: 8 }), b.std('#d8b070', { rough: 0.5, coat: 0.25, name: 'stomach' }), { p: [0, CY + 0.6, 2.6] });
+  b.add(stm, G.merge([-0.5, 0, 0.5].map((x) => G.cone(0.2, 0.7, 5).translate(x, 0, 0))), b.std('#f0e0b8', { rough: 0.5, name: 'mill_tooth' }), { p: [0, CY + 0.6, 2.4] });
   const hp = b.part('hepatopancreas', b.root, { label: 'Digestive gland (hepatopancreas)', info: 'A big orange-yellow organ that fills much of the space in the shell, and is the liver and pancreas in one: it makes the enzymes, takes in the food, and stores fat and glycogen. It is the brown meat of an edible crab, rich and strongly flavoured.' });
   for (const s of [-1, 1]) b.add(hp, G.merge([[0, 0, 0], [0.5, 0.2, 1.2], [-0.4, 0.1, -1.2], [0.8, 0, -0.2]].map(([x, y, z]) => ell(G, 1.5, 0.9, 1.3, { ws: 10, hs: 7 }).translate(x, y, z))), b.std('#e8a040', { rough: 0.5, coat: 0.3, name: 'gland' }), { p: [s * 2.8, CY + 0.2, 0.4] });
   const ng = b.part('nerve_centre', b.root, { label: 'Nerve centre', info: 'A crab has a small brain by the eyes, and one big nerve mass, the thoracic ganglion, in the middle of the chest, that controls the legs and claws. Each of the ten legs has its own nerves, which make it easy to move them in a rhythm, and a crab can still run after its brain is removed.' });

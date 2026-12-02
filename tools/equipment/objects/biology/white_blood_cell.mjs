@@ -33,7 +33,7 @@ export async function build(b) {
   const gr = b.part('granules', b.root, { label: 'Granules', info: 'Small bags of chemicals that are dumped on germs: enzymes such as lysozyme that cut up bacteria walls, and defensins, that punch holes in them. Neutrophils are "granulocytes". The pink-stained granules are the reason these cells look pale under the microscope.' });
   const gs = [];
   for (let i = 0; i < 120; i++) { const a = rand() * 6.283; const u = rand() * 2 - 1; const s = Math.sqrt(1 - u * u); const r = Math.cbrt(rand()) * 5.1; gs.push(G.at(G.sphere(0.2, 6, 4), { p: [C[0] + Math.cos(a) * s * r, C[1] + u * r, C[2] + Math.sin(a) * s * r] })); }
-  b.add(gr, G.merge(gs), b.std('#e08ac0', { rough: 0.4, coat: 0.4, name: 'granule' }));
+  b.add(gr, G.merge(gs), b.std('#e08ac0', { rough: 0.5, coat: 0.25, name: 'granule' }));
 
   const mt = b.part('mitochondria', b.root, { label: 'Mitochondria', info: 'A few small power plants. Neutrophils get most of their energy from sugar without oxygen, so they have fewer than most cells. They work in the swollen, low-oxygen tissue where a wound is.' });
   b.add(mt, G.merge([[-3.4, -2.2, 1.6], [3.2, -2.6, 0.2], [-0.6, 3.4, 2.2], [0.8, 2.6, -3.2]].map(([x, y, z]) => G.at(G.blob(0.6, { seed: 5, amp: 0.1, ws: 10, hs: 8, squash: [1.6, 0.8, 0.8] }), { p: [C[0] + x, C[1] + y, C[2] + z], r: [0.3, 0.2, 0.5] }))), b.std('#e08a40', { rough: 0.45, coat: 0.3, name: 'mito' }));
@@ -44,7 +44,7 @@ export async function build(b) {
 
   // The bacterium and the bubble that forms round it.
   const bact = b.moving('bacterium', b.root, { at: [C[0] + 11, C[1] - 1, C[2] + 1], label: 'Bacterium', info: 'A rod-shaped bacterium, 2 micrometres long at true size, of the kind that infects wounds. Its cell wall carries markers (and, here, antibodies from the blood) that tell the neutrophil it is a germ. Neutrophils kill millions of them each hour.' });
-  b.add(bact.part, G.merge([G.cyl(0.55, 0.55, 1.5, 12).rotateZ(Math.PI / 2), G.sphere(0.55, 10, 8).translate(0.75, 0, 0), G.sphere(0.55, 10, 8).translate(-0.75, 0, 0)]), b.std('#7ab048', { rough: 0.4, coat: 0.4, name: 'bacterium' }), { p: [C[0] + 11, C[1] - 1, C[2] + 1] });
+  b.add(bact.part, G.merge([G.cyl(0.55, 0.55, 1.5, 12).rotateZ(Math.PI / 2), G.sphere(0.55, 10, 8).translate(0.75, 0, 0), G.sphere(0.55, 10, 8).translate(-0.75, 0, 0)]), b.std('#7ab048', { rough: 0.5, coat: 0.25, name: 'bacterium' }), { p: [C[0] + 11, C[1] - 1, C[2] + 1] });
   const flag = [G.tube([[-1.3, 0, 0], [-2.2, 0.4, 0.2], [-3.0, -0.2, 0.2], [-3.8, 0.3, 0]], 0.07, 12, 4)];
   b.add(bact.part, G.merge(flag), b.std('#7ab048', { rough: 0.5, name: 'flagellum' }), { p: [C[0] + 11, C[1] - 1, C[2] + 1] });
   const ph = b.moving('phagosome', b.root, { at: [C[0] + 3.2, C[1] - 1, C[2] + 1], label: 'Phagosome', info: 'The bubble of membrane that closes round the swallowed germ. Granules join it and pour in their enzymes, and a burst of oxygen chemicals (which are the same as bleach) is made, that kill the bacterium in minutes. The pieces are then thrown out of the cell.' });

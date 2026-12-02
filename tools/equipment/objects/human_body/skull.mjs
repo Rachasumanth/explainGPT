@@ -16,14 +16,14 @@ const C = 8.4;
 
 export async function build(b) {
   const { G } = b;
-  const bone = b.std('#d6cbb0', { rough: 0.62, coat: 0.15, name: 'bone' });
+  const bone = b.std('#cfc0a0', { rough: 0.8, name: 'bone' });
   const dark = b.std('#2a2420', { rough: 0.9, name: 'socket' });
-  const teethM = b.std('#f2ecd8', { rough: 0.3, coat: 0.4, name: 'teeth' });
+  const teethM = b.std('#f7f2e4', { rough: 0.5, name: 'teeth' });
   displayStand(b, { radius: 10, top: 6.2, label: 'Stand', info: 'A base and a post that hold the skull at the height of a head.' });
   const { cranium, face } = skullGeos(G);
 
   const cr = b.part('cranium', b.root, { label: 'Cranium', info: 'The domed case of the skull, made of eight bones: the frontal at the front, two parietals on top, two temporals at the sides, the occipital at the back, and the sphenoid and ethmoid at the base. It is made of two thin layers of hard bone with spongy bone between, and protects the brain.' });
-  b.add(cr, cranium, b.std('#d6cbb0', { rough: 0.62, coat: 0.15, double: true, name: 'bone_2s' }), { p: HEAD });
+  b.add(cr, cranium, b.std('#cfc0a0', { rough: 0.8, double: true, name: 'bone_2s' }), { p: HEAD });
   const fc = b.part('facial_bones', b.root, { label: 'Facial bones', info: 'Fourteen bones that make the face: the two cheekbones (zygomatic), the upper jaw (maxilla), the nasal bones that form the bridge of the nose, and smaller ones. They hold the teeth, form the eye sockets and give the face its shape.' });
   b.add(fc, face, bone, { p: HEAD });
 
@@ -37,6 +37,10 @@ export async function build(b) {
 
   const jaw = b.moving('mandible', b.root, { at: [HEAD[0], HEAD[1] + 0.4, HEAD[2] - 1.2], label: 'Lower jaw (mandible)', info: 'The only bone of the skull that moves. It hinges just in front of each ear and is worked by the powerful chewing muscles. It is the biggest, strongest bone of the face and holds the sixteen lower teeth. Babies are born with two halves that join in the first year.' });
   b.add(jaw.part, mandibleGeo(G), bone, { p: HEAD });
+  // Solid ramus plates behind the tooth row and a chin, so the jaw reads as bone and not as a wire.
+  b.add(jaw.part, G.merge([-1, 1].map((sx) => G.at(G.rbox(0.9, 6.2, 3.4, 0.4, 2), { p: [sx * 6.0, -3.6, -0.8], r: [0.18, 0, 0] }))), bone, { p: HEAD });
+  b.add(jaw.part, G.merge([-1, 1].map((sx) => G.at(G.rbox(1.0, 2.2, 7.2, 0.45, 2), { p: [sx * 4.3, -7.8, 2.6], r: [0, sx * -0.38, 0] }))), bone, { p: HEAD });
+  b.add(jaw.part, G.at(G.rbox(4.4, 2.2, 1.6, 0.6, 2), { p: [0, -8.2, 6.4] }), bone, { p: HEAD });
   b.add(jaw.part, teethGeo(G, { y: -7.7, r: 2.9, zc: 5.5, up: -1 }), teethM, { p: HEAD });
 
   // Sutures, the zigzag joins. Points are on the cranium ellipsoid, a little outside.
@@ -45,9 +49,16 @@ export async function build(b) {
   const sag = Array.from({ length: 24 }, (_, i) => { const z = -C * 0.88 + (i / 23) * C * 1.55; return [HEAD[0], HEAD[1] + Bv * Math.sqrt(1 - (z / C) ** 2) * 1.012, HEAD[2] + z]; });
   b.add(su, G.merge([G.tube(arcZ(2.6).filter((p, i) => i > 2 && i < 20), 0.13, 40, 5), G.tube(sag, 0.13, 40, 5), G.tube(arcZ(-5.4).filter((p, i) => i > 3 && i < 19), 0.13, 40, 5)]), b.std('#8a7a60', { rough: 0.8, name: 'suture' }));
 
-  const brain = b.part('brain', b.root, { label: 'Brain', info: 'Inside the cranium sits the brain, about 1.3 kg of soft tissue with the folds that give it a big surface. The skull protects it, and between the two lie three membranes and a cushion of fluid. It is drawn here as one solid shape, the brain object has all its parts.' });
-  const bg = G.blob(1, { seed: 7, amp: 0.05, freq: 2.4, ws: 28, hs: 20, squash: [A * 0.9, Bv * 0.88, C * 0.9] });
-  b.add(brain, bg, b.std('#e9a3a6', { rough: 0.5, coat: 0.3, double: true, name: 'brain' }), { p: [HEAD[0], HEAD[1] + 0.3, HEAD[2] - 0.2] });
+  const brain = b.part('brain', b.root, { label: 'Brain', info: 'Inside the cranium sits the brain, about 1.3 kg of soft tissue with the folds that give it a big surface. The skull protects it, and between the two lie three membranes and a cushion of fluid. Only the half that stays when the skull is cut is drawn, as a solid shape, and the brain object has all its parts.' });
+  // The brain is not in the cutaway shell. It is built as the half that stays when the skull is cut (x < 0), with a flat cut face, so the
+  // cut shows a solid brain and not an empty shell.
+  const bg = G.blob(1, { seed: 7, amp: 0.07, freq: 5, ws: 36, hs: 24, squash: [A * 0.9, Bv * 0.88, C * 0.9] });
+  const bp = bg.attributes.position;
+  for (let i = 0; i < bp.count; i++) if (bp.getX(i) > -0.08) bp.setX(i, -0.08);
+  bg.computeVertexNormals();
+  G.paint(bg, (x, y, z) => (x > -0.1 ? '#f2b4b4' : (y > 0 ? '#e79ca2' : '#d98a94')));
+  b.add(brain, bg, b.std('#ffffff', { rough: 0.6, double: true, name: 'brain' }), { p: [HEAD[0], HEAD[1] + 0.3, HEAD[2] - 0.2] });
+  b.add(brain, G.at(G.blob(1, { seed: 3, amp: 0.05, freq: 6, ws: 20, hs: 14, squash: [A * 0.3, Bv * 0.28, C * 0.32] }), { s: 1 }), b.std('#c97c88', { rough: 0.6, double: true, name: 'cerebellum' }), { p: [HEAD[0] - A * 0.31, HEAD[1] - Bv * 0.55, HEAD[2] - C * 0.55] });
 
   const sin = b.part('sinuses', b.root, { label: 'Sinuses', info: 'Air-filled spaces in the bones of the face and forehead, lined with mucus-making skin: the frontal sinus above the eyes and the maxillary sinuses in the cheeks. They make the skull lighter, give the voice its tone and warm the air. When they are blocked with a cold they ache.' });
   const sg = [G.at(G.sphere(1, 14, 10), { p: [-2.4, 3.2, 5.2], s: [1.7, 0.9, 0.7] }), G.at(G.sphere(1, 14, 10), { p: [2.4, 3.2, 5.2], s: [1.7, 0.9, 0.7] }), G.at(G.sphere(1, 14, 10), { p: [-3.4, -3.8, 5.0], s: [1.0, 1.3, 1.0] }), G.at(G.sphere(1, 14, 10), { p: [3.4, -3.8, 5.0], s: [1.0, 1.3, 1.0] })];
@@ -60,9 +71,9 @@ export async function build(b) {
   b.clip('chew', [{ node: jaw.pivot, rotate: [[0, [0, 0, 0]], [0.4, [0.2, 0, 0]], [0.8, [0, 0, 0]], [1.2, [0.2, 0, 0]], [1.6, [0, 0, 0]]] }]);
 }
 
-const shell = ['part_cranium', 'part_facial_bones', 'part_brain', 'part_sinuses', 'part_eye_sockets', 'part_nasal_opening', 'part_upper_teeth', 'part_mandible', 'part_sutures'];
+const shell = ['part_cranium', 'part_facial_bones', 'part_sinuses', 'part_eye_sockets', 'part_nasal_opening', 'part_upper_teeth', 'part_mandible', 'part_sutures'];
 export const actions = [
   { id: 'open_jaw', label: 'Open the jaw', description: 'The lower jaw swings down on its hinge in front of the ear, the way it does when you speak or yawn, and then closes.', parts: ['part_mandible'], durationSec: 3, loop: false, reversible: true },
   { id: 'chew', label: 'Chew', description: 'The lower jaw moves up and down so the lower teeth meet the upper ones, as when biting and grinding food.', parts: ['part_mandible', 'part_upper_teeth'], durationSec: 1.6, loop: true, reversible: true },
-  { id: 'cutaway', label: 'Cut the skull in half', description: 'Cuts the cranium and the facial bones in half from front to back, and the brain and sinuses with it, to show the hollow of the cranium, the nose passage and the sinuses.', parts: shell, params: { shell, axis: 'x' }, durationSec: 1.4, loop: false, reversible: true },
+  { id: 'cutaway', label: 'Cut the skull in half', description: 'Cuts the cranium and the facial bones in half from front to back, and the sinuses with it. The solid half of the brain stays in place, filling the cranium, and the nose passage and the sinuses show.', parts: shell, params: { shell, axis: 'x' }, durationSec: 1.4, loop: false, reversible: true },
 ];

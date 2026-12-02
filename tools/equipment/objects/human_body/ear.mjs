@@ -71,7 +71,7 @@ export async function build(b) {
     return [Math.cos(a) * r, t * 1.9, Math.sin(a) * r];
   });
   b.add(cochlea, G.at(G.sweep(spiral(1), (t) => 0.5 - 0.22 * t, { seg: 80, radial: 12 }), { r: [Math.PI / 2, 0, 0] }), b.std('#ecd6a4', { alpha: 0.75, rough: 0.3, coat: 0.5, double: true, name: 'cochlea' }), { p: CX });
-  b.add(cochlea, G.at(G.sweep(spiral(1), (t) => 0.2 - 0.1 * t, { seg: 80, radial: 8 }), { r: [Math.PI / 2, 0, 0] }), b.std('#d6607a', { rough: 0.4, name: 'duct' }), { p: CX });
+  b.add(cochlea, G.at(G.sweep(spiral(1), (t) => 0.2 - 0.1 * t, { seg: 80, radial: 8 }), { r: [Math.PI / 2, 0, 0] }), b.std('#d6607a', { rough: 0.5, name: 'duct' }), { p: CX });
 
   const sc = b.part('semicircular_canals', root, { label: 'Semicircular canals', info: 'Three fluid-filled loops at right angles to each other. When your head turns, the fluid lags behind and bends tiny hairs, which tells the brain about the movement. This is how you keep your balance.' });
   const SC = [6.4, Y + 2.7, -0.9];

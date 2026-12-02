@@ -77,8 +77,8 @@ export async function build(b) {
   }
 
   // Great vessels
-  const art = b.std('#c4302f', { rough: 0.4, coat: 0.5, name: 'artery' });
-  const vein = b.std('#4a5fc0', { rough: 0.4, coat: 0.5, name: 'vein' });
+  const art = b.std('#c4302f', { rough: 0.5, coat: 0.25, name: 'artery' });
+  const vein = b.std('#4a5fc0', { rough: 0.5, coat: 0.25, name: 'vein' });
   const aorta = b.part('aorta', root, { label: 'Aorta', info: 'The largest artery. It leaves the left ventricle, arches over the top of the heart and runs down the body. Three branches on the arch feed the head and arms.' });
   b.add(aorta, G.sweep([[1.6, 16.0, 0], [1.4, 20.5, -0.4], [2.6, 23.4, -1.4], [5.2, 23.0, -2.8], [6.6, 20.2, -3.2], [6.8, 14.0, -3.6]], 1.25, { seg: 36, radial: 16 }), art);
   for (const [x, z] of [[1.2, 0], [2.6, -1.3], [4.1, -2.4]]) b.add(aorta, G.sweep([[x, 23.0, z - 0.2], [x - 0.1, 25.2, z - 0.2]], 0.55, { seg: 4, radial: 10 }), art);

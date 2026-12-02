@@ -25,12 +25,12 @@ export async function build(b) {
   b.add(rock, G.blob(14, { seed: 4, amp: 0.12, freq: 1.6, ws: 14, hs: 10, squash: [1.4, 0.5, 1.1] }), b.std('#7a766a', { rough: 0.95, name: 'rock' }), { p: [-45, BASE_H + 6, -34] });
 
   const skinG = (g, bias = 0) => G.paint(g, (x, y, z) => { const n = nz(x * 0.35, y * 0.35, z * 0.35) + 0.5 * nz(x * 1.1, y * 1.1, z * 1.1); return mixc(mixc(hexRGB('#a45a34'), hexRGB('#c47c4c'), 0.5 + n * 0.6), hexRGB('#8a4428'), smooth(0.35, 0.8, n) * 0.6 + bias); });
-  const skin = b.std('#ffffff', { rough: 0.45, coat: 0.35, name: 'octopus_skin' });
+  const skin = b.std('#ffffff', { rough: 0.45, coat: 0.25, name: 'octopus_skin' });
 
   const jetP = b.moving('mantle', b.root, { at: [0, HY + 2, -4], label: 'Mantle', info: 'The big bag behind the head, which holds all the main organs. A common octopus has no shell. The wall is muscle, and it squeezes to push water out of the funnel, a form of jet propulsion; when it relaxes it draws water in, past the gills, which gives the octopus its breath. The skin changes colour and texture in a fraction of a second.' });
   const mg = G.blob(1, { seed: 9, amp: 0.05, freq: 1.8, ws: 30, hs: 22, squash: [8.8, 11, 8.8] });
   skinG(mg);
-  b.add(jetP.part, mg, b.std('#ffffff', { rough: 0.45, coat: 0.35, double: true, name: 'octopus_skin_2s' }), { p: [0, HY + 7.5, -7.5], r: [0.55, 0, 0] });
+  b.add(jetP.part, mg, b.std('#ffffff', { rough: 0.45, coat: 0.25, double: true, name: 'octopus_skin_2s' }), { p: [0, HY + 7.5, -7.5], r: [0.55, 0, 0] });
 
   const hd = b.part('head', b.root, { label: 'Head', info: 'The head is joined to the arms, which is why octopuses are cephalopods, a word that means head-foot. It holds the brain, the eyes and the beak. With about 500 million nerve cells, much of them in the arms, the octopus is the cleverest of the invertebrates: it can open jars, learn from watching and recognize a human face.' });
   const hg = G.blob(1, { seed: 3, amp: 0.04, ws: 24, hs: 18, squash: [6.8, 5.6, 6.6] });
@@ -66,7 +66,7 @@ export async function build(b) {
       const r1 = RADII[k + 1];
       const gg = G.sweep([[0, 0, 0], [SEGL * 0.5, 0, 0], [SEGL, 0, 0]], (t) => r0 + (r1 - r0) * t, { seg: 4, radial: 8, caps: k === SEG - 1 });
       skinG(gg, 0);
-      b.add(jt, gg, b.std('#ffffff', { rough: 0.45, coat: 0.35, name: 'arm_skin' }));
+      b.add(jt, gg, b.std('#ffffff', { rough: 0.45, coat: 0.25, name: 'arm_skin' }));
       const s = [];
       for (let i = 0; i < 3; i++) for (const side of [-1, 1]) { const t = (i + 0.5) / 3; const rr = r0 + (r1 - r0) * t; s.push(G.sphere(Math.max(0.2, rr * 0.34), 6, 4).translate(SEGL * t, -rr * 0.82, side * rr * 0.52)); }
       b.add(jt, G.merge(s), b.std('#e8c0a8', { rough: 0.5, coat: 0.3, name: 'sucker' }));
@@ -77,21 +77,21 @@ export async function build(b) {
   }
 
   const beak = b.part('beak', b.root, { label: 'Beak', info: 'A hard, hooked beak of the protein chitin, like a parrot\'s, in the middle of the ring of arms. It is the only hard part of the octopus. It bites through the shell of crabs and clams, and injects saliva with venom. Behind it a toothed tongue, the radula, drags food into the throat.' });
-  b.add(beak, G.cone(1.5, 3.2, 12), b.std('#2a1a14', { rough: 0.3, coat: 0.7, name: 'beak' }), { p: [0, HY - 4.2, 2.6], r: [Math.PI, 0.1, 0] });
+  b.add(beak, G.cone(1.5, 3.2, 12), b.std('#2a1a14', { rough: 0.5, coat: 0.25, name: 'beak' }), { p: [0, HY - 4.2, 2.6], r: [Math.PI, 0.1, 0] });
 
   // Inside the mantle
   const mantlePos = (x, y, z) => [x, HY + 7.5 + y, -7.5 + z];
   const br = b.part('brain', b.root, { label: 'Brain', info: 'A doughnut of nerve tissue round the gullet, in the head, protected by a cartilage case. It has several lobes, including those for learning and memory. Octopuses can solve puzzles, play and use tools, e.g. carry coconut shells to use as a shelter.' });
   b.add(br, G.torus(2.0, 1.2, 10, 20), b.std('#e8a0a8', { rough: 0.5, coat: 0.3, name: 'brain' }), { p: [0, HY + 0.8, 2.4], r: [Math.PI / 2 + 0.2, 0, 0], s: [1.2, 1, 1] });
   const ht = b.part('hearts', b.root, { label: 'Three hearts', info: 'An octopus has three hearts. Two branchial hearts, one for each gill, pump blood through the gills to get oxygen, and a larger systemic heart then pumps the oxygen-rich blood round the body. The blood is blue, from copper in the haemocyanin that carries the oxygen. When it swims, the systemic heart stops, which is why octopuses prefer to crawl.' });
-  b.add(ht, ell(G, 1.5, 1.7, 1.5), b.std('#4a78c8', { rough: 0.35, coat: 0.6, name: 'heart' }), { p: mantlePos(0, 0.6, 0.4) });
-  for (const s of [-1, 1]) b.add(ht, ell(G, 1.0, 1.1, 1.0), b.std('#5a88d8', { rough: 0.35, coat: 0.6, name: 'heart' }), { p: mantlePos(s * 3.4, -2.2, 1.0) });
+  b.add(ht, ell(G, 1.5, 1.7, 1.5), b.std('#4a78c8', { rough: 0.5, coat: 0.25, name: 'heart' }), { p: mantlePos(0, 0.6, 0.4) });
+  for (const s of [-1, 1]) b.add(ht, ell(G, 1.0, 1.1, 1.0), b.std('#5a88d8', { rough: 0.5, coat: 0.25, name: 'heart' }), { p: mantlePos(s * 3.4, -2.2, 1.0) });
   const gl = b.part('gills', b.root, { label: 'Gills', info: 'Two feather-like gills inside the mantle cavity, with a large surface of thin folds. Water drawn into the mantle passes over them, and oxygen goes into the blood, while carbon dioxide goes out, and the water is then jetted out through the funnel. An octopus also takes up some oxygen through its skin.' });
-  for (const s of [-1, 1]) b.add(gl, G.merge(Array.from({ length: 8 }, (_, i) => ell(G, 0.9, 0.12, 2.0).translate(0, 0, 0).translate(0, -i * 0.45 + 1.6, 0).rotateZ(0))), b.std('#e87a8a', { rough: 0.4, coat: 0.3, name: 'gill' }), { p: mantlePos(s * 4.6, -0.8, 1.0), r: [0, 0, s * 0.25] });
+  for (const s of [-1, 1]) b.add(gl, G.merge(Array.from({ length: 8 }, (_, i) => ell(G, 0.9, 0.12, 2.0).translate(0, 0, 0).translate(0, -i * 0.45 + 1.6, 0).rotateZ(0))), b.std('#e87a8a', { rough: 0.5, coat: 0.3, name: 'gill' }), { p: mantlePos(s * 4.6, -0.8, 1.0), r: [0, 0, s * 0.25] });
   const ink = b.part('ink_sac', b.root, { label: 'Ink sac', info: 'A silvery bag that holds a dark ink, of melanin and mucus. If the octopus is scared it squirts a cloud out through the funnel. The cloud of ink makes a decoy of the same size and shape, while the octopus changes colour and jets away. The ink also dulls the smell of the predator, such as a moray eel.' });
   b.add(ink, ell(G, 1.5, 2.0, 1.4), b.std('#3a3a48', { rough: 0.2, coat: 0.7, name: 'ink' }), { p: mantlePos(0, -3.2, -1.2) });
   const dg = b.part('digestive_gland', b.root, { label: 'Digestive gland', info: 'A large brown organ, like a liver and a pancreas in one, that makes the enzymes that digest food, takes up the food and stores it. The food goes down the gullet, past the brain, into the stomach and caecum, and is then taken up here. Octopuses eat crabs, clams and fish, and live only 1 to 2 years.' });
-  b.add(dg, ell(G, 3.2, 3.8, 3.0), b.std('#9a5a30', { rough: 0.4, coat: 0.4, name: 'gland' }), { p: mantlePos(0, 3.2, -1.2) });
+  b.add(dg, ell(G, 3.2, 3.8, 3.0), b.std('#9a5a30', { rough: 0.5, coat: 0.25, name: 'gland' }), { p: mantlePos(0, 3.2, -1.2) });
 
   // Clips
   b.clip('curl', arms.flatMap((a, ai) => a.joints.map((j, i) => ({ node: j, rotate: [[0, [0, 0, 0]], [1.4, [0, 0, 0.45 + i * 0.06]], [2.8, [0, 0, 0.45 + i * 0.06]], [4.2, [0, 0, 0]]] }))));

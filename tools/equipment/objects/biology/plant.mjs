@@ -46,7 +46,7 @@ export async function build(b) {
   const flower = b.part('flower', growth, { label: 'Flower', info: 'The flower makes seeds. Bright petals and sweet nectar call insects, which carry pollen from flower to flower.' });
   const petals = [];
   for (let i = 0; i < 9; i++) petals.push(G.at(G.blob(1, { seed: i, amp: 0.02, ws: 14, hs: 10, squash: [0.032, 0.004, 0.011] }), { p: [Math.cos((i / 9) * Math.PI * 2) * 0.034, 0.262, Math.sin((i / 9) * Math.PI * 2) * 0.034], r: [0, -(i / 9) * Math.PI * 2, 0.15] }));
-  b.add(flower, G.merge(petals), b.std('#f08fb4', { rough: 0.45, coat: 0.4, double: true, name: 'petal' }));
+  b.add(flower, G.merge(petals), b.std('#f08fb4', { rough: 0.45, coat: 0.25, double: true, name: 'petal' }));
   b.add(flower, G.sphere(0.014, 16, 12), b.std('#f2cf2e', { rough: 0.6, name: 'centre' }), { p: [0, 0.265, 0], s: [1, 0.6, 1] });
 
   b.clip('grow', [{ node: growth, scale: [[0, [0.45, 0.45, 0.45]], [2.5, [1, 1, 1]]] }]);

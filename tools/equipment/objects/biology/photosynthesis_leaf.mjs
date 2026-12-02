@@ -32,7 +32,7 @@ export async function build(b) {
   const leaf = b.part('leaf', tilt, { label: 'Leaf', info: 'A solar panel that makes food. It is thin and flat to catch light, has pores to let gases in and out and veins to bring water in and take sugar away.' });
   const bg = bladeGeo(G, 24, 12, 0.3, { belly: 0.45 });
   G.paint(bg, (x, y, z) => mix([0.2, 0.55, 0.2], [0.13, 0.42, 0.17], 0.5 + 0.5 * nz(x * 0.3, y * 2, z * 0.3)));
-  b.add(leaf, bg, b.std('#ffffff', { rough: 0.45, coat: 0.5, double: true, name: 'blade' }));
+  b.add(leaf, bg, b.std('#ffffff', { rough: 0.45, coat: 0.25, double: true, name: 'blade' }));
   b.add(leaf, veinsGeo(G, 24, 12, 0.3, 9), b.std('#9bd682', { rough: 0.45, name: 'vein' }));
 
   // Molecules
@@ -49,7 +49,7 @@ export async function build(b) {
   const gp = b.part('glucose', glu.inner, { label: 'Glucose', info: 'The sugar the leaf makes, C6H12O6. A ring of six carbon atoms with hydrogen and oxygen on it. The plant uses it for energy and builds starch, cellulose and everything else from it.' });
   const ring = [];
   for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; ring.push([20 + Math.cos(a) * 2.1, 30 + Math.sin(a) * 2.1, 0]); }
-  b.add(gp, G.torus(2.1, 0.22, 6, 6), b.std('#d9d9e0', { rough: 0.4, name: 'ring' }), { p: [20, 30, 0], r: [0, 0, Math.PI / 6] });
+  b.add(gp, G.torus(2.1, 0.22, 6, 6), b.std('#d9d9e0', { rough: 0.5, name: 'ring' }), { p: [20, 30, 0], r: [0, 0, Math.PI / 6] });
   ring.forEach(([x, y, z], i) => { atom(b, gp, [x, y, z], i === 5 ? 0.8 : 0.6, i === 5 ? '#d6453d' : '#4a4a52'); const a = (i / 6) * Math.PI * 2; atom(b, gp, [x + Math.cos(a) * 1.3, y + Math.sin(a) * 1.3, 0], 0.5, '#d6453d'); });
   b.place(glu.pivot, { p: [20, 30, 0], s: 0.001 });
 

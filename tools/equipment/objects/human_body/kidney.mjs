@@ -24,7 +24,7 @@ export async function build(b) {
   const shape = G.displace(G.sphere(1, 40, 28), (x, y, z) => -0.5 * Math.exp(-((y / 0.34) ** 2)) * sm(0.15, 0.95, x) + nz(x * 2, y * 2, z * 2) * 0.012);
   G.paint(shape, (x, y, z) => mix([0.6, 0.2, 0.17], [0.47, 0.13, 0.12], Math.max(0, nz(x * 3 + 5, y * 3, z * 3)) * 0.8));
   const cortex = b.part('cortex', root, { label: 'Renal cortex', info: 'The outer layer of the kidney, about one centimetre thick. It holds about a million filters, the glomeruli, which clean the blood.' });
-  b.add(cortex, G.at(shape, { s: [3.2, 5.6, 2.4] }), b.std('#ffffff', { rough: 0.45, coat: 0.5, double: true, name: 'kidney' }), { p: [0, KY, 0] });
+  b.add(cortex, G.at(shape, { s: [3.2, 5.6, 2.4] }), b.std('#ffffff', { rough: 0.45, coat: 0.25, double: true, name: 'kidney' }), { p: [0, KY, 0] });
   b.add(cortex, G.at(G.sphere(1, 24, 16), { s: [2.8, 5.1, 2.0] }), b.std('#9a3a30', { rough: 0.6, double: true, name: 'cortex_inner' }), { p: [-0.1, KY, 0] });
 
   // Medulla: cones with their tips towards the middle, each ending in a small collecting cup.
@@ -45,14 +45,14 @@ export async function build(b) {
   b.add(med, G.merge(pyr), b.std('#b7503f', { rough: 0.5, coat: 0.2, double: true, name: 'pyramid' }));
 
   const pelvis = b.part('renal_pelvis', root, { label: 'Renal pelvis and cups', info: 'A funnel in the middle of the kidney. Each pyramid drips urine into a small cup, the cups join into larger ones, and these empty into the pelvis, which leads to the ureter.' });
-  const yel = b.std('#e8c658', { rough: 0.4, coat: 0.4, name: 'pelvis' });
+  const yel = b.std('#e8c658', { rough: 0.5, coat: 0.25, name: 'pelvis' });
   b.add(pelvis, G.merge(cups), yel);
   b.add(pelvis, G.sweep([[3.4, KY - 0.5, 0], [2.2, KY - 0.2, 0], [1.1, KY, 0]], (t) => 0.7 - 0.25 * t, { seg: 8, radial: 10 }), yel);
   for (const [dx, dy] of [[0.1, 2.3], [0.3, -2.3], [0.2, 0]]) b.add(pelvis, G.sweep([[1.3, KY, 0], [1.1 + dx, KY + dy * 0.5, 0], [1.0 + dx, KY + dy * 0.95, 0]], 0.38, { seg: 6, radial: 8 }), yel);
 
   // Plumbing
-  const art = b.std('#c4302f', { rough: 0.4, coat: 0.5, name: 'artery' });
-  const vein = b.std('#4a5fc0', { rough: 0.4, coat: 0.5, name: 'vein' });
+  const art = b.std('#c4302f', { rough: 0.5, coat: 0.25, name: 'artery' });
+  const vein = b.std('#4a5fc0', { rough: 0.5, coat: 0.25, name: 'vein' });
   const ra = b.part('renal_artery', root, { label: 'Renal artery', info: 'Brings blood from the aorta to the kidney. The kidneys get about a fifth of the blood the heart pumps, and filter all of it about every five minutes.' });
   b.add(ra, G.sweep([[8.4, KY + 7, -1.2], [8.4, KY + 1, -1.2], [8.4, KY - 5, -1.2]], 1.0, { seg: 8, radial: 14 }), art);
   b.add(ra, G.sweep([[8.2, KY + 0.6, -1.0], [6.2, KY + 0.9, -0.6], [3.4, KY + 0.6, -0.3]], (t) => 0.7 - 0.2 * t, { seg: 10, radial: 12 }), art);
@@ -75,7 +75,7 @@ export async function build(b) {
     const a = k * 1.05;
     tuft.push(G.sweep([[NX + Math.cos(a) * 0.3, NY + 5 + Math.sin(a) * 0.3, NZ + 0.2], [NX + Math.cos(a + 1.2) * 1.0, NY + 5 + Math.sin(a * 2) * 0.9, NZ + Math.sin(a) * 0.9], [NX + Math.cos(a + 2.4) * 0.5, NY + 5 + Math.cos(a) * 0.7, NZ - 0.4]], 0.2, { seg: 8, radial: 6 }));
   }
-  b.add(neph, G.merge(tuft), b.std('#c2282c', { rough: 0.4, name: 'glomerulus' }));
+  b.add(neph, G.merge(tuft), b.std('#c2282c', { rough: 0.5, name: 'glomerulus' }));
   const tube = (pts, r, color) => b.add(neph, G.sweep(pts.map(([x, y, z]) => [NX + x, NY + y, NZ + z]), r, { seg: 40, radial: 8 }), b.std(color, { rough: 0.45, coat: 0.3, name: 'tubule' }));
   tube([[0, 3.3, 0], [1.4, 2.6, 0.2], [0.4, 1.8, -0.2], [1.6, 1.2, 0.2], [0.6, 0.4, 0], [1.2, -0.4, 0]], 0.28, '#e9a850');
   tube([[1.2, -0.4, 0], [1.4, -3.0, 0], [2.6, -3.4, 0], [2.6, -0.8, 0]], 0.22, '#7fbf6a');

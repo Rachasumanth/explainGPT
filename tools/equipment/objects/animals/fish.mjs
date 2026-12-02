@@ -84,7 +84,7 @@ export async function build(b) {
   b.add(st, G.cyl(0.4, 0.5, bot(0.4) - 0.7, 12), 'steel', { p: [2, 0.7 + (bot(0.4) - 0.7) / 2, 0] });
 
   const skin = b.part('body_skin', root, { label: 'Skin and scales', info: 'The outer skin, covered in small overlapping scales that grow a ring each year, as a tree does, so a fish\'s age can be read from them. A slime layer makes it slippery, cuts water drag and keeps out germs. The back is dark and the belly pale, so a fish is hard to see from above or below, and the pink stripe is a colour of the rainbow trout.' });
-  b.add(skin, skinGeo(G), b.std('#ffffff', { rough: 0.35, coat: 0.5, double: true, name: 'fish_skin' }));
+  b.add(skin, skinGeo(G), b.std('#ffffff', { rough: 0.5, coat: 0.25, double: true, name: 'fish_skin' }));
 
   const ll = b.part('lateral_line', root, { label: 'Lateral line', info: 'A line of tiny pores along each side. They lead to canals with sensitive hairs that feel pressure waves in the water, so the fish can sense a predator, its prey, or the fish next to it in a school, even in the dark.' });
   const llp = Array.from({ length: 14 }, (_, i) => { const t = 0.2 + i * 0.055; return [X(t), CY + 0.6 * env(t), HW * env(t) * 0.99]; });
@@ -99,7 +99,7 @@ export async function build(b) {
   for (const [s, nm, lab] of [[1, 'gill_cover_left', 'Left gill cover'], [-1, 'gill_cover_right', 'Right gill cover']]) {
     const hx = X(0.17);
     const gc = b.moving(nm, root, { at: [hx, CY, s * 1.6], label: lab, info: 'The operculum, a hard plate of bone that covers the gills. It opens and closes as the fish breathes. When it opens, water is pushed out over the gills; when it closes, water is drawn in through the mouth.' });
-    b.add(gc.part, G.sphere(1, 18, 12).scale(2.7, 3.4, 0.4).translate(hx - 2.5, CY - 0.3, s * (HW * env(0.2) * 0.86)), b.std('#a8b6b2', { metal: 0.3, rough: 0.3, coat: 0.7, double: true, name: 'operculum' }));
+    b.add(gc.part, G.sphere(1, 18, 12).scale(2.7, 3.4, 0.4).translate(hx - 2.5, CY - 0.3, s * (HW * env(0.2) * 0.86)), b.std('#a8b6b2', { rough: 0.5, coat: 0.25, double: true, name: 'operculum' }));
     b.place(gc.pivot, { p: [hx, CY, s * 1.6] });
     gills2.push(gc.pivot);
   }
@@ -176,19 +176,19 @@ export async function build(b) {
   b.add(skull, G.merge([G.sphere(1, 16, 12).scale(3.6, 2.2, 1.3).translate(X(0.09), CY + 0.4, 0), G.sphere(1, 12, 8).scale(1.6, 0.6, 1.0).translate(X(0.01), CY - 1.1, 0)]), b.std('#efe8d0', { rough: 0.6, alpha: 0.9, name: 'skull' }));
 
   const brain = b.part('brain', root, { label: 'Brain', info: 'A small brain: in a trout it weighs less than a gram. The front lobes handle smell, which is very sharp, and a fish can follow a river to the place where it was born. The big lobes behind handle sight and balance.' });
-  b.add(brain, G.merge([G.sphere(0.5, 10, 8).translate(X(0.04), CY + 1.3, 0.0), G.sphere(0.8, 12, 8).scale(1, 0.9, 1.2).translate(X(0.09), CY + 1.4, 0), G.sphere(0.7, 12, 8).scale(1.2, 0.8, 0.9).translate(X(0.14), CY + 1.1, 0)]), b.std('#f0a8b0', { rough: 0.5, coat: 0.4, name: 'brain' }));
+  b.add(brain, G.merge([G.sphere(0.5, 10, 8).translate(X(0.04), CY + 1.3, 0.0), G.sphere(0.8, 12, 8).scale(1, 0.9, 1.2).translate(X(0.09), CY + 1.4, 0), G.sphere(0.7, 12, 8).scale(1.2, 0.8, 0.9).translate(X(0.14), CY + 1.1, 0)]), b.std('#f0a8b0', { rough: 0.5, coat: 0.25, name: 'brain' }));
 
   const gil = b.part('gills', root, { label: 'Gills', info: 'Four pairs of red combs of thin, blood-filled filaments, behind the head. Oxygen dissolved in the water passes through their thin skin into the blood, and carbon dioxide passes out. Gills have a surface area bigger than the fish\'s skin, in a very small space.' });
   b.add(gil, G.merge([1, -1].flatMap((s) => [0, 1, 2, 3].map((k) => G.sphere(1, 14, 10).scale(0.35, 2.0, 0.9).translate(X(0.15) - k * 0.55, CY - 0.5, s * 1.0)))), b.std('#d63a3a', { rough: 0.5, name: 'gill' }));
 
   const heart = b.part('heart', root, { label: 'Heart', info: 'A heart with only two chambers, one to collect blood and one to push it out, lying under the gills. A fish has a single circuit: blood goes from the heart to the gills, then on to the body, and returns, with no second pump. It is why a fish has a slower, cooler circulation than we do.' });
-  b.add(heart, G.merge([G.sphere(0.65, 12, 8).translate(X(0.24), CY - 2.9, 0), G.sphere(0.5, 10, 8).translate(X(0.265), CY - 2.5, 0)]), b.std('#c8202a', { rough: 0.4, coat: 0.5, name: 'heart' }));
+  b.add(heart, G.merge([G.sphere(0.65, 12, 8).translate(X(0.24), CY - 2.9, 0), G.sphere(0.5, 10, 8).translate(X(0.265), CY - 2.5, 0)]), b.std('#c8202a', { rough: 0.5, coat: 0.25, name: 'heart' }));
 
   const liv = b.part('liver', root, { label: 'Liver', info: 'A brown organ that stores energy as fat and sugar, cleans the blood, and makes bile to digest fat. It is one of the biggest organs in the belly.' });
-  b.add(liv, G.sphere(1, 14, 10).scale(2.1, 1.1, 1.1).translate(X(0.35), CY - 2.6, 0), b.std('#8a3a2a', { rough: 0.45, coat: 0.4, name: 'liver' }));
+  b.add(liv, G.sphere(1, 14, 10).scale(2.1, 1.1, 1.1).translate(X(0.35), CY - 2.6, 0), b.std('#8a3a2a', { rough: 0.45, coat: 0.25, name: 'liver' }));
 
   const gut = b.part('gut', root, { label: 'Stomach and gut', info: 'The stomach, where food is dissolved in acid, then the intestine, where it is absorbed, and the vent, where waste leaves. A trout eats insects, small fish and snails, and has short guts because meat is quick to digest. Fish that eat plants have a longer one.' });
-  b.add(gut, G.tube([[X(0.31), CY - 1.9, 0], [X(0.38), CY - 3.0, 0.3], [X(0.5), CY - 2.3, -0.3], [X(0.6), CY - 3.0, 0.3], [X(0.7), CY - 2.2, 0], [X(0.74), CY - 3.4, 0]], 0.5, 40, 8), b.std('#e0a0a0', { rough: 0.4, coat: 0.5, name: 'gut' }));
+  b.add(gut, G.tube([[X(0.31), CY - 1.9, 0], [X(0.38), CY - 3.0, 0.3], [X(0.5), CY - 2.3, -0.3], [X(0.6), CY - 3.0, 0.3], [X(0.7), CY - 2.2, 0], [X(0.74), CY - 3.4, 0]], 0.5, 40, 8), b.std('#e0a0a0', { rough: 0.5, coat: 0.25, name: 'gut' }));
 
   const sb = b.part('swim_bladder', root, { label: 'Swim bladder', info: 'A silvery bag of gas under the backbone. The fish adds or takes out gas, through its blood, to make itself weigh the same as the water it displaces, so it floats at any depth without any effort. Sharks have none, and sink if they stop swimming.' });
   b.add(sb, G.sphere(1, 18, 12).scale(5.8, 1.1, 1.2).translate(X(0.5), CY + 0.2, 0), b.std('#dfe8f0', { rough: 0.15, coat: 1, alpha: 0.65, double: true, name: 'swim_bladder' }));

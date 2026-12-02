@@ -59,8 +59,8 @@ export async function build(b) {
 
   // Icing: a cap over the top with drips down the side
   const icing = b.part('icing', turntable, { label: 'Icing', info: 'Sugar mixed with butter. It seals the cake and makes the surface smooth enough to decorate.' });
-  const icingMat = b.std('#fbe7ee', { rough: 0.35, coat: 0.6, name: 'icing' });
-  b.add(icing, G.profile([[0.01, 12.5], [R * 0.6, 12.5], [R + 0.35, 12.2], [R + 0.5, 11.2]], { seg: 40, smooth: 3, phiStart: phi0, phiLen }), b.std('#fbe7ee', { rough: 0.35, coat: 0.6, double: true, name: 'icing' }));
+  const icingMat = b.std('#fbe7ee', { rough: 0.5, coat: 0.25, name: 'icing' });
+  b.add(icing, G.profile([[0.01, 12.5], [R * 0.6, 12.5], [R + 0.35, 12.2], [R + 0.5, 11.2]], { seg: 40, smooth: 3, phiStart: phi0, phiLen }), b.std('#fbe7ee', { rough: 0.5, coat: 0.25, double: true, name: 'icing' }));
   const drips = [];
   for (let i = 0; i < 18; i++) {
     const a = phi0 + 0.1 + (i / 17) * (phiLen - 0.2);
@@ -80,7 +80,7 @@ export async function build(b) {
   const berry = (x, z, s) => {
     const g = G.blob(1.5 * s, { seed: Math.round(x * 3 + z), amp: 0.06, ws: 18, hs: 12, squash: [1, 1.15, 1] });
     G.paint(g, (px, py, pz) => (nz(px * 7, py * 7, pz * 7) > 0.62 ? [0.95, 0.88, 0.5] : [0.8 - py * 0.04, 0.1, 0.12]));
-    b.add(berries, g, b.std('#ffffff', { rough: 0.4, coat: 0.5, name: 'berry' }), { p: [x, 13.6 + 0.2 * s, z] });
+    b.add(berries, g, b.std('#ffffff', { rough: 0.5, coat: 0.25, name: 'berry' }), { p: [x, 13.6 + 0.2 * s, z] });
     const leaves = [];
     for (let k = 0; k < 6; k++) leaves.push(G.at(G.cone(0.32 * s, 1.1 * s, 4), { p: [Math.sin((k * Math.PI) / 3) * 0.6 * s, 14.9 + 0.2 * s, Math.cos((k * Math.PI) / 3) * 0.6 * s], r: [Math.PI / 2 + 0.3, (k * Math.PI) / 3, 0] }));
     b.add(berries, G.merge(leaves), 'plastic:#3f9a4a');
@@ -105,7 +105,7 @@ export async function build(b) {
   const SL = b.part('slice_body', slicePivot.part, { label: 'Slice body', info: 'Every layer of the cake in one piece.' });
   const a0 = MID - WEDGE / 2;
   for (const l of LAYERS) sponge(l, a0, WEDGE, SL, true);
-  b.add(SL, G.profile([[0.01, 12.5], [R * 0.6, 12.5], [R + 0.35, 12.2], [R + 0.5, 11.2]], { seg: 6, smooth: 3, phiStart: a0, phiLen: WEDGE }), b.std('#fbe7ee', { rough: 0.35, coat: 0.6, double: true, name: 'icing' }));
+  b.add(SL, G.profile([[0.01, 12.5], [R * 0.6, 12.5], [R + 0.35, 12.2], [R + 0.5, 11.2]], { seg: 6, smooth: 3, phiStart: a0, phiLen: WEDGE }), b.std('#fbe7ee', { rough: 0.5, coat: 0.25, double: true, name: 'icing' }));
   berry(Math.sin(MID) * 5.4, Math.cos(MID) * 5.4, 0.9);
 
   // ---- animations ----

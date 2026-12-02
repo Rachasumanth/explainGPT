@@ -28,12 +28,12 @@ export async function build(b) {
   const canals = b.part('canals', pulse, { label: 'Radial canals and stomach', info: 'The stomach in the middle of the bell has a network of 16 canals that run out like the spokes of a wheel to the edge, and carry food from the stomach to the whole body. It is a gut and a blood system in one, since it has no heart and no blood.' });
   const lines = [];
   for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; lines.push(G.tube([[Math.cos(a) * 2, -0.6, Math.sin(a) * 2], [Math.cos(a) * 6, -1.5, Math.sin(a) * 6], [Math.cos(a) * 11, -3.4, Math.sin(a) * 11]], 0.1, 10, 4)); }
-  b.add(canals, G.merge(lines), b.std('#e8a8d0', { rough: 0.3, name: 'canal' }));
-  b.add(canals, G.merge([G.at(G.torus(11.2, 0.12, 4, 48), { r: [Math.PI / 2, 0, 0], p: [0, -3.4, 0] })]), b.std('#e8a8d0', { rough: 0.3, name: 'canal' }));
+  b.add(canals, G.merge(lines), b.std('#e8a8d0', { rough: 0.5, name: 'canal' }));
+  b.add(canals, G.merge([G.at(G.torus(11.2, 0.12, 4, 48), { r: [Math.PI / 2, 0, 0], p: [0, -3.4, 0] })]), b.std('#e8a8d0', { rough: 0.5, name: 'canal' }));
   const st = b.part('stomach', pulse, { label: 'Stomach', info: 'A small central sac, the gastric cavity, that opens to the outside at the mouth, which is also the anus: waste leaves the way food enters. Food from the arms goes in through the mouth, and enzymes are poured onto it. It then passes out through the canals.' });
   b.add(st, ell(G, 2.4, 1.2, 2.4), b.std('#f0d0e0', { alpha: 0.8, rough: 0.3, coat: 0.5, name: 'stomach' }), { p: [0, -1.2, 0] });
   const rh = b.part('rhopalia', pulse, { label: 'Sense organs (rhopalia)', info: 'Eight tiny clubs at the edge of the bell, each holding a little weight, a statolith, which senses which way is down, and a simple eye that senses light and dark. They set the rate at which the bell beats. They are the nearest thing to a brain: a net of nerves that joins them.' });
-  b.add(rh, G.merge(Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2; return G.sphere(0.38, 8, 6).translate(Math.cos(a) * R * 0.98, -R * 0.09, Math.sin(a) * R * 0.98); })), b.std('#e86a4a', { rough: 0.35, coat: 0.5, name: 'rhopalium' }));
+  b.add(rh, G.merge(Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2; return G.sphere(0.38, 8, 6).translate(Math.cos(a) * R * 0.98, -R * 0.09, Math.sin(a) * R * 0.98); })), b.std('#e86a4a', { rough: 0.5, coat: 0.25, name: 'rhopalium' }));
 
   const tentG = [];
   const tent = b.moving('tentacles', pulse, { at: [0, -R * 0.06, 0], label: 'Fringe tentacles', info: 'Fine, short tentacles along the edge of the bell, 400 or more, covered with stinging cells, cnidocytes, that fire a tiny coiled harpoon when touched. Moon jellies catch zooplankton, and the sting is too weak for a person to feel. The tentacles pass food to the arms.' });

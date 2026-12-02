@@ -7,7 +7,7 @@ import { axisRod } from '../../planets.mjs';
 export const meta = {
   grade: '6-8',
   unit: 1e17,
-  description: 'The constellation Orion placed in real 3D space, with the Earth at one end. Betelgeuse, Rigel, the three stars of the belt and the rest are at very different distances, and only look like a figure from here. Distances are drawn at 1:10. Turn it side on to see that, show the lines of sight and the stick figure.',
+  description: 'The constellation Orion placed in real 3D space, with the Earth at one end. Betelgeuse, Rigel, the belt and the rest are at very different distances and only look like a figure from here. Depths are drawn squeezed, sideways offsets stretched. Turn it side on, show the lines of sight and the stick figure.',
 };
 
 const STARS = [
@@ -23,22 +23,24 @@ const SWORD = [5.588, -5.39, 1344];
 const POS = (ra, dec, ly) => {
   const a = (ra - 5.6) * 15 * Math.PI / 180;
   const d = dec * Math.PI / 180;
-  const r = (ly / 100) * K;
-  return [r * Math.cos(d) * Math.sin(a), r * Math.sin(d), r * Math.cos(d) * Math.cos(a)];
+  const r = (ly / 100) * K * DEPTH;
+  return [ANG * r * Math.cos(d) * Math.sin(a), ANG * r * Math.sin(d), r * Math.cos(d) * Math.cos(a)];
 };
 // 1 unit is 1e17 m, so a distance of 100 ly is 0.946 units; true distances (up to 2e19 m) overflow the shaders, hence the 1:10.
 const K = 0.946;
+const ANG = 3; // sideways and up-down offsets are stretched 3 times, so the figure is wide enough to read
+const DEPTH = 0.45; // distances are squeezed to 1:22 so the figure is not lost in a very long model
 const CY = 3.2 * K;
-const ZC = 10 * K;
+const ZC = 4.6 * K;
 
 export async function build(b) {
   const { G } = b;
   // The model is centred over the stand, so the Earth end sits half the depth in front of the origin.
   const w = b.group('', b.root, { p: [0, 0, -ZC] });
   const st = b.part('stand', w, { label: 'Stand', info: 'A long rail that lies along the line of sight, with a post for the Earth at one end.', fixed: true });
-  for (const x of [-1.2, 1.2]) b.add(st, G.cyl(0.16 * K, 0.16 * K, 22 * K, 12), b.std('#6a707a', { rough: 0.5, metal: 0.6, name: 'rail' }), { p: [x * K, 0.1 * K, ZC + K], r: [Math.PI / 2, 0, 0] });
-  b.add(st, G.cyl(0.16 * K, 0.16 * K, 2.4 * K, 12), b.std('#6a707a', { rough: 0.5, metal: 0.6, name: 'rail' }), { p: [0, 0.1 * K, 0], r: [0, 0, Math.PI / 2] });
-  b.add(st, G.cyl(0.08 * K, 0.1 * K, CY - 0.2 * K, 10), 'steel', { p: [0, 0.2 * K + (CY - 0.2 * K) / 2, 0] });
+  for (const x of [-1.2, 1.2]) b.add(st, G.cyl(0.05 * K, 0.05 * K, 9.6 * K, 8), b.std('#4a4f58', { rough: 0.6, name: 'rail' }), { p: [x * K, 0.05 * K, 4.8 * K], r: [Math.PI / 2, 0, 0] });
+  b.add(st, G.cyl(0.05 * K, 0.05 * K, 2.4 * K, 8), b.std('#4a4f58', { rough: 0.6, name: 'rail' }), { p: [0, 0.1 * K, 0], r: [0, 0, Math.PI / 2] });
+  b.add(st, G.cyl(0.05 * K, 0.06 * K, CY - 0.2 * K, 10), b.std('#4a4f58', { rough: 0.6, name: 'rail' }), { p: [0, 0.2 * K + (CY - 0.2 * K) / 2, 0] });
 
   const eye = b.part('earth_viewpoint', w, { label: 'Earth (where we look from)', info: 'The Earth, at the origin, drawn far too big, because it would be 10 million times smaller than a dot here. From here the stars look as if they were all stuck on one dome, but they are at very different distances.' });
   b.add(eye, G.sphere(0.28 * K, 24, 16), b.std('#3b73d1', { rough: 0.5, coat: 0.5, name: 'earth' }), { p: [0, CY, 0] });
@@ -49,30 +51,30 @@ export async function build(b) {
   const stars = [];
   const star = (id, name, r, col, text, p, extra) => {
     const part = b.part(id, g, { label: `${name}${extra ? ' ' + extra : ''}`, info: text });
-    b.add(part, G.sphere(r * K, 20, 14), b.std(col, { emissive: col, rough: 0.5, name: `star_${id}` }), { p: rel(p) });
-    b.add(part, G.sphere(r * 1.9 * K, 16, 10), b.std(col, { emissive: col, alpha: 0.18, rough: 1, double: true, name: `glow_${id}` }), { p: rel(p) });
+    b.add(part, G.sphere(r * K * 0.8, 20, 14), b.std(col, { emissive: col, rough: 0.5, name: `star_${id}` }), { p: rel(p) });
+    b.add(part, G.sphere(r * 1.7 * K, 16, 10), b.std(col, { emissive: col, alpha: 0.18, rough: 1, double: true, name: `glow_${id}` }), { p: rel(p) });
     stars.push({ id, p });
     return part;
   };
   const posOf = {};
   for (const [id, name, ra, dec, ly, r, col, text] of STARS) { const p = POS(ra, dec, ly); posOf[id] = p; star(id, name, r, col, text, p, `(${ly} ly)`); }
   const belt = b.part('belt', g, { label: 'Orion\'s Belt', info: 'Three bright blue stars in a row: Alnitak, Alnilam and Mintaka. They look like equals, but Alnilam is 2,000 light years away and the other two about 1,250, so the "row" is a line of sight, not a group. All three are very hot young stars, thousands of times brighter than the Sun.' });
-  for (const [id, name, ra, dec, ly] of BELT) { const p = POS(ra, dec, ly); posOf[id] = p; b.add(belt, G.sphere(0.32 * K, 20, 14), b.std('#8fb0f0', { emissive: '#5a80c8', rough: 0.5, name: 'star_belt' }), { p: rel(p) }); b.add(belt, G.sphere(0.6 * K, 16, 10), b.std('#b8d0ff', { emissive: '#b8d0ff', alpha: 0.16, rough: 1, double: true, name: 'glow_belt' }), { p: rel(p) }); }
+  for (const [id, name, ra, dec, ly] of BELT) { const p = POS(ra, dec, ly); posOf[id] = p; b.add(belt, G.sphere(0.2 * K, 20, 14), b.std('#8fb0f0', { emissive: '#5a80c8', rough: 0.5, name: 'star_belt' }), { p: rel(p) }); b.add(belt, G.sphere(0.4 * K, 16, 10), b.std('#b8d0ff', { emissive: '#b8d0ff', alpha: 0.16, rough: 1, double: true, name: 'glow_belt' }), { p: rel(p) }); }
   const sw = b.part('sword_nebula', g, { label: 'Orion Nebula (the sword)', info: 'The fuzzy patch under the belt, a cloud of gas 1,344 light years away where new stars are being born. It is the nearest big star nursery and can be seen without a telescope.' });
   const sp = POS(...SWORD);
   b.add(sw, G.blob(0.5 * K, { seed: 4, amp: 0.3, ws: 14, hs: 10 }), b.std('#e86a9a', { emissive: '#d03a70', alpha: 0.6, rough: 1, double: true, name: 'sword_glow' }), { p: rel(sp) });
 
   const lines = b.moving('figure_lines', g, { at: [0, 0, 0], label: 'Stick figure', info: 'The lines people draw to make a picture of the hunter: shoulders, belt, club, knees and feet. The picture exists only from our point of view. Seen from the side the lines are long and tangled, so the figure is not a real thing in space.' });
   const L = [['betelgeuse', 'bellatrix'], ['betelgeuse', 'meissa'], ['bellatrix', 'meissa'], ['betelgeuse', 'alnitak'], ['bellatrix', 'mintaka'], ['alnitak', 'alnilam'], ['alnilam', 'mintaka'], ['alnitak', 'saiph'], ['mintaka', 'rigel']];
-  const segs = L.map(([a, c]) => { const A = rel(posOf[a]); const B = rel(posOf[c]); const len = dist(A, B); return between(G, G.cyl(0.035 * K, 0.035 * K, len, 6).translate(0, len / 2, 0), A, B); });
+  const segs = L.map(([a, c]) => { const A = rel(posOf[a]); const B = rel(posOf[c]); const len = dist(A, B); return between(G, G.cyl(0.07 * K, 0.07 * K, len, 6).translate(0, len / 2, 0), A, B); });
   b.add(lines.part, G.merge(segs), b.std('#f2cf2e', { emissive: '#c89a10', rough: 0.5, name: 'figure_line' }));
 
   const sight = b.moving('sight_lines', g, { at: [0, 0, 0], label: 'Lines of sight', info: 'A thin line from the Earth to each star, which is the path its light takes. All of them are 250 to 2,000 light years long, and the light we see tonight left the farthest ones about 2,000 years ago.' });
-  const sl = Object.values(posOf).map((p) => { const A = [0, 0, -ZC]; const B = rel(p); const len = dist(A, B); return between(G, G.cyl(0.012 * K, 0.012 * K, len, 4).translate(0, len / 2, 0), A, B); });
+  const sl = Object.values(posOf).map((p) => { const A = [0, 0, -ZC]; const B = rel(p); const len = dist(A, B); return between(G, G.cyl(0.02 * K, 0.02 * K, len, 4).translate(0, len / 2, 0), A, B); });
   b.add(sight.part, G.merge(sl), b.std('#7a9ad0', { emissive: '#3a5a98', alpha: 0.6, rough: 0.6, name: 'sight_line' }));
   b.place(sight.pivot, { s: 0.001 });
 
-  axisRod(b, g, 12 * K, 'A vertical rod through the middle of the constellation, which the model turns round, so you can look at the stars from the side.');
+  axisRod(b, g, 6 * K, 'A vertical rod through the middle of the constellation, which the model turns round, so you can look at the stars from the side.');
   b.clip('turn_view', [{ node: g, rotate: [[0, [0, 0, 0]], [3, [0, Math.PI / 2, 0]], [6, [0, Math.PI / 2, 0]], [9, [0, 0, 0]]] }]);
   b.clip('toggle_figure', [{ node: lines.pivot, scale: [[0, [1, 1, 1]], [0.8, [0.001, 0.001, 0.001]]] }]);
   b.clip('show_sight', [{ node: sight.pivot, scale: [[0, [0.001, 0.001, 0.001]], [0.8, [1, 1, 1]]] }]);

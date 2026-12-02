@@ -49,13 +49,13 @@ export async function build(b) {
     return G.sweep(pts, 0.022, { seg: 120, radial: 5, closed: true });
   };
   const dna = b.moving('nucleoid', root, { at: [0, Y, 0], label: 'Chromosome (nucleoid)', info: 'A single circular DNA molecule, about a thousand times longer than the cell, folded up into a tangle. It carries all the genes. It is not in a nucleus, which is what makes bacteria prokaryotes.' });
-  b.add(dna.part, loop(0, 1), b.std('#d4582a', { rough: 0.4, coat: 0.3, name: 'dna' }));
+  b.add(dna.part, loop(0, 1), b.std('#d4582a', { rough: 0.5, coat: 0.3, name: 'dna' }));
   const dna2 = b.moving('copy_of_chromosome', root, { at: [0, Y, 0], label: 'Copy of the chromosome', info: 'Before dividing the cell copies its DNA, then each copy goes to one end so each daughter cell gets a full set.' });
-  b.add(dna2.part, loop(0, 2), b.std('#e08a2a', { rough: 0.4, coat: 0.3, name: 'dna_copy' }));
+  b.add(dna2.part, loop(0, 2), b.std('#e08a2a', { rough: 0.5, coat: 0.3, name: 'dna_copy' }));
   b.place(dna2.pivot, { p: [0, Y, 0], s: 0.001 });
 
   const pl = b.part('plasmids', root, { label: 'Plasmids', info: 'Small extra rings of DNA that carry spare genes, often for resisting antibiotics. Bacteria can pass them to each other.' });
-  for (const [x, y, z, a] of [[0.7, Y - 0.2, 0.2, 0.4], [-0.75, Y + 0.18, -0.15, 1.2], [0.15, Y + 0.28, 0.3, 2]]) b.add(pl, G.torus(0.09, 0.016, 5, 16), b.std('#b03aa0', { rough: 0.4, name: 'plasmid' }), { p: [x, y, z], r: [a, a * 0.6, 0] });
+  for (const [x, y, z, a] of [[0.7, Y - 0.2, 0.2, 0.4], [-0.75, Y + 0.18, -0.15, 1.2], [0.15, Y + 0.28, 0.3, 2]]) b.add(pl, G.torus(0.09, 0.016, 5, 16), b.std('#b03aa0', { rough: 0.5, name: 'plasmid' }), { p: [x, y, z], r: [a, a * 0.6, 0] });
 
   const ribo = b.part('ribosomes', root, { label: 'Ribosomes', info: 'Thousands of tiny machines that read genes and build proteins. A bacterium has about 20,000 of them, which is a large part of its dry weight.' });
   const dots = [];
@@ -82,12 +82,12 @@ export async function build(b) {
   // Flagellum: a rotating corkscrew driven by a motor in the wall, at the left end.
   const fl = b.moving('flagellum', root, { at: [-HL - 0.55, Y, 0], label: 'Flagellum', info: 'A long whip that is a rigid corkscrew turned by a tiny rotary motor in the wall, about a hundred turns a second. Spinning one way it pushes the cell forward, the other way it makes it tumble.' });
   const helix = Array.from({ length: 70 }, (_, i) => { const t = i / 69; const a = t * Math.PI * 2 * 4.5; const amp = 0.17 * Math.min(1, t * 6); return [-HL - 0.55 - t * 4.2, Y + Math.cos(a) * amp, Math.sin(a) * amp]; });
-  b.add(fl.part, G.sweep(helix, 0.036, { seg: 120, radial: 6 }), b.std('#c4c88a', { rough: 0.4, coat: 0.3, name: 'flagellum' }));
-  b.add(fl.part, G.at(G.cyl(0.07, 0.07, 0.35, 12), { r: [0, 0, Math.PI / 2] }), b.std('#6a6a76', { rough: 0.4, metal: 0.4, name: 'motor' }), { p: [-HL - 0.46, Y, 0] });
-  for (const dx of [0, 0.12, 0.24]) b.add(fl.part, G.at(G.torus(0.1 + dx * 0.2, 0.025, 5, 14), { r: [0, Math.PI / 2, 0] }), b.std('#6a6a76', { rough: 0.4, metal: 0.4, name: 'motor' }), { p: [-HL - 0.68 + dx, Y, 0] });
+  b.add(fl.part, G.sweep(helix, 0.036, { seg: 120, radial: 6 }), b.std('#c4c88a', { rough: 0.5, coat: 0.3, name: 'flagellum' }));
+  b.add(fl.part, G.at(G.cyl(0.07, 0.07, 0.35, 12), { r: [0, 0, Math.PI / 2] }), b.std('#6a6a76', { rough: 0.5, name: 'motor' }), { p: [-HL - 0.46, Y, 0] });
+  for (const dx of [0, 0.12, 0.24]) b.add(fl.part, G.at(G.torus(0.1 + dx * 0.2, 0.025, 5, 14), { r: [0, Math.PI / 2, 0] }), b.std('#6a6a76', { rough: 0.5, name: 'motor' }), { p: [-HL - 0.68 + dx, Y, 0] });
 
   const sep = b.moving('septum', root, { at: [0, Y, 0], label: 'Dividing wall (septum)', info: 'When the cell is long enough a new wall grows inwards across the middle and pinches it into two daughter cells. This is called binary fission, and in good conditions it can happen every 20 minutes.' });
-  b.add(sep.part, G.at(G.profile([[0.05, 0.06], [0.58, 0.07], [0.62, 0], [0.58, -0.07], [0.05, -0.06]], { seg: 26 }), { r: [0, 0, Math.PI / 2] }), b.std('#6bab63', { rough: 0.4, double: true, name: 'septum' }), { p: [0, Y, 0] });
+  b.add(sep.part, G.at(G.profile([[0.05, 0.06], [0.58, 0.07], [0.62, 0], [0.58, -0.07], [0.05, -0.06]], { seg: 26 }), { r: [0, 0, Math.PI / 2] }), b.std('#6bab63', { rough: 0.5, double: true, name: 'septum' }), { p: [0, Y, 0] });
   b.place(sep.pivot, { p: [0, Y, 0], s: 0.001 });
 
   // ---- animations

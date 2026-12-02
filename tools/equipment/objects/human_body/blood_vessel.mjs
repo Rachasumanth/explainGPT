@@ -31,14 +31,14 @@ export async function build(b) {
   const mg = G.displace(tube(AX, 9, 31, 2.6, null, { seg: 40, radial: 36 }), (x, y, z) => 0.1 * Math.sin(y * 7) + nz(x, y, z) * 0.04);
   b.add(med, mg, wallSkin({ c: '#b02a30', n: 'media', coat: 0.4 }));
   const intima = b.part('artery_inner_layer', A.inner, { label: 'Lining (intima)', info: 'A smooth layer of flat cells, the endothelium, that lines the inside so blood slides along without clotting. Fatty deposits here cause hardening of the arteries.' });
-  b.add(intima, tube(AX, 9, 31, 2.15), wallSkin({ c: '#f0b6b0', n: 'intima', coat: 0.6, r: 0.25 }));
+  b.add(intima, tube(AX, 9, 31, 2.15), wallSkin({ c: '#f0b6b0', n: 'intima', coat: 0.25, r: 0.5 }));
   b.add(root, G.sweep([[AX, 9.5, 0], [AX, 7.4, 0], [AX + 1.2, 5.4, 0]], (t) => 3.0 - 2.3 * t, { seg: 10, radial: 24, caps: false }), wallSkin({ c: '#b02a30', n: 'media' }));
 
   // Vein: thin wall, wider, with a valve of two flaps
   const vein = b.part('vein_wall', root, { label: 'Vein wall', info: 'Thinner than an artery because the pressure is low, with a floppier muscle layer, so a vein can hold much more blood. It is blue only in drawings: the blood inside is dark red.' });
   b.add(vein, tube(VX, 9, 31, 3.4), wallSkin({ c: '#7e8fcf', n: 'vein_outer', a: 0.55 }));
   b.add(vein, tube(VX, 9, 31, 3.1), wallSkin({ c: '#5a6fc4', n: 'vein_media' }));
-  b.add(vein, tube(VX, 9, 31, 2.9), wallSkin({ c: '#c4cbee', n: 'vein_lining', r: 0.25 }));
+  b.add(vein, tube(VX, 9, 31, 2.9), wallSkin({ c: '#c4cbee', n: 'vein_lining', r: 0.5 }));
   b.add(root, G.sweep([[VX - 1.2, 5.4, 0], [VX, 7.4, 0], [VX, 9.5, 0]], (t) => 0.7 + 2.3 * t, { seg: 10, radial: 24, caps: false }), wallSkin({ c: '#5a6fc4', n: 'vein_media' }));
 
   const valve = b.part('vein_valve', root, { label: 'Valve', info: 'Two flaps that act as a one-way door. Blood in the legs has to climb back to the heart against gravity, and the muscles squeeze it up. When it tries to fall back, the flaps meet and shut.' });
@@ -62,7 +62,7 @@ export async function build(b) {
   // Blood cells
   const rbcGeo = () => G.profile([[0, 0.2], [0.45, 0.33], [0.85, 0.27], [1.0, 0.02], [0.85, -0.27], [0.45, -0.33], [0, -0.2]], { seg: 14, smooth: 2 });
   const rbcs = b.part('red_blood_cells', root, { label: 'Red blood cells', info: 'Discs shaped like doughnuts without a hole, about 7 millionths of a metre across. They carry oxygen on a red protein, haemoglobin. There are about five million in a drop of blood.' });
-  const redMat = b.std('#c2181f', { rough: 0.35, coat: 0.5, name: 'rbc' });
+  const redMat = b.std('#c2181f', { rough: 0.5, coat: 0.25, name: 'rbc' });
   const cells = [];
   let i = 0;
   const dropIn = (x, y, z, sc, tiltAx) => { cells.push(G.at(rbcGeo(), { p: [x, y, z], r: [tiltAx, i * 0.7, i * 0.9], s: sc })); i++; };

@@ -10,7 +10,7 @@ export const meta = {
 };
 
 const Y0 = 3.4;
-const dark = (b) => b.std('#2e1c14', { rough: 0.35, coat: 0.55, name: 'ant_body' });
+const dark = (b) => b.std('#2e1c14', { rough: 0.5, coat: 0.25, name: 'ant_body' });
 const LEGS = [
   // z of the hip, reach out, forward lean, foot z
   { id: 'front', z: 6.2, out: 4.4, lean: 1.4 },
@@ -30,12 +30,12 @@ export async function build(b) {
   const ant = b.moving('antennae', b.root, { at: [0, Y0 + 3.8, 9.7], label: 'Antennae', info: 'Two long, elbowed feelers. The first section is very long and the rest bend. Ants smell, taste and touch with them: they find each other, follow a trail of scent left by others, and tell friends from enemies by the smell of the nest on their body. Cut off the feelers and an ant is lost.' });
   for (const s of [-1, 1]) b.add(ant.part, limb(G, [[s * 0.4, Y0 + 3.9, 9.8], [s * 0.9, Y0 + 5.6, 11.2], [s * 1.0, Y0 + 6.2, 12.4], [s * 1.9, Y0 + 5.4, 13.8], [s * 2.8, Y0 + 4.6, 14.8]], 0.14, 0.09, { seg: 16, radial: 5 }), body);
   const jaw = b.moving('mandibles', b.root, { at: [0, Y0 + 2.4, 9.9], label: 'Mandibles', info: 'The jaws: two toothed blades that open and close sideways. An ant uses them as hands: to carry food, eggs and larvae, to dig, to cut leaves and to fight. A carrying ant can lift 50 times its own weight in them.' });
-  for (const s of [-1, 1]) b.add(jaw.part, limb(G, [[s * 0.8, Y0 + 2.4, 9.9], [s * 1.0, Y0 + 2.3, 11.0], [s * 0.35, Y0 + 2.2, 11.8]], 0.3, 0.1, { seg: 8 }), b.std('#5a3a20', { rough: 0.4, coat: 0.4, name: 'mandible' }));
+  for (const s of [-1, 1]) b.add(jaw.part, limb(G, [[s * 0.8, Y0 + 2.4, 9.9], [s * 1.0, Y0 + 2.3, 11.0], [s * 0.35, Y0 + 2.2, 11.8]], 0.3, 0.1, { seg: 8 }), b.std('#5a3a20', { rough: 0.5, coat: 0.25, name: 'mandible' }));
 
   const th = b.part('thorax', b.root, { label: 'Thorax (mesosoma)', info: 'The middle part of the body, to which all six legs are joined. It is made of three fused segments with powerful leg muscles. Workers have no wings. The queens and males have wings and lose them after the mating flight.' });
   b.add(th, ell(G, 1.0, 1.0, 2.6, { amp: 0.03 }), body, { p: [0, Y0 + 2.9, 4.4] });
   const wn = b.part('waist', b.root, { label: 'Waist (petiole)', info: 'A narrow stalk with a lump, a node, which joins the thorax to the abdomen. It lets the abdomen swing up and round to spray or sting, and one node is the sign of an ant. Termites, which look like ants, have no waist.' });
-  b.add(wn, ell(G, 0.55, 0.8, 0.55), b.std('#3a2418', { rough: 0.4, coat: 0.5, name: 'ant_waist' }), { p: [0, Y0 + 3.2, 1.3] });
+  b.add(wn, ell(G, 0.55, 0.8, 0.55), b.std('#3a2418', { rough: 0.5, coat: 0.25, name: 'ant_waist' }), { p: [0, Y0 + 3.2, 1.3] });
   const gaster = b.part('gaster', b.root, { label: 'Gaster (abdomen)', info: 'The rounded rear of the body, with the digestive organs and the glands. A black garden ant can squirt a spray of formic acid, which she makes in a gland, at enemies. The social stomach stores food to feed other ants, which is why the gaster swells.' });
   b.add(gaster, ell(G, 1.7, 1.6, 2.5, { amp: 0.02 }), body, { p: [0, Y0 + 2.8, -1.7] });
 

@@ -15,7 +15,7 @@ export async function build(b) {
   const { G } = b;
   const root = b.root;
   const bone = b.std('#ece3cc', { rough: 0.62, coat: 0.15, name: 'bone' });
-  const lig = b.std('#efe9d8', { rough: 0.4, coat: 0.4, name: 'ligament' });
+  const lig = b.std('#efe9d8', { rough: 0.5, coat: 0.25, name: 'ligament' });
 
   const st = displayStand(b, { radius: 14, top: 4, z: -7 });
   b.add(st, G.cyl(0.9, 0.9, 30, 12), 'steel', { p: [0, 17, -7] });
@@ -65,7 +65,7 @@ export async function build(b) {
   const acl = b.part('acl', aclP.inner, { label: 'Anterior cruciate ligament', info: 'A strong cord in the middle of the knee that runs from the back of the femur to the front of the tibia. It stops the shin sliding forward, and is the ligament most often torn in football and skiing.' });
   b.add(acl, G.sweep([[1.4, K + 3.6, -1.6], [0.6, K + 1.5, 0], [-0.4, K - 0.9, 1.4]], 0.5, { seg: 8, radial: 8 }), lig);
   const pcl = b.part('pcl', pclP.inner, { label: 'Posterior cruciate ligament', info: 'Crosses behind the ACL and stops the shin sliding backward. The two cross like the letter X, which is why they are called cruciate, from the Latin for cross.' });
-  b.add(pcl, G.sweep([[-1.4, K + 3.6, 1.4], [-0.5, K + 1.5, 0], [0.5, K - 0.9, -1.6]], 0.55, { seg: 8, radial: 8 }), b.std('#e2dbc4', { rough: 0.4, coat: 0.4, name: 'ligament_b' }));
+  b.add(pcl, G.sweep([[-1.4, K + 3.6, 1.4], [-0.5, K + 1.5, 0], [0.5, K - 0.9, -1.6]], 0.55, { seg: 8, radial: 8 }), b.std('#e2dbc4', { rough: 0.5, coat: 0.25, name: 'ligament_b' }));
   const mcl = b.part('mcl', mclP.inner, { label: 'Medial collateral ligament', info: 'A broad band on the inner side that stops the knee bending inwards.' });
   b.add(mcl, G.at(G.rbox(1.4, 9, 0.5, 0.2, 1), {}), lig, { p: [-5.9, K - 1.2, 0.9] });
   const lcl = b.part('lcl', lclP.inner, { label: 'Lateral collateral ligament', info: 'A thin cord on the outer side that runs from the femur to the fibula and stops the knee bending outwards.' });

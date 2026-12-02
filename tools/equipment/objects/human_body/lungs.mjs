@@ -58,7 +58,7 @@ export async function build(b) {
       const c = mix(mix(PINK, tint, 0.5), GREY, Math.max(0, nz(x * 3 + seed, y * 3, z * 3)) * 0.35);
       return mix(c, [0.4, 0.2, 0.25], f * 0.8);
     });
-    b.add(parent, G.at(base, { s: [6.0, 12, 7.4] }), b.std('#ffffff', { rough: 0.5, coat: 0.35, double: true, name: 'lung' }));
+    b.add(parent, G.at(base, { s: [6.0, 12, 7.4] }), b.std('#ffffff', { rough: 0.5, coat: 0.25, double: true, name: 'lung' }));
     b.add(parent, G.at(G.profile(prof, { seg: 24, smooth: 2 }), { s: [5.4, 10.8, 6.6] }), b.std('#c97a80', { rough: 0.6, double: true, name: 'lung_inside' }));
   };
   const rl = b.part('right_lung', R.inner, { label: 'Right lung', info: 'Has three lobes, upper, middle and lower, divided by two grooves called fissures. It is a little larger than the left lung because the heart takes up room on the left.' });
@@ -109,7 +109,7 @@ export async function build(b) {
   }
   b.add(sacs, G.merge(sacGeos), b.std('#f2b7b2', { alpha: 0.7, rough: 0.25, coat: 0.5, double: true, name: 'alveolus' }));
   const caps = b.part('capillaries', alv.inner, { label: 'Capillaries', info: 'Very fine blood vessels wrapped around the air sacs. Their walls are one cell thick, so gases cross in a fraction of a second.' });
-  b.add(caps, G.merge(net), b.std('#b8262c', { rough: 0.4, name: 'capillary' }));
+  b.add(caps, G.merge(net), b.std('#b8262c', { rough: 0.5, name: 'capillary' }));
 
   // ---- animations ----
   const T = 4;

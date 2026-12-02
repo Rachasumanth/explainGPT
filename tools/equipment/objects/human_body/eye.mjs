@@ -26,7 +26,7 @@ export async function build(b) {
   const sclera = b.part('sclera', eye, { label: 'Sclera', info: 'The tough white outer coat. It holds the shape of the eye and the muscles pull on it to move the eye.' });
   // A sphere with a round opening in front, where the cornea sits
   const sph = G.at(G.profile(Array.from({ length: 40 }, (_, i) => { const t = 0.66 + (i / 39) * (Math.PI - 0.66); return [12 * Math.sin(t), 12 * Math.cos(t)]; }), { seg: 48 }), { r: FRONT });
-  b.add(sclera, sph, b.std('#ffffff', { rough: 0.4, coat: 0.5, double: true, name: 'sclera' }));
+  b.add(sclera, sph, b.std('#ffffff', { rough: 0.5, coat: 0.25, double: true, name: 'sclera' }));
 
   const cornea = b.part('cornea', eye, { label: 'Cornea', info: 'The clear window at the front. It does most of the bending of light, about two thirds of the focusing.' });
   const arc = Array.from({ length: 12 }, (_, i) => { const t = (i / 11) * 0.7; return [7.8 * Math.sin(t), 4.5 + 7.8 * Math.cos(t)]; });

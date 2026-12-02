@@ -53,11 +53,11 @@ export async function build(b) {
       lol.push(G.at(G.sphere(0.034, 7, 5), { p: [x + 0.03, Y + ry * 0.74, rz * 0.74] }));
     }
   });
-  b.add(atp, G.merge(lol), b.std('#f2d34a', { rough: 0.35, coat: 0.4, name: 'atp_synthase' }));
+  b.add(atp, G.merge(lol), b.std('#f2d34a', { rough: 0.5, coat: 0.25, name: 'atp_synthase' }));
 
   const dna = b.part('mitochondrial_dna', body.inner, { label: 'Mitochondrial DNA', info: 'A small ring of DNA with 37 genes, inherited only from the mother. It is left over from when mitochondria were free-living bacteria that moved into early cells about two billion years ago.' });
-  b.add(dna, G.at(G.torus(0.09, 0.012, 5, 18), { r: [0.5, 0.3, 0] }), b.std('#2a6fd0', { rough: 0.4, name: 'mtdna' }), { p: [-0.25, Y - 0.12, 0.1] });
-  b.add(dna, G.at(G.torus(0.07, 0.012, 5, 18), { r: [1.2, 0.2, 0] }), b.std('#2a6fd0', { rough: 0.4, name: 'mtdna' }), { p: [0.4, Y + 0.1, -0.1] });
+  b.add(dna, G.at(G.torus(0.09, 0.012, 5, 18), { r: [0.5, 0.3, 0] }), b.std('#2a6fd0', { rough: 0.5, name: 'mtdna' }), { p: [-0.25, Y - 0.12, 0.1] });
+  b.add(dna, G.at(G.torus(0.07, 0.012, 5, 18), { r: [1.2, 0.2, 0] }), b.std('#2a6fd0', { rough: 0.5, name: 'mtdna' }), { p: [0.4, Y + 0.1, -0.1] });
   const ribo = b.part('ribosomes', body.inner, { label: 'Ribosomes', info: 'Mitochondria make some of their own proteins with ribosomes that are smaller than the ones in the rest of the cell, like those of bacteria.' });
   const dots = [];
   for (let i = 0; i < 22; i++) dots.push(G.at(G.sphere(0.022, 5, 4), { p: [-0.9 + (i * 0.37) % 1.8, Y + Math.sin(i * 2.3) * 0.2, Math.cos(i * 1.7) * 0.2] }));

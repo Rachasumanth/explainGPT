@@ -38,7 +38,7 @@ export async function build(b) {
   const ch = b.moving('chelicerae', b.root, { at: [0, CY - 1.0, 9.8], label: 'Chelicerae and fangs', info: 'Two strong jaws in front of the mouth, each with a hollow fang that folds in like a pocket knife. The fang is hollow, and venom goes through it from a gland in the head. The spider bites, injects the venom to paralyse the prey, and the juices are drawn out. Garden spiders are no danger to people.' });
   for (const s of [-1, 1]) {
     b.add(ch.part, ell(G, 0.9, 1.1, 1.3), brown, { p: [s * 0.95, CY - 1.0, 10.4] });
-    b.add(ch.part, limb(G, [[s * 0.95, CY - 1.6, 11.2], [s * 0.85, CY - 3.2, 11.8], [s * 0.6, CY - 4.4, 11.4]], 0.4, 0.07, { seg: 8, radial: 6 }), b.std('#2a1a10', { rough: 0.3, coat: 0.7, name: 'fang' }));
+    b.add(ch.part, limb(G, [[s * 0.95, CY - 1.6, 11.2], [s * 0.85, CY - 3.2, 11.8], [s * 0.6, CY - 4.4, 11.4]], 0.4, 0.07, { seg: 8, radial: 6 }), b.std('#2a1a10', { rough: 0.5, coat: 0.25, name: 'fang' }));
   }
   const pp = b.part('pedipalps', b.root, { label: 'Pedipalps', info: 'A pair of short leg-like feelers by the mouth, used to hold food, to taste and to feel. In males the tips are swollen, like boxing gloves, and are used to pass sperm to the female. You can tell a male spider from a female by them.' });
   for (const s of [-1, 1]) b.add(pp, limb(G, [[s * 1.8, CY - 1.0, 9.6], [s * 3.0, CY - 1.4, 11.4], [s * 2.2, CY - 3.0, 12.6]], 0.34, 0.2, { seg: 8, radial: 6 }), legMat);
@@ -78,11 +78,11 @@ export async function build(b) {
   const vg = b.part('venom_glands', b.root, { label: 'Venom glands', info: 'Two glands in the front body, with a duct going down each fang. Venom is a mix of proteins that attack the nervous system of the prey. The spider can choose how much venom to use. A garden spider\'s venom is weak, and its bite is like a nettle sting to a person.' });
   for (const s of [-1, 1]) b.add(vg, ell(G, 0.8, 0.9, 2.2), b.std('#a8d070', { alpha: 0.75, rough: 0.2, coat: 0.5, name: 'venom' }), { p: [s * 1.5, CY + 0.2, 7.6] });
   const ss = b.part('sucking_stomach', b.root, { label: 'Sucking stomach', info: 'A strong muscular pump in the front body. Spiders cannot swallow solid food. They pour digestive juices into the prey, which dissolve it, then suck the liquid up through a tiny opening, and the pump drives it on to the gut, leaving the dry husk behind.' });
-  b.add(ss, ell(G, 0.9, 0.8, 1.5), b.std('#d8a850', { rough: 0.4, coat: 0.4, name: 'stomach' }), { p: [0, CY - 0.3, 3.4] });
+  b.add(ss, ell(G, 0.9, 0.8, 1.5), b.std('#d8a850', { rough: 0.5, coat: 0.25, name: 'stomach' }), { p: [0, CY - 0.3, 3.4] });
   const ht = b.part('heart', b.root, { label: 'Heart', info: 'A long tube along the back of the abdomen with openings in its sides, that pumps blue-green blood, haemolymph, to the legs, and the blood pressure moves the legs. The blue colour is from copper, haemocyanin, in the blood and not iron.' });
-  b.add(ht, limb(G, [[0, CY + 4.4, -2], [0, CY + 4.7, -6.5], [0, CY + 4.2, -11]], 0.6, 0.45, { seg: 12, radial: 8 }), b.std('#c06070', { rough: 0.4, coat: 0.3, name: 'heart' }));
+  b.add(ht, limb(G, [[0, CY + 4.4, -2], [0, CY + 4.7, -6.5], [0, CY + 4.2, -11]], 0.6, 0.45, { seg: 12, radial: 8 }), b.std('#c06070', { rough: 0.5, coat: 0.3, name: 'heart' }));
   const bl = b.part('book_lungs', b.root, { label: 'Book lungs', info: 'Two folded organs on the underside of the abdomen, each with about 15 thin plates like pages of a book. Air flows past the pages through a slit, and oxygen goes into the blood in the plates. Many spiders also have air tubes, like insects.' });
-  for (const s of [-1, 1]) b.add(bl, G.merge(Array.from({ length: 7 }, (_, i) => G.at(G.box(1.8, 1.6, 0.12), { p: [0, 0, -0.4 + i * 0.13] }))), b.std('#e0c0c0', { rough: 0.4, name: 'lamella' }), { p: [s * 1.7, CY - 2.8, -2.8] });
+  for (const s of [-1, 1]) b.add(bl, G.merge(Array.from({ length: 7 }, (_, i) => G.at(G.box(1.8, 1.6, 0.12), { p: [0, 0, -0.4 + i * 0.13] }))), b.std('#e0c0c0', { rough: 0.5, name: 'lamella' }), { p: [s * 1.7, CY - 2.8, -2.8] });
   const sg = b.part('silk_glands', b.root, { label: 'Silk glands', info: 'Several kinds of gland in the abdomen, each making a different silk, for example the sticky glue or the strong thread of the frame. Each has a duct that leads to its own nozzle on the spinnerets. Up to 600 metres of silk can be made from a spider\'s body in a day.' });
   b.add(sg, G.merge([[-1.8, -1.6], [1.8, -1.6], [-1.2, -4.6], [1.2, -4.6]].map(([x, y]) => ell(G, 0.9, 0.9, 2.4).translate(x, y, 0))), b.std('#f0e8c8', { alpha: 0.8, rough: 0.3, coat: 0.5, name: 'gland' }), { p: [0, CY + 0.8, -10.4] });
 

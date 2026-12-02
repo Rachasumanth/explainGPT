@@ -30,7 +30,7 @@ export async function build(b) {
   b.add(tray, G.rbox(150, 2, 30, 1, 2), b.std('#2f3540', { rough: 0.4, coat: 0.5, name: 'stand' }), { p: [0, 1, 0] });
   const mat = [b.std(REDC, { rough: 0.35, coat: 0.4, name: 'chrom_a' }), b.std(BLUEC, { rough: 0.35, coat: 0.4, name: 'chrom_b' })];
   const fibre = b.std('#f2e6a0', { rough: 0.5, name: 'spindle' });
-  const cen = b.std('#f09a2a', { rough: 0.4, coat: 0.3, name: 'centrosome' });
+  const cen = b.std('#f09a2a', { rough: 0.5, coat: 0.3, name: 'centrosome' });
   const rand = rng('mitosis');
   const stages = [
     ['interphase', 'Interphase', 'The cell grows and copies its DNA. The DNA is loose, as chromatin inside the nucleus, so the chromosomes cannot be seen yet. This is where the cell spends most of its life.'],
@@ -98,7 +98,7 @@ export async function build(b) {
 
   // A ring that marks the stage being talked about, hidden at rest
   const ring = b.moving('marker', root, { at: [X[0], Y - 8.4, 0], label: 'Stage marker', info: 'A ring that moves along the tray to the stage being described.' });
-  b.add(ring.part, G.torus(R + 2.6, 0.5, 8, 40), b.std('#ffd24a', { emissive: '#ffb400', rough: 0.4, name: 'marker' }), { p: [X[0], Y - 8.4, 0], r: [Math.PI / 2, 0, 0] });
+  b.add(ring.part, G.torus(R + 2.6, 0.5, 8, 40), b.std('#ffd24a', { emissive: '#ffb400', rough: 0.5, name: 'marker' }), { p: [X[0], Y - 8.4, 0], r: [Math.PI / 2, 0, 0] });
   b.place(ring.pivot, { p: [X[0], Y - 8.4, 0], s: 0.001 });
   const step = (i) => [X[i] - X[0], 0, 0];
   const S = 0.001;

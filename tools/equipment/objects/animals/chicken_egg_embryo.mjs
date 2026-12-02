@@ -30,7 +30,7 @@ export async function build(b) {
 
   const yc = [0, BASE + 2.6, 0];
   const yolk = b.part('yolk', root, { label: 'Yolk', info: 'The yellow part is the chick\'s food store: fat, protein, vitamins and minerals. The embryo sits on top of it and lives on it for the 21 days of incubation. The yolk that is left is drawn into the chick just before hatching.' });
-  b.add(yolk, G.blob(1.45, { ws: 24, hs: 16, amp: 0.02, squash: [1, 0.95, 1] }), b.std('#f2b01c', { rough: 0.3, coat: 0.4, name: 'yolk' }), { p: yc });
+  b.add(yolk, G.blob(1.45, { ws: 24, hs: 16, amp: 0.02, squash: [1, 0.95, 1] }), b.std('#f2b01c', { rough: 0.5, coat: 0.25, name: 'yolk' }), { p: yc });
 
   const chal = b.part('chalazae', root, { label: 'Chalazae', info: 'Two twisted white cords on either side of the yolk. They fix it to the ends of the shell like guy ropes so that the yolk, and the embryo on it, stay up as the egg is turned.' });
   for (const s of [-1, 1]) b.add(chal, G.sweep([[0, yc[1] + s * 1.35, 0], [0.18, yc[1] + s * 1.9, 0.1], [-0.15, yc[1] + s * 2.3, -0.1], [0.05, yc[1] + s * 2.6, 0]], 0.09, { seg: 12, radial: 5 }), b.std('#fbf8ee', { rough: 0.7, name: 'chalaza' }));
@@ -53,7 +53,7 @@ export async function build(b) {
   }
 
   const heart = b.moving('heart', root, { at: [ec[0] + 0.3, ec[1] - 0.15, ec[2] + 0.35], label: 'Heart', info: 'The heart starts beating at about 40 hours, long before it is finished. It is first a bent tube and then forms four chambers. At ten days it beats about 250 times a minute and pumps blood out into the vessels on the yolk.' });
-  b.add(heart.part, G.sphere(0.17, 10, 8), b.std('#c8283a', { emissive: '#6a0a14', rough: 0.4, name: 'heart' }), { p: [ec[0] + 0.3, ec[1] - 0.15, ec[2] + 0.35] });
+  b.add(heart.part, G.sphere(0.17, 10, 8), b.std('#c8283a', { emissive: '#6a0a14', rough: 0.5, name: 'heart' }), { p: [ec[0] + 0.3, ec[1] - 0.15, ec[2] + 0.35] });
 
   const ves = b.part('blood_vessels', root, { label: 'Blood vessels', info: 'A network of red vessels spreads over the yolk surface. They take dissolved food from the yolk to the embryo, and bring back waste. They are the first organ system to work.' });
   const vg = [];

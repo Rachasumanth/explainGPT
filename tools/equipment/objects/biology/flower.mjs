@@ -65,10 +65,10 @@ export async function build(b) {
   // Pistil
   const pi = b.part('pistil', root, { label: 'Pistil', info: 'The female part in the middle. A sticky tip, the stigma, catches pollen. A tube, the style, leads down to the ovary at the base, where the seeds will grow.' });
   b.add(pi, G.sweep([[0, FY + 0.4, 0], [0.1, FY + 2.2, 0], [0, FY + 4.4, 0]], 0.17, { seg: 8, radial: 8 }), b.std('#8fd070', { rough: 0.45, coat: 0.3, name: 'style' }));
-  b.add(pi, G.blob(0.5, { seed: 4, amp: 0.15, ws: 12, hs: 9, squash: [1.3, 0.8, 1.3] }), b.std('#e7d44a', { rough: 0.3, coat: 0.6, name: 'stigma' }), { p: [0, FY + 4.7, 0] });
+  b.add(pi, G.blob(0.5, { seed: 4, amp: 0.15, ws: 12, hs: 9, squash: [1.3, 0.8, 1.3] }), b.std('#e7d44a', { rough: 0.5, coat: 0.25, name: 'stigma' }), { p: [0, FY + 4.7, 0] });
   const ov = b.part('ovary', root, { label: 'Ovary', info: 'The swollen base of the pistil. It holds the ovules, each with an egg cell. After the egg is fertilised the ovule grows into a seed and the ovary into a fruit.' });
   b.add(ov, G.sphere(1.5, 20, 14), b.std('#8fd070', { alpha: 0.55, rough: 0.3, coat: 0.5, double: true, name: 'ovary' }), { p: [0, FY - 0.2, 0], s: [1, 1.1, 1] });
-  for (const [x, y, z] of [[0.45, 0.2, 0.2], [-0.5, 0.1, -0.1], [0.1, -0.5, 0.4], [-0.2, 0.6, -0.4], [0.3, -0.2, -0.6]]) b.add(ov, G.sphere(0.28, 8, 6), b.std('#f7efb4', { rough: 0.4, coat: 0.4, name: 'ovule' }), { p: [x, FY - 0.2 + y, z] });
+  for (const [x, y, z] of [[0.45, 0.2, 0.2], [-0.5, 0.1, -0.1], [0.1, -0.5, 0.4], [-0.2, 0.6, -0.4], [0.3, -0.2, -0.6]]) b.add(ov, G.sphere(0.28, 8, 6), b.std('#f7efb4', { rough: 0.5, coat: 0.25, name: 'ovule' }), { p: [x, FY - 0.2 + y, z] });
   const tube = pivotAt(b, pi, 'tube', [0, FY + 4.5, 0]);
   const pt = b.part('pollen_tube', tube.inner, { label: 'Pollen tube', info: 'A grain that lands on the stigma grows a long tube down through the style to an ovule. The male cells travel down it to fertilise the egg.' });
   b.add(pt, G.sweep([[0, FY + 4.6, 0.05], [0.07, FY + 2.4, 0.08], [0.02, FY + 0.6, 0.05], [0.1, FY - 0.3, 0.1]], 0.07, { seg: 14, radial: 6 }), b.std('#ff7a2a', { emissive: '#ff5a00', rough: 0.5, name: 'tube' }));

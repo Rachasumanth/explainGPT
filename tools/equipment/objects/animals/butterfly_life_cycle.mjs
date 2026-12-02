@@ -75,8 +75,8 @@ export async function build(b) {
   b.add(tw, G.cyl(0.14, 0.14, 4.2, 8).rotateZ(Math.PI / 2), b.std('#6d4526', { rough: 0.9, name: 'twig' }), { p: [px, Y + 0.14, pz] });
   b.add(tw, G.merge([-2.0, 2.0].map((x) => G.cyl(0.12, 0.14, Y - 1.2, 8).translate(x, 0, 0))), b.std('#6d4526', { rough: 0.9, name: 'twig' }), { p: [px, 1.2 + (Y - 1.2) / 2, pz] });
   const ch = b.moving('chrysalis', root, { at: [px, Y, pz], label: 'Chrysalis', info: 'The pupa: a jade-green case 2.7 centimetres long, with a row of gold dots. It hangs for 8 to 15 days. Inside, almost the whole caterpillar breaks down into a soup of cells which reform into the legs, wings, eyes and antennae of a butterfly. Just before it comes out the case turns clear and the orange wings show through.' });
-  b.add(ch.part, G.lathe([[0, -2.7], [0.28, -2.45], [0.62, -1.8], [0.72, -1.2], [0.6, -0.6], [0.35, -0.2], [0.1, -0.05], [0, 0]], 24, 0, Math.PI * 2), b.std('#8fd08a', { rough: 0.3, coat: 0.8, name: 'chrysalis' }), { p: [px, Y, pz] });
-  b.add(ch.part, G.merge(Array.from({ length: 9 }, (_, i) => G.sphere(0.07, 6, 4).translate(Math.cos((i * Math.PI * 2) / 9) * 0.6, -0.65, Math.sin((i * Math.PI * 2) / 9) * 0.6))), b.std('#e8c030', { metal: 1, rough: 0.25, name: 'gold' }), { p: [px, Y, pz] });
+  b.add(ch.part, G.lathe([[0, -2.7], [0.28, -2.45], [0.62, -1.8], [0.72, -1.2], [0.6, -0.6], [0.35, -0.2], [0.1, -0.05], [0, 0]], 24, 0, Math.PI * 2), b.std('#8fd08a', { rough: 0.5, coat: 0.25, name: 'chrysalis' }), { p: [px, Y, pz] });
+  b.add(ch.part, G.merge(Array.from({ length: 9 }, (_, i) => G.sphere(0.07, 6, 4).translate(Math.cos((i * Math.PI * 2) / 9) * 0.6, -0.65, Math.sin((i * Math.PI * 2) / 9) * 0.6))), b.std('#e8c030', { rough: 0.5, name: 'gold' }), { p: [px, Y, pz] });
   b.add(ch.part, G.torus(0.62, 0.04, 5, 24), b.std('#1b1c1f', { rough: 0.5, name: 'band' }), { p: [px, Y - 0.5, pz], r: [Math.PI / 2, 0, 0] });
   b.add(ch.part, G.cone(0.1, 0.25, 6), b.std('#c8c0a0', { rough: 0.8, name: 'silk' }), { p: [px, Y + 0.08, pz], r: [Math.PI, 0, 0] });
 

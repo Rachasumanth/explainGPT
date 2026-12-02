@@ -37,7 +37,7 @@ export async function build(b) {
     sp.push(G.sweep([base, tip], 3.2, { seg: 2, radial: 6 }));
     sp.push(G.at(G.blob(8.5, { seed: i, amp: 0.1, ws: 8, hs: 6, squash: [1, 1, 1] }), { p: [x * (R + 30), VY + y * (R + 30), z * (R + 30)] }));
   }
-  b.add(spikes, G.merge(sp), b.std('#c8452e', { rough: 0.45, coat: 0.4, name: 'spike' }));
+  b.add(spikes, G.merge(sp), b.std('#c8452e', { rough: 0.45, coat: 0.25, name: 'spike' }));
 
   const mem = b.part('membrane_proteins', virus.inner, { label: 'Membrane and envelope proteins', info: 'Smaller proteins set in the envelope. They hold the shape of the virus and help it assemble inside a host cell.' });
   const mp = [];
@@ -52,7 +52,7 @@ export async function build(b) {
   const rna = b.part('rna_genome', rnaP.inner, { label: 'RNA genome', info: 'A single strand of RNA, about 30,000 letters long, one of the longest of any RNA virus. It is the set of instructions the virus needs to make copies of itself.' });
   const rand = rng('rna');
   const coil = Array.from({ length: 90 }, (_, i) => { const t = i / 89; const a = t * Math.PI * 14; const r = 21 * Math.sin(t * Math.PI) ** 0.5; return [Math.cos(a) * r * Math.cos(t * 9), VY + (t - 0.5) * 44 + Math.sin(a * 2) * 4, Math.sin(a) * r * Math.cos(t * 9) + (rand() - 0.5) * 2]; });
-  b.add(rna, G.sweep(coil, 2.2, { seg: 200, radial: 6 }), b.std('#2f7fc4', { rough: 0.4, coat: 0.3, name: 'rna' }));
+  b.add(rna, G.sweep(coil, 2.2, { seg: 200, radial: 6 }), b.std('#2f7fc4', { rough: 0.5, coat: 0.3, name: 'rna' }));
   const nc = b.part('nucleocapsid', rnaP.inner, { label: 'Nucleocapsid', info: 'Many copies of one protein that coat the RNA like beads on a string. They protect the genome and pack it into the small space inside.' });
   const beads = [];
   for (let i = 3; i < 87; i += 2) { const p = coil[i]; beads.push(G.at(G.sphere(4.2, 7, 5), { p })); }
@@ -61,7 +61,7 @@ export async function build(b) {
   // Host cell surface under the virus, with receptors that the spikes fit
   const host = b.part('host_cell_membrane', root, { label: 'Host cell membrane', info: 'The surface of a lung cell. It is a double layer of fat with proteins set in it, and some of these proteins are the doorways the virus uses.' });
   const slab = G.rbox(280, 28, 200, 6, 3);
-  b.add(host, slab, b.std('#f2b79a', { rough: 0.35, coat: 0.5, name: 'host' }), { p: [0, 14, 0] });
+  b.add(host, slab, b.std('#f2b79a', { rough: 0.5, coat: 0.25, name: 'host' }), { p: [0, 14, 0] });
   const heads = [];
   for (let i = 0; i < 26; i++) heads.push(G.at(G.sphere(5.5, 8, 6), { p: [-110 + (i * 53) % 220, 28 + (i % 3) * 1.5, -75 + (i * 37) % 150], s: [1, 0.55, 1] }));
   b.add(host, G.merge(heads), b.std('#f0cf9a', { rough: 0.5, name: 'lipid' }));

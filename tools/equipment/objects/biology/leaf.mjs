@@ -24,7 +24,7 @@ export async function build(b) {
   const blade = b.part('blade', tilt, { label: 'Blade', info: 'The flat part of the leaf. It is thin and wide to catch as much light as possible, and its top face is waxy to keep water in.' });
   const bg = bladeGeo(G, 13.5, 7.6, 0.22, { belly: 0.45 });
   G.paint(bg, (x, y, z) => mix([0.2, 0.52, 0.2], [0.14, 0.4, 0.17], 0.5 + 0.5 * nz(x * 0.4, y * 2, z * 0.4)));
-  b.add(blade, bg, b.std('#ffffff', { rough: 0.45, coat: 0.5, double: true, name: 'blade' }), { p: [0, 0, 2.6] });
+  b.add(blade, bg, b.std('#ffffff', { rough: 0.45, coat: 0.25, double: true, name: 'blade' }), { p: [0, 0, 2.6] });
   const veins = b.part('veins', tilt, { label: 'Veins', info: 'The leaf\'s pipes. They bring water and minerals in from the stem and carry the sugar the leaf makes out to the rest of the plant. They also hold the blade flat.' });
   b.add(veins, veinsGeo(G, 13.5, 7.6, 0.22, 8), b.std('#8fcf78', { rough: 0.45, coat: 0.3, name: 'vein' }), { p: [0, 0, 2.6] });
   const pet = b.part('petiole', tilt, { label: 'Stalk (petiole)', info: 'The stalk that joins the blade to the stem. It turns the leaf towards the light and holds it away from the shade of the branch.' });
@@ -59,7 +59,7 @@ export async function build(b) {
   const stoma = b.part('stoma', root, { label: 'Stoma and guard cells', info: 'A pore in the lower skin with a guard cell on each side. When they fill with water they bow apart and the pore opens to let carbon dioxide in. When the plant is short of water they go slack and shut it.' });
   const guards = [-1, 1].map((s) => {
     const gp = pivotAt(b, stoma, s < 0 ? 'guard_left' : 'guard_right', [SXc + s * 0.35, Y0 + 0.4, 0]);
-    b.add(gp.inner, G.blob(0.5, { seed: 3, amp: 0.05, ws: 12, hs: 10, squash: [0.8, 0.85, 2.6] }), b.std('#3f9a4a', { rough: 0.35, coat: 0.4, name: 'guard' }), { p: [SXc + s * 0.62, Y0 + 0.4, 0] });
+    b.add(gp.inner, G.blob(0.5, { seed: 3, amp: 0.05, ws: 12, hs: 10, squash: [0.8, 0.85, 2.6] }), b.std('#3f9a4a', { rough: 0.5, coat: 0.25, name: 'guard' }), { p: [SXc + s * 0.62, Y0 + 0.4, 0] });
     return gp;
   });
 
@@ -69,7 +69,7 @@ export async function build(b) {
   b.add(vb, G.at(G.torus(1.35, 0.2, 6, 24), { r: [0, 0, 0], p: [VX, Y0 + 4.5, 0] }), b.std('#4a8a3a', { rough: 0.5, name: 'sheath' }));
   b.add(vb, G.at(G.sphere(1.3, 18, 12), { p: [VX, Y0 + 4.5, 0], s: [1, 1, 0.9] }), b.std('#d6efc4', { alpha: 0.35, rough: 0.2, double: true, name: 'bundle' }));
   b.add(vb, G.merge([[-0.55, 0.55], [0, 0.65], [0.55, 0.55]].map(([x, y], i) => G.at(G.cyl(0.32 - i * 0.03, 0.32 - i * 0.03, 4.4, 10), { r: [Math.PI / 2, 0, 0], p: [VX + x, Y0 + 4.5 + y, 0] }))), b.std('#4a8fd6', { alpha: 0.85, rough: 0.3, name: 'xylem' }), { });
-  b.add(vb, G.merge([[-0.5, -0.5], [0.2, -0.55], [0.7, -0.4]].map(([x, y]) => G.at(G.cyl(0.22, 0.22, 4.4, 10), { r: [Math.PI / 2, 0, 0], p: [VX + x, Y0 + 4.5 + y, 0] }))), b.std('#f0a63a', { rough: 0.3, name: 'phloem' }));
+  b.add(vb, G.merge([[-0.5, -0.5], [0.2, -0.55], [0.7, -0.4]].map(([x, y]) => G.at(G.cyl(0.22, 0.22, 4.4, 10), { r: [Math.PI / 2, 0, 0], p: [VX + x, Y0 + 4.5 + y, 0] }))), b.std('#f0a63a', { rough: 0.5, name: 'phloem' }));
 
   const O = [0, 0, 0];
   b.clip('open_stoma', [

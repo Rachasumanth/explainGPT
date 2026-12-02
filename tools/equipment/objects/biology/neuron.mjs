@@ -35,7 +35,7 @@ export async function build(b) {
   b.add(nuc, G.sphere(1.9, 10, 8), b.std('#3b1a50', { rough: 0.6, name: 'nucleolus' }), { p: [SX - 1.5, Y + 1, 3.6] });
 
   const dend = b.part('dendrites', root, { label: 'Dendrites', info: 'Branching fibres that look like the roots of a tree. They collect signals from thousands of other neurons, each through its own synapse.' });
-  const dm = b.std('#c585d8', { rough: 0.4, coat: 0.4, name: 'dendrite' });
+  const dm = b.std('#c585d8', { rough: 0.5, coat: 0.25, name: 'dendrite' });
   [[-1, 0.5, 0.2], [-0.6, 1, -0.3], [-0.7, -0.9, 0.3], [-0.2, 1, 0.6], [-0.3, -1, -0.5], [-1, -0.1, -0.6]].forEach((d, i) => {
     const n = Math.hypot(...d);
     const dir = d.map((v) => v / n);
@@ -45,8 +45,8 @@ export async function build(b) {
   const AX0 = SX + 15;
   const axon = b.part('axon', root, { label: 'Axon', info: 'A single long fibre that carries the signal away from the cell body. In a human, the axon of a motor neuron can be more than a metre long, reaching from the spine to the foot.' });
   const axPts = [[AX0 - 3, Y, 0], [AX0 + 10, Y + 1.4, 0], [AX0 + 30, Y - 1.2, 0], [AX0 + 52, Y + 1, 0], [AX0 + 72, Y, 0]];
-  b.add(axon, G.sweep(axPts, (t) => 2.4 - 0.9 * t, { seg: 40, radial: 10 }), b.std('#e8c2f2', { rough: 0.35, coat: 0.4, name: 'axon' }));
-  b.add(axon, G.cone(4, 8, 14), b.std('#d6a0e6', { rough: 0.4, name: 'hillock' }), { p: [SX + 16.5, Y, 0], r: [0, 0, Math.PI / 2], s: [1, 1, 1] });
+  b.add(axon, G.sweep(axPts, (t) => 2.4 - 0.9 * t, { seg: 40, radial: 10 }), b.std('#e8c2f2', { rough: 0.5, coat: 0.25, name: 'axon' }));
+  b.add(axon, G.cone(4, 8, 14), b.std('#d6a0e6', { rough: 0.5, name: 'hillock' }), { p: [SX + 16.5, Y, 0], r: [0, 0, Math.PI / 2], s: [1, 1, 1] });
 
   const my = b.part('myelin_sheath', root, { label: 'Myelin sheath', info: 'A fatty wrapping made by other cells, wound round the axon like tape. It insulates the fibre, so the signal jumps along it ten times faster than it could on a bare axon. In multiple sclerosis the body attacks its own myelin.' });
   const sheath = [];
@@ -54,15 +54,15 @@ export async function build(b) {
   const segs = [];
   for (let i = 0; i < 5; i++) segs.push(AX0 + 6 + i * 14.6);
   segs.forEach((x, i) => sheath.push(G.at(G.profile(capsule(4.6 - i * 0.18, 4.8), { seg: 22 }), { p: [x, curveY(x), 0], r: [0, 0, Math.PI / 2] })));
-  b.add(my, G.merge(sheath), b.std('#f7f3d8', { rough: 0.3, coat: 0.5, name: 'myelin' }));
+  b.add(my, G.merge(sheath), b.std('#f7f3d8', { rough: 0.5, coat: 0.25, name: 'myelin' }));
   const nodes = b.part('nodes_of_ranvier', root, { label: 'Nodes of Ranvier', info: 'The short bare gaps between the myelin sections. The nerve impulse is renewed at each node and seems to leap from one to the next, which is called saltatory conduction.' });
   const ng = [];
   for (let i = 0; i < 4; i++) ng.push(G.at(G.torus(2.1, 0.45, 6, 16), { p: [segs[i] + 7.3, curveY(segs[i] + 7.3), 0], r: [0, Math.PI / 2, 0] }));
-  b.add(nodes, G.merge(ng), b.std('#e8a43c', { rough: 0.4, name: 'node' }));
+  b.add(nodes, G.merge(ng), b.std('#e8a43c', { rough: 0.5, name: 'node' }));
 
   const TX = AX0 + 72;
   const term = b.part('axon_terminals', root, { label: 'Axon terminals', info: 'The end of the axon splits into small branches that each finish in a swollen bulb. The bulbs hold bags of chemical messengers, the neurotransmitters.' });
-  const tm = b.std('#d68ae6', { rough: 0.35, coat: 0.4, name: 'terminal' });
+  const tm = b.std('#d68ae6', { rough: 0.5, coat: 0.25, name: 'terminal' });
   for (const [dy, dz] of [[6, 0], [-6, 0], [0, 5], [0, -5]]) {
     b.add(term, G.sweep([[TX, Y, 0], [TX + 5, Y + dy * 0.6, dz * 0.6], [TX + 9, Y + dy, dz]], 1.0, { seg: 8, radial: 8 }), tm);
     b.add(term, G.sphere(2.6, 12, 9), tm, { p: [TX + 11, Y + dy, dz] });
@@ -77,12 +77,12 @@ export async function build(b) {
   b.add(syn, G.merge(ves), b.std('#f2c04a', { alpha: 0.85, rough: 0.3, coat: 0.5, name: 'vesicle' }));
   const rec = [];
   for (const dy of [-5, -2.5, 0, 2.5, 5]) rec.push(G.at(G.sphere(0.9, 7, 5), { p: [SYN[0] + 7.6, Y + dy, (dy * 7) % 3] }));
-  b.add(syn, G.merge(rec), b.std('#2f8fc4', { rough: 0.4, name: 'receptor' }));
+  b.add(syn, G.merge(rec), b.std('#2f8fc4', { rough: 0.5, name: 'receptor' }));
   const nt = pivotAt(b, root, 'messengers', [SYN[0] + 5, Y, 0]);
   const part = b.part('neurotransmitters', nt.inner, { label: 'Neurotransmitters', info: 'The chemical messengers. They cross the gap in a thousandth of a second and then are broken down or taken back up, so each signal is short and sharp.' });
   const dots = [];
   for (let i = 0; i < 14; i++) dots.push(G.at(G.sphere(0.5, 6, 5), { p: [SYN[0] + 4.5 + (i % 3) * 0.9, Y + Math.sin(i * 1.9) * 5, Math.cos(i * 2.3) * 3.5] }));
-  b.add(part, G.merge(dots), b.std('#ffd24a', { emissive: '#ffb400', rough: 0.4, name: 'transmitter' }));
+  b.add(part, G.merge(dots), b.std('#ffd24a', { emissive: '#ffb400', rough: 0.5, name: 'transmitter' }));
   b.place(nt.pivot, { p: [SYN[0] + 5, Y, 0], s: 0.001 });
 
   const O = [0, 0, 0];

@@ -33,8 +33,8 @@ export async function build(b) {
   const outline = (kind) => {
     if (kind === 'and') { const pts = [[-25, -18], [7, -18]]; for (let i = 1; i < 12; i++) { const a = -Math.PI / 2 + (i / 12) * Math.PI; pts.push([7 + Math.cos(a) * 18, Math.sin(a) * 18]); } pts.push([7, 18], [-25, 18]); return pts; }
     if (kind === 'or') {
-      const top = Array.from({ length: 13 }, (_, i) => { const t = i / 12; return [-22 + 47 * t, 18 * (1 - Math.pow(t, 2.4))]; });
-      const back = Array.from({ length: 9 }, (_, i) => { const t = (i + 1) / 10; return [-22 + 7 * Math.sin(t * Math.PI), -18 + 36 * t]; });
+      const top = Array.from({ length: 13 }, (_, i) => { const t = i / 12; return [-22 + 47 * t, 18 * (1 - Math.pow(t, 1.7))]; });
+      const back = Array.from({ length: 9 }, (_, i) => { const t = (i + 1) / 10; return [-22 + 10 * Math.sin(t * Math.PI), -18 + 36 * t]; });
       return [...top, ...top.slice(0, -1).reverse().map(([x, y]) => [x, -y]), ...back];
     }
     return [[-18, -16], [-18, 16], [16, 0]];
@@ -43,8 +43,9 @@ export async function build(b) {
   for (const [kind, z, label, info] of gates) {
     const gp = b.part(`${kind}_gate`, b.root, { label, info });
     const shape = outline(kind);
-    b.add(gp, G.extrudeB(shape, 3, { bevel: 0.8 }), b.std('#b8b49c', { rough: 0.5, coat: 0.3, name: 'gate_symbol' }), { p: [0, TOP + 1.6, z], r: [Math.PI / 2, 0, 0] });
-    if (kind === 'not') b.add(gp, G.torus(3, 0.8, 8, 20), b.std('#b8b49c', { rough: 0.5, coat: 0.3, name: 'gate_symbol' }), { p: [19.6, TOP + 1.6, z], r: [Math.PI / 2, 0, 0] });
+    const gm = b.std({ and: '#d6a03a', or: '#3f9c98', not: '#c25a52' }[kind], { rough: 0.55, name: `gate_${kind}` });
+    b.add(gp, G.extrudeB(shape, 3, { bevel: 0.8 }), gm, { p: [0, TOP + 1.6, z], r: [Math.PI / 2, 0, 0] });
+    if (kind === 'not') b.add(gp, G.torus(3, 0.8, 8, 20), gm, { p: [19.6, TOP + 1.6, z], r: [Math.PI / 2, 0, 0] });
     b.add(gp, G.text(kind.toUpperCase(), { size: 9, depth: 0.3, weight: 1.2 }), b.std('#d8d8d0', { rough: 0.6, name: 'silk' }), { p: [-8, TOP + 0.4, z + 31], r: flat });
   }
 
@@ -53,6 +54,8 @@ export async function build(b) {
   b.add(tr, G.merge([run([[-118, 40], [-60, 40]], 0.9), run([[-60, -57], [-60, 40]], 0.9), run([[-60, -57], [-25, -57]], 0.9), run([[-60, 8], [-23, 8]], 0.9)]), silver);
   b.add(tr, G.merge([run([[25, -65], [100, -65]], 0.3), run([[25, 0], [100, 0]], 0.3), run([[23, 65], [100, 65]], 0.3)]), b.std('#d8b050', { rough: 0.35, metal: 0.8, name: 'trace_out' }));
 
+  const dots = b.part('junction_dots', b.root, { label: 'Junction dots', info: 'A dot where two wires meet means they are joined and carry the same signal. Where wires cross with no dot they are not joined. Here input A is split to three gates and input B to two.' });
+  b.add(dots, G.merge([[-75, -40], [-75, -8], [-60, 8], [-60, -57]].map(([x, z]) => G.cyl(2.8, 2.8, 1.2, 14).translate(x, TOP + 1.3, z))), b.std('#f2f0e6', { rough: 0.35, metal: 0.6, name: 'junction' }));
   const leds = [];
   for (const [kind, z] of [['and', -65], ['or', 0], ['not', 65]]) {
     const hs = b.part(`${kind}_lamp`, b.root, { label: `${kind.toUpperCase()} lamp`, info: 'The lamp that shows the output of the gate: lit for 1 and dark for 0. It is an LED with a resistor in series, which is on when the output is high.' });

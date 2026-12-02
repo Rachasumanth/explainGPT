@@ -11,33 +11,33 @@ export const meta = {
 
 const L = 250;
 const CY = 66;
-const env = envelope([[0, 0], [0.01, 0.2], [0.07, 0.22], [0.1, 0.34], [0.15, 0.6], [0.24, 0.84], [0.38, 1.0], [0.5, 0.95], [0.64, 0.72], [0.78, 0.4], [0.9, 0.2], [1, 0.1]]);
+const env = envelope([[0, 0], [0.01, 0.22], [0.09, 0.26], [0.13, 0.5], [0.17, 0.76], [0.24, 0.9], [0.38, 1.0], [0.5, 0.95], [0.64, 0.72], [0.78, 0.4], [0.9, 0.2], [1, 0.1]]);
 const X = (t) => L / 2 - L * t;
 
 export async function build(b) {
   const { G } = b;
   displayStand(b, { radius: 80, top: CY - 19, x: -10, color: '#2f3540', label: 'Stand', info: 'A base and a post that hold the dolphin up. A dolphin is held up by the sea, and has a thick layer of blubber that floats it.' });
-  const skinM = b.std('#ffffff', { rough: 0.25, coat: 0.7, double: true, name: 'dolphin_skin' });
-  const greyM = b.std('#6a7480', { rough: 0.3, coat: 0.6, double: true, name: 'dolphin_fin' });
+  const skinM = b.std('#ffffff', { rough: 0.62, double: true, name: 'dolphin_skin' });
+  const greyM = b.std('#5d6872', { rough: 0.7, double: true, name: 'dolphin_fin' });
 
   const skin = b.part('skin', b.root, { label: 'Skin', info: 'Smooth, rubbery skin with no hair, that is shed and replaced every two hours, so that no algae or barnacles can stick and the skin stays smooth. Dark grey on the back and pale below, as for a shark, so that the dolphin is hard to see from above and from below. A dolphin has no sweat glands and a skin with a thin outer layer, which is why it dries and cracks out of the water.' });
-  b.add(skin, streamBody(G, { L, cy: CY, env, hh: 20, hw: 15, belly: 0.9, ns: 72, nr: 28, paint: (x, y, z, t, u) => mixc([0.82, 0.82, 0.8], mixc([0.46, 0.5, 0.56], [0.36, 0.4, 0.46], smooth(0.3, 1, u)), smooth(-0.3, 0.05, u)) }), skinM);
+  b.add(skin, streamBody(G, { L, cy: CY, env, hh: 23, hw: 17, belly: 0.92, ns: 72, nr: 28, paint: (x, y, z, t, u) => { const v = (y - CY) / 23; return mixc([0.9, 0.86, 0.83], mixc([0.4, 0.44, 0.5], [0.26, 0.3, 0.36], smooth(0.1, 0.8, v)), smooth(-0.3, -0.05, v + 0.12 * Math.sin(t * 9))); } }), skinM);
 
   const blub = b.part('blubber', b.root, { label: 'Blubber', info: 'A layer of fat, as much as 5 cm thick, under the skin, which can be 30 percent of the weight of the dolphin. It keeps the body at 36 degrees Celsius in cold water, stores energy and floats the animal. It is also what keeps it streamlined.' });
-  b.add(blub, streamBody(G, { L: L * 0.97, cy: CY, env: (t) => env(t) * 0.88, hh: 20, hw: 15, belly: 0.9, ns: 48, nr: 20 }), b.std('#e8d078', { rough: 0.5, coat: 0.3, double: true, name: 'blubber' }));
+  b.add(blub, streamBody(G, { L: L * 0.9, cy: CY, env: (t) => env(t) * 0.72, hh: 20, hw: 15, belly: 0.9, ns: 48, nr: 20 }), b.std('#cfc8c0', { rough: 0.6, double: true, name: 'blubber' }));
 
   const melon = b.part('melon', b.root, { label: 'Melon', info: 'The round bulge of the forehead, a lump of special oily fat. It works as an acoustic lens, which focuses the clicks made deeper in the nose into a narrow beam in front of the dolphin, like a torch lens. Its shape can be changed to steer the beam.' });
-  b.add(melon, ell(G, 12, 7.5, 8.5), b.std('#7a848e', { rough: 0.35, coat: 0.5, name: 'melon' }), { p: [X(0.1), CY + 3.2, 0] });
+  b.add(melon, ell(G, 9, 6.5, 9), b.std('#4a545e', { rough: 0.8, name: 'melon' }), { p: [X(0.125), CY + 7.2, 0] });
   const bl = b.part('blowhole', b.root, { label: 'Blowhole', info: 'The nose, moved to the top of the head, so that the dolphin can breathe by lifting only a small part of its head out of the water. A muscular flap closes it under water. A dolphin takes about a third of the air in the lungs with each breath, in a fifth of a second, a lot more than we do, and it breathes only when it chooses to, because it is a conscious breather.' });
-  b.add(bl, G.at(G.torus(2.8, 0.55, 6, 20, Math.PI), { r: [-Math.PI / 2, 0, Math.PI / 2], p: [0, 0, 0] }), b.std('#1c2028', { rough: 0.5, name: 'blowhole' }), { p: [X(0.2), CY + 17.2, 0] });
+  b.add(bl, G.at(G.torus(2.8, 0.55, 6, 20, Math.PI), { r: [-Math.PI / 2, 0, Math.PI / 2], p: [0, 0, 0] }), b.std('#1c2028', { rough: 0.5, name: 'blowhole' }), { p: [X(0.24), CY + 20.2, 0] });
   const ey = b.part('eyes', b.root, { label: 'Eyes', info: 'Small dark eyes at the side of the head, which see well above and below water, since the lens is almost round and the pupil closes to a slit in the bright air. The dolphin can look forward and back with each eye and sees over a wide angle. It weeps an oily fluid, which keeps the eye wet and clean.' });
-  for (const s of [-1, 1]) b.add(ey, G.sphere(2.3, 14, 10), b.std('#14181c', { rough: 0.1, coat: 1, name: 'eye' }), { p: [X(0.175), CY + 3.5, s * 9.2] });
+  for (const s of [-1, 1]) b.add(ey, G.sphere(2.3, 14, 10), b.std('#14181c', { rough: 0.35, coat: 0.5, name: 'eye' }), { p: [X(0.21), CY + 2.5, s * 13.4] });
 
   const jaw = b.moving('lower_jaw', b.root, { at: [X(0.2), CY - 4.5, 0], label: 'Beak and teeth', info: 'The long narrow jaws, the rostrum, with 80 to 100 cone-shaped teeth, which are all alike. They are not for chewing: they grip a slippery fish, which is swallowed whole and head first. A dolphin\'s teeth do not get replaced. The tongue is thick, and the mouth always seems to smile because of the line of the jaw.' });
   const tg = [];
   for (let i = 0; i < 20; i++) for (const s of [-1, 1]) tg.push(G.cone(0.5, 2.2, 6).translate(X(0.03 + i * 0.0065), CY - 5.8 + 2.2 * i * 0.0, s * 2.2));
-  b.add(jaw.part, G.merge(tg), b.std('#f2ecd8', { rough: 0.3, coat: 0.5, name: 'tooth' }), { p: [0, 0, 0] });
-  b.add(jaw.part, limb(G, [[X(0.045), CY - 5.2, 0], [X(0.12), CY - 6.4, 0], [X(0.2), CY - 7.2, 0]], 2.4, 5.6, { seg: 10, radial: 12 }), b.std('#9aa2aa', { rough: 0.3, coat: 0.6, name: 'jaw' }));
+  b.add(jaw.part, G.merge(tg), b.std('#f2ecd8', { rough: 0.55, name: 'tooth' }), { p: [0, 0, 0] });
+  b.add(jaw.part, limb(G, [[X(0.045), CY - 5.2, 0], [X(0.12), CY - 6.4, 0], [X(0.2), CY - 7.2, 0]], 2.4, 5.6, { seg: 10, radial: 12 }), b.std('#cfc8c0', { rough: 0.62, name: 'jaw' }));
 
   const dor = b.part('dorsal_fin', b.root, { label: 'Dorsal fin', info: 'A curved fin of tough fibre, with no bone. It acts like a keel and keeps the dolphin upright. It is also a heat exchanger, with arteries and veins close together, which cools the blood in warm water. The fin of each dolphin has its own marks and nicks, which scientists use to tell them apart.' });
   b.add(dor, G.at(fin(G, [[14, 0], [-1, 24], [-10, 25.5], [-3, 10], [-22, 0]], 2.2), { p: [X(0.46), CY + 18, 0] }), greyM);
@@ -51,7 +51,7 @@ export async function build(b) {
   }
   const cx = X(0.93);
   const fluke = b.moving('flukes', b.root, { at: [cx, CY, 0], label: 'Tail flukes', info: 'The two lobes of the tail, flat and wide, drawn out sideways, with no bones in them, but only tough fibres. A dolphin\'s tail moves up and down, not from side to side as a fish\'s does, since the backbone of a mammal bends up and down, like a galloping horse. This stroke is the engine, and can drive the dolphin at 30 km/h.' });
-  b.add(fluke.part, G.at(fin(G, [[4, 0], [-10, 38], [-18, 36], [-12, 4], [-14, 0], [-12, -4], [-18, -36], [-10, -38]], 2.0), { p: [cx, CY, 0], r: [Math.PI / 2, 0, 0] }), greyM);
+  b.add(fluke.part, G.at(fin(G, [[6, 0], [-8, 22], [-24, 44], [-30, 40], [-20, 12], [-20, 0], [-20, -12], [-30, -40], [-24, -44], [-8, -22]], 4.5), { p: [cx, CY, 0], r: [Math.PI / 2, 0, 0] }), greyM);
   b.add(fluke.part, limb(G, [[cx + 12, CY, 0], [cx, CY, 0], [cx - 4, CY, 0]], 3.6, 3.4), skinM);
 
   // Echolocation clicks drawn as rings in front of the melon
@@ -64,15 +64,15 @@ export async function build(b) {
   const vs = [];
   for (let i = 0; i < 30; i++) { const t = 0.2 + i * 0.0245; const e = Math.max(env(t), 0.2); vs.push(G.cyl(3.0 * e, 3.0 * e, 4.8, 8).rotateZ(Math.PI / 2).translate(X(t), CY + 4.0 * e, 0)); if (t > 0.5) vs.push(G.cone(0.6, 8 * e, 4).translate(X(t), CY + 4 * e + 5 * e + 2, 0)); }
   for (let i = 0; i < 10; i++) { const t = 0.27 + i * 0.022; const e = env(t); for (const s of [-1, 1]) vs.push(G.tube([[X(t), CY + 6 * e, s * 2], [X(t), CY + 1 * e, s * 12 * e], [X(t), CY - 13 * e, s * 7 * e]], 0.7, 12, 4)); }
-  vs.push(G.at(G.rbox(22, 12, 14, 3), { p: [X(0.1) - 4, CY + 3, 0] }));
+  vs.push(G.at(G.rbox(18, 9, 12, 3), { p: [X(0.17), CY + 1, 0] }));
   vs.push(limb(G, [[X(0.045), CY - 1.2, 0], [X(0.09), CY - 1.6, 0], [X(0.14), CY - 1.8, 0]], 1.2, 2.2));
-  b.add(sk, G.merge(vs), b.std('#d6cbb0', { rough: 0.6, coat: 0.15, name: 'bone' }));
+  b.add(sk, G.merge(vs), b.std('#d6cbb0', { rough: 0.7, name: 'bone' }));
   const lu = b.part('lungs', b.root, { label: 'Lungs', info: 'Two lungs, short and stiff, with strong walls and very elastic air sacs, so that they can empty almost completely at each breath. Deep dives squeeze the lungs flat, which keeps nitrogen from entering the blood and causing the bends. A dolphin can hold its breath for 10 minutes and dive to 300 m.' });
-  b.add(lu, G.merge([1, -1].map((s) => ell(G, 22, 8, 7).translate(X(0.34), CY + 2, s * 7))), b.std('#e69aa0', { rough: 0.4, coat: 0.4, name: 'lung' }));
+  b.add(lu, G.merge([1, -1].map((s) => ell(G, 22, 8, 7).translate(X(0.34), CY + 2, s * 7))), b.std('#e69aa0', { rough: 0.6, name: 'lung' }));
   const ht = b.part('heart', b.root, { label: 'Heart', info: 'A four-chambered heart, like ours, but proportionally bigger and with strong walls, at about 100 beats a minute at rest. When diving, the heart slows to 30 beats and blood is kept for the brain and the heart, and the muscle stores oxygen on a protein, myoglobin, which makes it dark.' });
-  b.add(ht, ell(G, 6, 7, 5), b.std('#c8202a', { rough: 0.4, coat: 0.5, name: 'heart' }), { p: [X(0.3), CY - 7, 0] });
+  b.add(ht, ell(G, 6, 7, 5), b.std('#c8202a', { rough: 0.6, name: 'heart' }), { p: [X(0.3), CY - 7, 0] });
   const st = b.part('stomachs', b.root, { label: 'Stomach chambers', info: 'Three stomach chambers: the first, the forestomach, stores and grinds the whole fish with muscle, the second, the main stomach, has the acid and digests it, and the third passes it into the intestine. A dolphin eats 5 to 15 kg of fish a day.' });
-  for (const [t, y, r] of [[0.46, -6.5, 6.5], [0.54, -6.0, 5.5], [0.6, -5.5, 4.2]]) b.add(st, ell(G, r * 1.4, r, r), b.std('#e0a0a0', { rough: 0.4, coat: 0.5, name: 'stomach' }), { p: [X(t), CY + y, 0] });
+  for (const [t, y, r] of [[0.46, -6.5, 6.5], [0.54, -6.0, 5.5], [0.6, -5.5, 4.2]]) b.add(st, ell(G, r * 1.4, r, r), b.std('#e0a0a0', { rough: 0.6, name: 'stomach' }), { p: [X(t), CY + y, 0] });
 
   b.clip('swim', [{ node: fluke.pivot, rotate: Array.from({ length: 9 }, (_, i) => [i * 0.25, [0, 0, Math.sin((i * Math.PI) / 2) * 0.35]]) }, ...fl.map((n, k) => ({ node: n, rotate: Array.from({ length: 9 }, (_, i) => [i * 0.25, [0, 0, (k ? 1 : -1) * 0.1 * Math.sin((i * Math.PI) / 2)]]) }))]);
   b.clip('clicks', [{ node: ec.pivot, scale: [[0, [0.2, 0.2, 0.2]], [0.4, [1, 1, 1]], [1.2, [1.3, 1.3, 1.3]], [1.6, [0.001, 0.001, 0.001]]], move: [[0, [0, 0, 0]], [1.6, [60, 0, 0]]] }]);

@@ -68,8 +68,8 @@ export async function build(b) {
   b.add(ribo, G.merge(dots), b.std('#2f4b8a', { rough: 0.6, name: 'ribosome' }));
   const golgi = b.part('golgi', root, { label: 'Golgi apparatus', info: 'A stack of flat sacs that sorts and packs proteins and cell-wall material into little bubbles and sends them where they are needed.' });
   for (let i = 0; i < 5; i++) {
-    b.add(golgi, G.profile([[0.1, 0], [3.4 - i * 0.28, 0.25], [3.9 - i * 0.28, 0.5], [3.4 - i * 0.28, 0.2]], { seg: 20, smooth: 3, phiStart: 0.4, phiLen: 5.2 }), b.std('#d9a6e3', { rough: 0.4, coat: 0.4, double: true, name: 'golgi' }), { p: [-22, 18 + i * 1.1, -4], r: [1.2, 0.3, 0.3] });
-    for (const k of [0, 2.2, 4.1]) b.add(golgi, G.sphere(0.45, 8, 6), b.std('#d9a6e3', { rough: 0.4, name: 'vesicle' }), { p: [-22 + Math.cos(k) * 4.7, 18 + i * 1.1 - 0.4, -4 + Math.sin(k) * 2.2] });
+    b.add(golgi, G.profile([[0.1, 0], [3.4 - i * 0.28, 0.25], [3.9 - i * 0.28, 0.5], [3.4 - i * 0.28, 0.2]], { seg: 20, smooth: 3, phiStart: 0.4, phiLen: 5.2 }), b.std('#d9a6e3', { rough: 0.5, coat: 0.25, double: true, name: 'golgi' }), { p: [-22, 18 + i * 1.1, -4], r: [1.2, 0.3, 0.3] });
+    for (const k of [0, 2.2, 4.1]) b.add(golgi, G.sphere(0.45, 8, 6), b.std('#d9a6e3', { rough: 0.5, name: 'vesicle' }), { p: [-22 + Math.cos(k) * 4.7, 18 + i * 1.1 - 0.4, -4 + Math.sin(k) * 2.2] });
   }
 
   // ---- animations ----

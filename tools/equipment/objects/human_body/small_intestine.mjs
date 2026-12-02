@@ -31,15 +31,15 @@ export async function build(b) {
   const d = b.part('duodenum', O, { label: 'Duodenum', info: 'The first 25 cm, shaped like a C round the head of the pancreas. The sour food from the stomach is mixed here with bile from the liver and juices from the pancreas, which make it alkaline and start to digest fats, proteins and starch. Most of the iron is taken up here.' });
   const dg = tubeAt(duo, (t) => 1.55 - 0.1 * t, 60);
   G.paint(dg, (x, y, z) => mix([0.92, 0.55, 0.55], [0.86, 0.46, 0.5], 0.5 + nz(x * 0.4, y * 0.4, z * 0.4) * 0.5));
-  b.add(d, dg, b.std('#ffffff', { rough: 0.45, coat: 0.45, name: 'duodenum' }));
+  b.add(d, dg, b.std('#ffffff', { rough: 0.45, coat: 0.25, name: 'duodenum' }));
   const j = b.part('jejunum', O, { label: 'Jejunum', info: 'The middle part, about 2.5 m long in a real person, where most food is absorbed. Its wall is thick and rich in blood, so it is deep red. Inside are many circular folds and billions of villi. Sugars, amino acids and fatty acids pass here into the blood.' });
   const jg = tubeAt(jej, 1.55, 130);
   G.paint(jg, (x, y, z) => mix([0.86, 0.38, 0.42], [0.78, 0.3, 0.36], 0.5 + nz(x * 0.5, y * 0.5, z * 0.5) * 0.5));
-  b.add(j, jg, b.std('#ffffff', { rough: 0.45, coat: 0.45, name: 'jejunum' }));
+  b.add(j, jg, b.std('#ffffff', { rough: 0.45, coat: 0.25, name: 'jejunum' }));
   const il = b.part('ileum', O, { label: 'Ileum', info: 'The last and longest part, 3 m in a real person. It is paler and thinner than the jejunum. It takes up what is left, vitamin B12 and bile salts, and ends at a valve which lets what remains pass into the large intestine and stops it from flowing back.' });
   const ig = tubeAt(ile, (t) => 1.5 - 0.15 * t, 110);
   G.paint(ig, (x, y, z) => mix([0.9, 0.62, 0.64], [0.84, 0.54, 0.58], 0.5 + nz(x * 0.5, y * 0.5, z * 0.5) * 0.5));
-  b.add(il, ig, b.std('#ffffff', { rough: 0.45, coat: 0.45, name: 'ileum' }));
+  b.add(il, ig, b.std('#ffffff', { rough: 0.45, coat: 0.25, name: 'ileum' }));
 
   const lg = b.part('large_intestine', O, { label: 'Large intestine (colon)', info: 'The wide tube that frames the small intestine: up the right side, across the top and down the left. It is 1.5 m long and takes the water out of what is left, with the help of the bacteria that live there, and makes the waste solid. Food spends 4 to 8 hours in the small intestine and over a day in this one.' });
   b.add(lg, G.sweep([[13.8, -17, 0.4], [14.2, -6, 0], [14.2, 8, 0], [13, 15.4, 0], [6, 18.4, 0.4], [-6, 18.8, 0.4], [-13, 15.4, 0], [-14.2, 8, 0], [-14.2, -8, 0], [-13, -16, 0]], 2.3, { seg: 60, radial: 16 }), b.std('#d6a878', { rough: 0.55, coat: 0.25, name: 'colon' }));
@@ -47,8 +47,8 @@ export async function build(b) {
   b.add(lg, G.sweep([[11.6, -21, 0.4], [10, -24, 0.6], [8.8, -22.6, 0.4]], 0.5, { seg: 8, radial: 8 }), b.std('#c89a68', { rough: 0.55, name: 'appendix' }));
 
   const bv = b.part('blood_supply', O, { label: 'Blood vessels', info: 'The mesenteric artery brings blood to the intestine (red), and the mesenteric vein (blue) carries away what has been absorbed. It does not go to the heart: it goes to the liver first, which checks and stores the food molecules before the blood goes on round the body.' });
-  b.add(bv, G.merge(branchTree(G, { from: [0, 20.4, -3], dir: [0, -1, 0.1], len: 10, r: 0.5, depth: 3, spread: 0.7, shrink: 0.8, thin: 0.72, seed: 3, radial: 6, seg: 5, minR: 0.12 })), b.std('#c42030', { rough: 0.4, name: 'artery' }));
-  b.add(bv, G.merge(branchTree(G, { from: [1.2, 20.4, -3.6], dir: [0, -1, 0.1], len: 10, r: 0.55, depth: 3, spread: 0.7, shrink: 0.8, thin: 0.72, seed: 7, radial: 6, seg: 5, minR: 0.12 })), b.std('#3a58b8', { rough: 0.4, name: 'vein' }));
+  b.add(bv, G.merge(branchTree(G, { from: [0, 20.4, -3], dir: [0, -1, 0.1], len: 10, r: 0.5, depth: 3, spread: 0.7, shrink: 0.8, thin: 0.72, seed: 3, radial: 6, seg: 5, minR: 0.12 })), b.std('#c42030', { rough: 0.5, name: 'artery' }));
+  b.add(bv, G.merge(branchTree(G, { from: [1.2, 20.4, -3.6], dir: [0, -1, 0.1], len: 10, r: 0.55, depth: 3, spread: 0.7, shrink: 0.8, thin: 0.72, seed: 7, radial: 6, seg: 5, minR: 0.12 })), b.std('#3a58b8', { rough: 0.5, name: 'vein' }));
 
   // The opened, enlarged piece.
   const EX = 0;
@@ -70,7 +70,7 @@ export async function build(b) {
     g.translate(x, EY + 5.2 + Math.sin(a) * 4.55, Math.cos(a) * 4.55);
     vs.push(g);
   }
-  b.add(section, G.merge(vs), b.std('#f0a8a0', { rough: 0.4, coat: 0.3, emissive: '#6a2a28', name: 'villi' }));
+  b.add(section, G.merge(vs), b.std('#f0a8a0', { rough: 0.5, coat: 0.3, emissive: '#6a2a28', name: 'villi' }));
 
   const food = b.moving('food', O, { at: duo[0], label: 'Meal moving through', info: 'A lump of partly digested food, called chyme, being pushed along. Rings of muscle in the wall squeeze behind it one after the other, in a wave called peristalsis, which takes about 3 to 5 hours to move food down the small intestine.' });
   b.add(food.part, G.sphere(1.45, 16, 12), b.std('#e0b860', { rough: 0.7, name: 'chyme' }), { p: duo[0], s: [1.15, 1, 1] });

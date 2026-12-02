@@ -41,31 +41,31 @@ export async function build(b) {
   b.add(la, G.at(G.torus(0.6, 0.03, 4, 18, Math.PI), { p: [0, -1.8, 0.9] }), b.std('#f2cf2e', { emissive: '#c89a10', rough: 0.5, name: 'arm_mark' }));
 
   const kin = b.part('kinetochores', mid, { label: 'Kinetochores', info: 'A disc of protein built on each side of the centromere. It is the grip for the spindle fibres: each chromatid has one, facing one pole. The fibres pull on it and shorten, which drags the chromatids apart. A cell checks that every kinetochore has a fibre before it goes ahead.' });
-  for (const s of [-1, 1]) b.add(kin, G.cyl(0.38, 0.38, 0.12, 16), b.std('#e08a3a', { rough: 0.4, coat: 0.4, name: 'kinetochore' }), { p: [s * 0.78, 0, 0], r: [0, 0, Math.PI / 2] });
+  for (const s of [-1, 1]) b.add(kin, G.cyl(0.38, 0.38, 0.12, 16), b.std('#e08a3a', { rough: 0.5, coat: 0.25, name: 'kinetochore' }), { p: [s * 0.78, 0, 0], r: [0, 0, Math.PI / 2] });
 
   const sp = b.part('spindle_fibres', b.root, { label: 'Spindle fibres', info: 'Hollow rods of the protein tubulin, called microtubules, that run from each of the two poles of the cell (centrosomes) to the kinetochores. They grow and shrink: when they shorten they pull the chromatids to opposite poles. About 20 fibres join each kinetochore, only a few are drawn.' });
   for (const s of [-1, 1]) {
     const fibres = [];
     for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; fibres.push(G.tube([[s * 0.82, CY, 0], [s * 4.4, CY + Math.cos(a) * 0.6, Math.sin(a) * 0.6], [s * 8.2, CY + Math.cos(a) * 0.3, Math.sin(a) * 0.3]], 0.05, 20, 4)); }
-    b.add(sp, G.merge(fibres), b.std('#7ab8e8', { rough: 0.4, name: 'microtubule' }));
-    b.add(sp, G.sphere(0.7, 14, 10), b.std('#5a8ac8', { rough: 0.4, coat: 0.3, name: 'centrosome' }), { p: [s * 8.4, CY, 0] });
+    b.add(sp, G.merge(fibres), b.std('#7ab8e8', { rough: 0.5, name: 'microtubule' }));
+    b.add(sp, G.sphere(0.7, 14, 10), b.std('#5a8ac8', { rough: 0.5, coat: 0.3, name: 'centrosome' }), { p: [s * 8.4, CY, 0] });
   }
 
   const chromatin = b.part('chromatin_coil', mid, { label: 'Coiled chromatin', info: 'Inside each chromatid the DNA is packed in levels. It winds twice round bundles of histone protein (beads), the beads coil into a 30 nanometre fibre, which makes loops, and the loops fold into the rod. Seen cut open, the chromatid is a coil of fibre. This is how 2 metres of DNA fits in a nucleus of 6 micrometres.' });
   for (const s of [-1, 1]) {
     const pts = [];
     for (let i = 0; i <= 90; i++) { const y = -3.3 + (i / 90) * 4.6; const a = i * 0.75; const cx = s * (0.45 + 0.1 * Math.sin(y * 0.7)); pts.push([cx + Math.cos(a) * 0.17, y, Math.sin(a) * 0.17]); }
-    b.add(chromatin, G.tube(pts, 0.04, 90, 4), b.std('#d8c0f0', { emissive: '#6a4a98', rough: 0.4, name: 'fibre' }));
+    b.add(chromatin, G.tube(pts, 0.04, 90, 4), b.std('#d8c0f0', { emissive: '#6a4a98', rough: 0.5, name: 'fibre' }));
   }
 
   const beads = b.part('nucleosome_beads', b.root, { label: 'DNA on beads (enlarged)', info: 'The first level of packing, drawn about 10 times too big beside the chromosome. A stretch of DNA, about 147 base pairs, wraps nearly twice round a core of eight histone proteins, making a bead called a nucleosome, 11 nm wide. A string of beads, joined by DNA, looks like beads on a thread.' });
   for (let i = 0; i < 5; i++) {
     const x = 6 + i * 1.3 - 4;
     const p = [x, 1.4 + Math.sin(i * 1.4) * 0.5, 3.8];
-    b.add(beads, G.sphere(0.5, 14, 10), b.std('#4a78c8', { rough: 0.4, coat: 0.5, name: 'histone' }), { p });
-    b.add(beads, G.at(G.torus(0.52, 0.09, 6, 22), { r: [0.3, 1.1, 0] }), b.std('#e86a3a', { rough: 0.4, name: 'dna' }), { p });
-    b.add(beads, G.at(G.torus(0.52, 0.09, 6, 22), { r: [0.3, 1.1, 0] }), b.std('#e86a3a', { rough: 0.4, name: 'dna' }), { p: [p[0] + 0.12, p[1] + 0.12, p[2]] });
-    if (i < 4) b.add(beads, G.tube([p, [p[0] + 0.65, p[1] + Math.sin((i + 1) * 1.4) * 0.25 - Math.sin(i * 1.4) * 0.25 + 0.0, p[2] + 0.3], [x + 1.3, 1.4 + Math.sin((i + 1) * 1.4) * 0.5, 3.8]], 0.08, 8, 5), b.std('#e86a3a', { rough: 0.4, name: 'dna' }));
+    b.add(beads, G.sphere(0.5, 14, 10), b.std('#4a78c8', { rough: 0.5, coat: 0.25, name: 'histone' }), { p });
+    b.add(beads, G.at(G.torus(0.52, 0.09, 6, 22), { r: [0.3, 1.1, 0] }), b.std('#e86a3a', { rough: 0.5, name: 'dna' }), { p });
+    b.add(beads, G.at(G.torus(0.52, 0.09, 6, 22), { r: [0.3, 1.1, 0] }), b.std('#e86a3a', { rough: 0.5, name: 'dna' }), { p: [p[0] + 0.12, p[1] + 0.12, p[2]] });
+    if (i < 4) b.add(beads, G.tube([p, [p[0] + 0.65, p[1] + Math.sin((i + 1) * 1.4) * 0.25 - Math.sin(i * 1.4) * 0.25 + 0.0, p[2] + 0.3], [x + 1.3, 1.4 + Math.sin((i + 1) * 1.4) * 0.5, 3.8]], 0.08, 8, 5), b.std('#e86a3a', { rough: 0.5, name: 'dna' }));
   }
 
   // Anaphase: the chromatids part and the V's point at the centromere.

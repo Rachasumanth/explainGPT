@@ -41,7 +41,7 @@ export async function build(b) {
     const a = rand() * Math.PI * 2; const r = Math.sqrt(rand()) * (R - 0.4); const hh = h(r) * 0.82;
     dots.push(G.at(G.sphere(0.2, 8, 6), { p: [Math.cos(a) * r, (rand() * 2 - 1) * hh, Math.sin(a) * r] }));
   }
-  b.add(hb, G.merge(dots), b.std('#a8141c', { rough: 0.4, coat: 0.4, emissive: '#400808', name: 'haemoglobin' }));
+  b.add(hb, G.merge(dots), b.std('#a8141c', { rough: 0.5, coat: 0.25, emissive: '#400808', name: 'haemoglobin' }));
 
   const cs = b.part('cytoskeleton', tilt, { label: 'Protein mesh under the membrane', info: 'A net of the protein spectrin, joined in a pattern of hexagons under the membrane. It is like the framework of a tent: it holds the shape, and it lets the cell fold up to squeeze through a capillary narrower than itself, and spring back. Defects in it cause diseases such as hereditary spherocytosis.' });
   const tubes = [];
@@ -58,15 +58,15 @@ export async function build(b) {
   for (const [x, y, z, col] of chains) {
     b.add(hm, G.blob(1.7, { seed: Math.abs(x * 7 + y * 3 + z), amp: 0.22, freq: 2, ws: 18, hs: 12 }), b.std(col, { rough: 0.45, coat: 0.4, name: 'globin' }), { p: [x, y, z] });
     const dir = [x * 0.35, y * 0.35, z * 0.35];
-    b.add(hm, G.at(G.cyl(0.8, 0.8, 0.18, 14), {}), b.std('#8a1018', { rough: 0.4, coat: 0.4, name: 'haem' }), { p: [x * 1.33, y * 1.33, z * 1.33], r: [Math.atan2(z, y) * 0.5, 0, -Math.atan2(x, y) * 0.5] });
-    b.add(hm, G.sphere(0.28, 12, 8), b.std('#c8c8c8', { rough: 0.25, metal: 1, name: 'iron' }), { p: [x * 1.33, y * 1.33, z * 1.33] });
+    b.add(hm, G.at(G.cyl(0.8, 0.8, 0.18, 14), {}), b.std('#8a1018', { rough: 0.5, coat: 0.25, name: 'haem' }), { p: [x * 1.33, y * 1.33, z * 1.33], r: [Math.atan2(z, y) * 0.5, 0, -Math.atan2(x, y) * 0.5] });
+    b.add(hm, G.sphere(0.28, 12, 8), b.std('#c8c8c8', { rough: 0.5, name: 'iron' }), { p: [x * 1.33, y * 1.33, z * 1.33] });
     void dir;
   }
   const oxm = b.moving('oxygen', mol, { at: [0, 0, 0], label: 'Oxygen molecules', info: 'Each oxygen molecule is two oxygen atoms. They bind to the iron of the haem in the lungs, where there is a lot of oxygen, and let go in the tissues, where the oxygen is low and carbon dioxide is high.' });
   const ox = oxm.part;
   const O2 = [];
   for (const [x, y, z] of [[-1.5, -1.0, 1.0], [1.5, 1.0, 1.0], [1.5, -1.0, -1.0], [-1.5, 1.0, -1.0]]) for (const d of [-0.18, 0.18]) O2.push(G.at(G.sphere(0.26, 10, 8), { p: [x * 1.75 + d * 2, y * 1.75, z * 1.75] }));
-  b.add(ox, G.merge(O2), b.std('#5ab8f0', { emissive: '#1a6aa0', rough: 0.3, coat: 0.5, name: 'oxygen' }));
+  b.add(ox, G.merge(O2), b.std('#5ab8f0', { emissive: '#1a6aa0', rough: 0.5, coat: 0.25, name: 'oxygen' }));
   b.place(oxm.pivot, { p: [0, 0, 0], s: 0.001 });
   b.clip('load', [{ node: oxm.pivot, scale: [[0, [0.001, 0.001, 0.001]], [1.2, [1, 1, 1]]] }]);
   b.clip('squeeze', [{ node: cell, scale: [[0, [1, 1, 1]], [1.2, [0.45, 1.5, 1.5]], [2.4, [0.45, 1.5, 1.5]], [3.6, [1, 1, 1]]] }]);

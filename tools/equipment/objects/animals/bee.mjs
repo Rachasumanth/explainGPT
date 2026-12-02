@@ -50,7 +50,7 @@ export async function build(b) {
   G.paint(abg, (x, y, z) => { const k = Math.sin(z * 2.0 + 0.8) > 0.1 ? [0.88, 0.62, 0.14] : [0.2, 0.14, 0.1]; return z < -2.8 ? [0.18, 0.12, 0.09] : k; });
   b.add(abp.part, abg, b.std('#ffffff', { rough: 0.7, coat: 0.2, name: 'abdomen' }), { p: [0, CY - 0.4, -3.8] });
   const sting = b.moving('stinger', b.root, { at: [0, CY - 0.6, -8.2], label: 'Stinger', info: 'A sharp tube with barbs, joined to the venom sac. It is made from the egg-laying tube of the female ancestors of the bee, so only females can sting. A worker\'s sting stays in the skin of a mammal with a barb, and tears out part of her body, so she dies. She can sting insects without dying.' });
-  b.add(sting.part, G.cone(0.28, 2.4, 8).rotateX(-Math.PI / 2).translate(0, CY - 0.6, -9.2), b.std('#5a3a18', { rough: 0.35, coat: 0.5, name: 'stinger' }));
+  b.add(sting.part, G.cone(0.28, 2.4, 8).rotateX(-Math.PI / 2).translate(0, CY - 0.6, -9.2), b.std('#5a3a18', { rough: 0.5, coat: 0.25, name: 'stinger' }));
   b.place(sting.pivot, { p: [0, CY - 0.6, -8.2], s: [1, 1, 0.5] });
 
   const mkWings = (id, label, info, side) => {
@@ -93,7 +93,7 @@ export async function build(b) {
   const vs = b.part('venom_sac', b.root, { label: 'Venom sac', info: 'A small bag at the base of the stinger that holds the venom, mostly a protein called melittin, which hurts, and which swells the skin. A worker has about 0.15 mg of it. The pain is the warning, and the hive also smells of an alarm scent given off from near the stinger, which calls other bees.' });
   b.add(vs, limb(G, [[0, CY + 0.4, -5.2], [0, CY - 0.1, -6.8], [0, CY - 0.5, -8.0]], 0.5, 0.3), b.std('#c0d8a0', { alpha: 0.8, rough: 0.2, coat: 0.5, name: 'venom' }));
   const ht = b.part('heart', b.root, { label: 'Heart', info: 'A tube that runs along the back, with five chambers and openings in the sides. It pushes pale blood forwards, to the head, from where it flows back through the body. The blood carries food and wastes, and does not carry oxygen: the air tubes (tracheae) take the air straight to the tissue.' });
-  b.add(ht, limb(G, [[0, CY + 2.0, -1], [0, CY + 1.9, -4.6], [0, CY + 1.7, -7.8]], 0.3, 0.22, { seg: 10 }), b.std('#d0a0a8', { rough: 0.4, coat: 0.3, name: 'heart' }));
+  b.add(ht, limb(G, [[0, CY + 2.0, -1], [0, CY + 1.9, -4.6], [0, CY + 1.7, -7.8]], 0.3, 0.22, { seg: 10 }), b.std('#d0a0a8', { rough: 0.5, coat: 0.3, name: 'heart' }));
 
   const flap = (side) => Array.from({ length: 9 }, (_, i) => [i * 0.025, [0, 0, side * (0.1 + 0.55 * Math.sin((i / 8) * Math.PI * 2))]]);
   b.clip('flap', [{ node: wR.pivot, rotate: flap(1) }, { node: wL.pivot, rotate: flap(-1) }]);

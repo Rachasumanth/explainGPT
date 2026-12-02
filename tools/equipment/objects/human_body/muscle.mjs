@@ -46,7 +46,7 @@ export async function build(b) {
   const sheath = b.part('biceps', biP.inner, { label: 'Biceps', info: 'The muscle on the front of the upper arm. Its name means two heads, because it starts from two tendons on the shoulder blade. When it tightens it shortens and gets fatter, and bends the elbow.' });
   const bg = spindle(BI, 3.5, 22, [[0, 49.5, 3.6], [0, 41, 4.8], [0, 33, 4.8], [0, 28.2, 4.0]], 1);
   G.paint(bg, (x, y, z) => mix([0.7, 0.2, 0.2], [0.55, 0.13, 0.14], 0.5 + 0.5 * nz(x * 0.8, y * 0.8, z * 0.8)));
-  b.add(sheath, bg, b.std('#ffffff', { rough: 0.5, coat: 0.35, double: true, name: 'muscle' }));
+  b.add(sheath, bg, b.std('#ffffff', { rough: 0.5, coat: 0.25, double: true, name: 'muscle' }));
   const fas = b.part('fascicles', biP.inner, { label: 'Fascicles', info: 'Inside the muscle, the fibres lie in bundles called fascicles, each wrapped in a thin sheath. You can see them as the grain when you cut meat.' });
   const bundles = [];
   for (let k = 0; k < 7; k++) {
@@ -57,7 +57,7 @@ export async function build(b) {
   }
   b.add(fas, G.merge(bundles), b.std('#d4574f', { rough: 0.45, coat: 0.3, name: 'fascicle' }));
   const tendons = b.part('biceps_tendons', A, { label: 'Upper tendons', info: 'Two strong white cords, the long head and the short head, that join the top of the biceps to the shoulder blade. A tendon does not stretch, so it passes the pull of the muscle straight on to the bone.' });
-  const tmat = b.std('#efe9d8', { rough: 0.4, coat: 0.4, name: 'tendon' });
+  const tmat = b.std('#efe9d8', { rough: 0.5, coat: 0.25, name: 'tendon' });
   b.add(tendons, G.sweep([[0.8, 50, 3.6], [1.4, 54, 3.4], [1.6, 60, -0.8]], (t) => 0.8 - 0.35 * t, { seg: 12, radial: 10 }), tmat);
   b.add(tendons, G.sweep([[-0.8, 50, 3.6], [-0.9, 55, 2.8], [-0.4, 61, -1.8]], (t) => 0.7 - 0.3 * t, { seg: 12, radial: 10 }), tmat);
   const lowP = pivotAt(b, A, 'lower_tendon', [0, 30, 4.2]);
@@ -68,15 +68,15 @@ export async function build(b) {
   const tri = b.part('triceps', triP.inner, { label: 'Triceps', info: 'The muscle on the back of the upper arm, with three heads. It straightens the elbow. It works as a pair with the biceps: when one shortens, the other relaxes and lengthens.' });
   const tg = spindle(TR, 3.5, 22, [[0, 53, -2.6], [0, 45, -4.6], [0, 36, -4.4], [0, 28, -2.6]], 1.05);
   G.paint(tg, (x, y, z) => mix([0.62, 0.18, 0.18], [0.5, 0.12, 0.14], 0.5 + 0.5 * nz(x, y, z)));
-  b.add(tri, tg, b.std('#ffffff', { rough: 0.5, coat: 0.35, double: true, name: 'muscle' }));
+  b.add(tri, tg, b.std('#ffffff', { rough: 0.5, coat: 0.25, double: true, name: 'muscle' }));
   b.add(tri, G.sweep([[0, 28.6, -2.6], [0, 26, -2.2], [0, EY + 0.2, -1.4]], 0.9, { seg: 6, radial: 10 }), tmat);
 
   const nerve = b.part('nerve', A, { label: 'Motor nerve', info: 'A nerve brings the command from the brain and spinal cord. It splits into branches that reach every fibre. A signal along it makes the muscle contract in a fraction of a second.' });
-  const ymat = b.std('#f0cf3a', { rough: 0.4, coat: 0.3, name: 'nerve' });
+  const ymat = b.std('#f0cf3a', { rough: 0.5, coat: 0.3, name: 'nerve' });
   b.add(nerve, G.sweep([[-2.4, 62, 1], [-2.9, 54, 3.2], [-2.7, 46, 4.6], [-1.6, 40, 5.2]], 0.34, { seg: 20, radial: 8 }), ymat);
   for (const [dx, dy] of [[0.8, 4], [1.5, 0], [1.0, -4]]) b.add(nerve, G.sweep([[-1.6, 40, 5.2], [-0.4 + dx * 0.4, 40 + dy * 0.5, 6.0], [dx, 40 + dy, 5.6]], 0.14, { seg: 6, radial: 6 }), ymat);
   const artery = b.part('artery', A, { label: 'Brachial artery', info: 'The artery that feeds the arm. Working muscle needs a lot of oxygen and sugar, so the vessels inside it widen to let more blood in.' });
-  b.add(artery, G.sweep([[2.4, 62, 1.5], [3.0, 52, 3.2], [3.0, 40, 3.6], [2.4, 30, 3.0], [1.8, EY - 1, 2.0]], 0.4, { seg: 24, radial: 8 }), b.std('#c4302f', { rough: 0.4, coat: 0.5, name: 'artery' }));
+  b.add(artery, G.sweep([[2.4, 62, 1.5], [3.0, 52, 3.2], [3.0, 40, 3.6], [2.4, 30, 3.0], [1.8, EY - 1, 2.0]], 0.4, { seg: 24, radial: 8 }), b.std('#c4302f', { rough: 0.5, coat: 0.25, name: 'artery' }));
 
   // Enlarged muscle fibre: a long cell, cut across the end to show the myofibrils inside it.
   const FX = 22;
@@ -87,7 +87,7 @@ export async function build(b) {
     const a = (k / 6) * Math.PI * 2;
     const oy = k === 6 ? 0 : Math.cos(a) * 1.6;
     const oz = k === 6 ? 0 : Math.sin(a) * 1.6;
-    b.add(fibre, G.at(G.cyl(0.68, 0.68, 16.6, 12), { r: [0, 0, Math.PI / 2] }), b.std('#b8333a', { rough: 0.4, name: 'myofibril' }), { p: [FX, FY + oy, oz] });
+    b.add(fibre, G.at(G.cyl(0.68, 0.68, 16.6, 12), { r: [0, 0, Math.PI / 2] }), b.std('#b8333a', { rough: 0.5, name: 'myofibril' }), { p: [FX, FY + oy, oz] });
     const bands = [];
     for (let i = -3; i <= 3; i++) bands.push(G.at(G.cyl(0.72, 0.72, 0.5, 12), { r: [0, 0, Math.PI / 2], p: [i * 2.2, oy, oz] }));
     b.add(fibre, G.merge(bands), b.std('#52161d', { rough: 0.5, name: 'band' }), { p: [FX, FY, 0] });
@@ -100,8 +100,8 @@ export async function build(b) {
   const zl = pivotAt(b, root, 'z_left', [SXc - 6, SYc, 0]);
   const zr = pivotAt(b, root, 'z_right', [SXc + 6, SYc, 0]);
   const sarc = b.part('sarcomere', root, { label: 'Sarcomere', info: 'The unit of contraction, about two millionths of a metre long. Thin actin filaments are fixed to the Z discs at each end and thick myosin filaments sit in the middle. Myosin heads grab the actin and pull it, the filaments slide past each other and the Z discs move together. Millions of these shorten the whole muscle.' });
-  const thin = b.std('#e8c34a', { rough: 0.4, name: 'actin' });
-  const thick = b.std('#c0392b', { rough: 0.4, name: 'myosin' });
+  const thin = b.std('#e8c34a', { rough: 0.5, name: 'actin' });
+  const thick = b.std('#c0392b', { rough: 0.5, name: 'myosin' });
   for (const [zp, s] of [[zl, -1], [zr, 1]]) {
     b.add(zp.inner, G.at(G.rbox(0.5, 6.4, 5.2, 0.15, 1), {}), b.std('#5f5f6a', { rough: 0.6, name: 'z_disc' }), { p: [SXc + s * 6, SYc, 0] });
     for (const [oy, oz] of [[-2.2, -1.6], [0, -1.6], [2.2, -1.6], [-2.2, 1.6], [0, 1.6], [2.2, 1.6], [-1.1, 0], [1.1, 0]]) b.add(zp.inner, G.at(G.cyl(0.14, 0.14, 4.6, 6), { r: [0, 0, Math.PI / 2] }), thin, { p: [SXc + s * 3.6, SYc + oy, oz] });

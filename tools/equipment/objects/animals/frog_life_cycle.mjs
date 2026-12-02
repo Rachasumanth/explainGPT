@@ -117,7 +117,7 @@ export async function build(b) {
     g.push(rod([s * 1.1, 1.2, 1.5], [s * 1.2, 0.2, 2.4], 0.26, 8), ell(G, 0.45, 0.12, 0.5, [s * 1.2, 0.1, 2.8]));
     g.push(rod([s * 1.45, 1.0, -1.3], [s * 2.5, 1.1, 0.0], 0.45, 8), rod([s * 2.5, 1.1, 0.0], [s * 1.9, 0.35, -2.0], 0.3, 8), ell(G, 0.85, 0.1, 1.0, [s * 1.9, 0.12, -2.9]));
   }
-  b.add(fr.part, G.merge(g), b.std('#4f9a3a', { rough: 0.45, coat: 0.5, name: 'frog' }), { p: [ax, TOP, az] });
+  b.add(fr.part, G.merge(g), b.std('#4f9a3a', { rough: 0.45, coat: 0.25, name: 'frog' }), { p: [ax, TOP, az] });
   b.add(fr.part, G.merge([ell(G, 1.3, 0.5, 1.7, [0, 1.0, 0.3])]), b.std('#d8e6a0', { rough: 0.5, coat: 0.3, name: 'belly' }), { p: [ax, TOP, az] });
   b.add(fr.part, G.merge([-1, 1].map((s) => G.sphere(0.2, 8, 6).translate(s * 0.85, 2.3, 2.7))), 'black', { p: [ax, TOP, az] });
   b.add(fr.part, G.merge([ell(G, 0.55, 0.3, 0.7, [-0.6, 1.9, -0.9]), ell(G, 0.55, 0.3, 0.7, [0.7, 1.7, -1.3])]), b.std('#2f6a2a', { rough: 0.6, name: 'spots' }), { p: [ax, TOP, az] });

@@ -31,12 +31,12 @@ export async function build(b) {
   const HEAD = [0, 160.5, 0.5];
   b.add(skull, cranium, bone, { p: HEAD });
   b.add(skull, face, bone, { p: HEAD });
-  b.add(skull, teethGeo(G, { y: -7.4, r: 3.0, zc: 5.6 }), b.std('#fbf8ee', { rough: 0.3, coat: 0.4, name: 'teeth' }), { p: HEAD });
+  b.add(skull, teethGeo(G, { y: -7.4, r: 3.0, zc: 5.6 }), b.std('#fbf8ee', { rough: 0.5, coat: 0.25, name: 'teeth' }), { p: HEAD });
   for (const s of [-1, 1]) b.add(skull, G.sphere(1.7, 12, 8), dark, { p: [s * 2.9, HEAD[1] + 0.2, HEAD[2] + 6.7], s: [1, 1.05, 0.55] });
   b.add(skull, G.cone(1.1, 2.6, 3), dark, { p: [0, HEAD[1] - 2.6, HEAD[2] + 8.2], r: [Math.PI, 0, 0], s: [1, 1, 0.5] });
   const jaw = b.moving('jaw', body, { at: [0, HEAD[1] + 0.4, HEAD[2] - 1.2], label: 'Lower jaw', info: 'The mandible, the biggest and strongest bone of the face. It hinges on the skull just in front of each ear, and holds the lower teeth.' });
   b.add(jaw.part, mandibleGeo(G), bone, { p: HEAD });
-  b.add(jaw.part, teethGeo(G, { y: -7.7, r: 2.9, zc: 5.5, up: -1 }), b.std('#fbf8ee', { rough: 0.3, coat: 0.4, name: 'teeth' }), { p: HEAD });
+  b.add(jaw.part, teethGeo(G, { y: -7.7, r: 2.9, zc: 5.5, up: -1 }), b.std('#fbf8ee', { rough: 0.5, coat: 0.25, name: 'teeth' }), { p: HEAD });
 
   // ---- spine, 24 vertebrae that follow an S curve, then the sacrum inside the pelvis
   const spine = b.part('vertebral_column', body, { label: 'Spine', info: 'Twenty-four stacked bones, seven in the neck, twelve in the chest and five in the lower back, with the sacrum below. The gentle S shape works like a spring and carries the weight of the body.' });

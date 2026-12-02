@@ -32,7 +32,7 @@ export async function build(b) {
   const stomach = b.part('stomach', root, { label: 'Stomach', info: 'A stretchy bag of muscle that holds a meal for a few hours. It churns the food with acid and enzymes into a thick soup, and the acid also kills most germs.' });
   const sg = G.sweep(along(SC, 0.02, 1), (u) => rad(0.02 + 0.98 * u), { seg: 28, radial: 22 });
   G.paint(sg, (x, y, z) => mix([0.92, 0.62, 0.55], [0.82, 0.45, 0.4], Math.max(0, nz(x * 0.3, y * 0.3, z * 0.3))));
-  b.add(stomach, sg, b.std('#ffffff', { rough: 0.4, coat: 0.45, name: 'stomach' }), { p: [0, 0, 1] });
+  b.add(stomach, sg, b.std('#ffffff', { rough: 0.5, coat: 0.25, name: 'stomach' }), { p: [0, 0, 1] });
 
   const gullet = b.part('esophagus', root, { label: 'Esophagus', info: 'The food pipe from the throat to the stomach, about 25 cm long. Waves of muscle push the food down.' });
   b.add(gullet, G.sweep([[0, 63, -0.6], [1, 57, -0.4], [4.4, 53.4, 0.2], [7.6, 50.4, 0.8], [8.4, 48.6, 1]], 0.95, { seg: 18, radial: 12 }), b.std('#c9707a', { rough: 0.5, coat: 0.3, name: 'esophagus' }));
@@ -41,11 +41,11 @@ export async function build(b) {
   const liver = b.part('liver', root, { label: 'Liver', info: 'The biggest organ inside the body, about 1.5 kg. It makes bile to break down fat, stores sugar, cleans the blood of poisons and does over 500 other jobs.' });
   const lv = G.blob(1, { seed: 5, amp: 0.04, ws: 28, hs: 20, squash: [9.6, 5.2, 6.4] });
   G.paint(lv, (x, y, z) => mix([0.5, 0.17, 0.14], [0.4, 0.12, 0.1], Math.max(0, nz(x * 0.4, y * 0.4, z * 0.4))));
-  b.add(liver, lv, b.std('#ffffff', { rough: 0.35, coat: 0.6, name: 'liver' }), { p: [-7.6, 41.2, 1.2], r: [0, 0, 0.12] });
-  b.add(liver, G.blob(1, { seed: 8, amp: 0.04, ws: 20, hs: 14, squash: [6, 3.0, 4.4] }), b.std('#6a2218', { rough: 0.35, coat: 0.6, name: 'liver_left' }), { p: [0.8, 40.4, 0.4], r: [0, 0, 0.14] });
+  b.add(liver, lv, b.std('#ffffff', { rough: 0.5, coat: 0.25, name: 'liver' }), { p: [-7.6, 41.2, 1.2], r: [0, 0, 0.12] });
+  b.add(liver, G.blob(1, { seed: 8, amp: 0.04, ws: 20, hs: 14, squash: [6, 3.0, 4.4] }), b.std('#6a2218', { rough: 0.5, coat: 0.25, name: 'liver_left' }), { p: [0.8, 40.4, 0.4], r: [0, 0, 0.14] });
   const gall = b.part('gallbladder', root, { label: 'Gallbladder', info: 'A small green bag under the liver that stores bile and squeezes it out into the duodenum when you eat a fatty meal.' });
-  b.add(gall, G.blob(1, { seed: 3, amp: 0.05, ws: 14, hs: 12, squash: [1.4, 2.6, 1.3] }), b.std('#3f9a52', { rough: 0.3, coat: 0.6, name: 'gallbladder' }), { p: [-9.6, 34.6, 4.4], r: [0, 0, 0.3] });
-  b.add(gall, G.sweep([[-9.4, 32.6, 4.4], [-8.2, 31.2, 3.2], [-6.8, 31.6, 1.2]], 0.28, { seg: 8, radial: 6 }), b.std('#3f9a52', { rough: 0.3, name: 'duct' }));
+  b.add(gall, G.blob(1, { seed: 3, amp: 0.05, ws: 14, hs: 12, squash: [1.4, 2.6, 1.3] }), b.std('#3f9a52', { rough: 0.5, coat: 0.25, name: 'gallbladder' }), { p: [-9.6, 34.6, 4.4], r: [0, 0, 0.3] });
+  b.add(gall, G.sweep([[-9.4, 32.6, 4.4], [-8.2, 31.2, 3.2], [-6.8, 31.6, 1.2]], 0.28, { seg: 8, radial: 6 }), b.std('#3f9a52', { rough: 0.5, name: 'duct' }));
   const panc = b.part('pancreas', root, { label: 'Pancreas', info: 'A long gland behind the stomach. It makes enzymes that digest fats, starch and proteins and pours them into the duodenum. It also makes insulin, which controls blood sugar.' });
   b.add(panc, G.sweep([[-6, 30.4, -2.2], [0, 31.4, -2.8], [6, 32.4, -2.6], [12, 35, -2.2]], (t) => 1.8 - 0.8 * t, { seg: 18, radial: 12 }), b.std('#e8c47c', { rough: 0.5, coat: 0.2, name: 'pancreas' }));
 
@@ -61,17 +61,17 @@ export async function build(b) {
   const SI = curve(pts);
   const sg2 = G.sweep(along(SI, 0, 1, 260), 1.12, { seg: 260, radial: 12 });
   G.paint(sg2, (x, y, z) => mix([0.95, 0.62, 0.5], [0.85, 0.45, 0.5], 1 - Math.min(1, Math.max(0, (y - 8) / 18))));
-  b.add(small, sg2, b.std('#ffffff', { rough: 0.38, coat: 0.5, name: 'small_intestine' }));
+  b.add(small, sg2, b.std('#ffffff', { rough: 0.5, coat: 0.25, name: 'small_intestine' }));
 
   // Large intestine: up the right side, across, down the left, then the bend and the rectum. The ripples are the pouches.
   const large = b.part('large_intestine', root, { label: 'Large intestine', info: 'The colon, about 1.5 metres long, wraps round the small intestine. It takes back water from what is left and turns it into stool, which is stored in the rectum. Billions of helpful bacteria live in it.' });
   const LC = curve([[-9.6, 9.4, 0.6], [-11, 17, 0.6], [-11.4, 25, 0.6], [-10.6, 29.4, 0.6], [-7, 28, 0.6], [-2.5, 26.8, 0.8], [3, 26.8, 0.8], [8, 28, 0.6], [11.2, 29.8, 0.6], [11.8, 24, 0.6], [11.6, 16, 0.6], [10.6, 11, 0.6], [7.4, 8.8, 0.6], [4, 10.4, 0.4], [1.2, 8.6, 0.2], [0.4, 4.4, 0.2]]);
   const lg = G.sweep(along(LC, 0, 1, 300), (t) => 1.55 + 0.2 * Math.sin(t * 150), { seg: 300, radial: 14 });
   G.paint(lg, (x, y) => mix([0.86, 0.5, 0.42], [0.78, 0.4, 0.36], 0.5 + 0.5 * Math.sin(y * 3)));
-  b.add(large, lg, b.std('#ffffff', { rough: 0.45, coat: 0.35, name: 'large_intestine' }));
-  b.add(large, G.sweep([[0.4, 4.6, 0.2], [0.4, 3.2, 0.2]], 1.2, { seg: 3, radial: 12 }), b.std('#b8504a', { rough: 0.4, name: 'rectum' }));
+  b.add(large, lg, b.std('#ffffff', { rough: 0.45, coat: 0.25, name: 'large_intestine' }));
+  b.add(large, G.sweep([[0.4, 4.6, 0.2], [0.4, 3.2, 0.2]], 1.2, { seg: 3, radial: 12 }), b.std('#b8504a', { rough: 0.5, name: 'rectum' }));
   const app = b.part('appendix', root, { label: 'Appendix', info: 'A small worm-shaped pouch off the start of the large intestine, a few centimetres long. Nobody is sure what it is for. If it gets infected it must be taken out.' });
-  b.add(app, G.sweep([[-10.4, 9.2, 1.8], [-12, 7.6, 2.2], [-11.8, 5.4, 2.4]], (t) => 0.52 - 0.15 * t, { seg: 10, radial: 8 }), b.std('#d98a7a', { rough: 0.4, coat: 0.4, name: 'appendix' }));
+  b.add(app, G.sweep([[-10.4, 9.2, 1.8], [-12, 7.6, 2.2], [-11.8, 5.4, 2.4]], (t) => 0.52 - 0.15 * t, { seg: 10, radial: 8 }), b.std('#d98a7a', { rough: 0.5, coat: 0.25, name: 'appendix' }));
 
   // A little ball of food that travels from the mouth to the exit, hidden at rest
   const meal = b.moving('meal', root, { at: [0, 63, 0], label: 'Meal', info: 'A mouthful on its way through. The whole trip takes one to two days.' });

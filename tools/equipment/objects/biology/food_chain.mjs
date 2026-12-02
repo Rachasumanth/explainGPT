@@ -19,7 +19,7 @@ export async function build(b) {
   b.add(ground, G.rbox(1.68, 0.02, 0.6, 0.008), b.std('#5aa84a', { rough: 1, name: 'turf' }), { p: [0, 0.055, 0] });
 
   const sun = b.part('sun', root, { label: 'Sun', info: 'Almost all the energy in a food chain starts as sunlight. Plants catch a little of it, about 1 percent, and store it in sugar.', fixed: true });
-  b.add(sun, G.cyl(0.01, 0.01, 0.5, 8), 'iron', { p: [-0.75, 0.3, -0.2] });
+  b.add(sun, G.cyl(0.01, 0.01, 0.5, 8), 'woodDark', { p: [-0.75, 0.3, -0.2] });
   b.add(sun, G.sphere(0.1, 20, 14), b.std('#ffd84a', { emissive: '#ffb81c', rough: 0.5, name: 'sun' }), { p: [-0.75, 0.65, -0.2] });
 
   const grass = b.part('producer_grass', root, { label: 'Grass (producer)', info: 'A producer. It makes its own food from sunlight, water and carbon dioxide by photosynthesis. Every food chain starts with a producer.' });

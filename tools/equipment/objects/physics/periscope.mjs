@@ -20,13 +20,13 @@ export async function build(b) {
   const wall = (w, h, hole, mat) => G.extrudeB([[-w / 2, 0], [w / 2, 0], [w / 2, h], [-w / 2, h]], T, { bevel: 0.0006, holes: hole ? [hole] : [] });
   const win = (cx, y0, y1, w) => [[cx - w / 2, y0], [cx - w / 2, y1], [cx + w / 2, y1], [cx + w / 2, y0]];
   const tube = (part, side, y0, h, windows, name) => {
-    const m = b.std('#c0c4cc', { metal: 0.9, rough: 0.35, double: true, name });
+    const m = b.std('#a9b4c4', { metal: 0.5, rough: 0.5, double: true, name });
     // four walls: +X, -X (with windows), +Z, -Z
     const sets = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     for (const [sx, sz] of sets) {
       const hole = windows.find((w) => w.sx === sx && w.sz === sz);
-      const g = wall(side, h, hole ? win(0, hole.y0 - y0, hole.y1 - y0, side * 0.6) : null);
-      b.add(part, g, m, { p: [sx * side / 2, y0, sz * side / 2], r: [0, sx ? -sx * Math.PI / 2 : (sz > 0 ? 0 : Math.PI), 0] });
+      const g = wall(side, h, hole ? win(0, hole.y0 - y0, hole.y1 - y0, side * 0.7) : null);
+      b.add(part, g, sz > 0 ? b.std('#d6ecf8', { alpha: 0.2, rough: 0.1, double: true, name: name + '_clear' }) : m, { p: [sx * side / 2, y0, sz * side / 2], r: [0, sx ? -sx * Math.PI / 2 : (sz > 0 ? 0 : Math.PI), 0] });
     }
   };
   const outer = b.part('outer_tube', b.root, { label: 'Outer tube', info: 'The lower tube, fixed to the base. It holds the lower mirror and has the eyepiece window on the side facing the viewer. The inner tube slides inside it. Real periscopes in submarines are much longer, 10 m or more, and use lenses as well as mirrors, so that the image is magnified and sharp.' });
@@ -52,9 +52,10 @@ export async function build(b) {
   const ro = b.moving('outgoing_ray', b.root, { at: [0, MY_B, 0], label: 'Ray going to the eye', info: 'The light as it leaves by the lower window, going to the eye of the viewer, travelling in the same direction as it came in. The eye sees it as if it came from the object straight ahead.' });
   b.add(ro.part, G.sweep([[0, MY_B, 0], [-0.06, MY_B, 0], [-0.12, MY_B, 0]], 0.0017, { seg: 4, radial: 6 }), ray);
   b.place(ro.pivot, { p: [0, MY_B, 0], s: 0.001 });
-  const eye = b.part('eye', b.root, { label: 'Viewer\'s eye', info: 'Where the eye goes, at the lower window, on the side that faces away from the object. The viewer looks at the mirror and sees what the top mirror sees, as if the eye were at the top of the tube.' });
-  b.add(eye, G.sphere(0.012, 14, 10), b.std('#d8cfbc', { rough: 0.2, coat: 0.8, name: 'eyeball' }), { p: [-0.085, MY_B, 0] });
-  b.add(eye, G.sphere(0.0055, 10, 8), b.std('#2a2a30', { rough: 0.1, coat: 1, name: 'pupil' }), { p: [-0.0945, MY_B, 0] });
+  const eye = b.part('eyepiece', b.root, { label: 'Eyepiece window', info: 'The open window at the bottom, on the side facing away from the object, with a rim round it. The viewer puts the eye here and looks at the lower mirror, and sees what the top mirror sees, as if the eye were at the top of the tube.' });
+  const rim = (cx, y, sx) => { const w = S * 0.6; const h = 0.06; const t = 0.006; const d = 0.012; return G.merge([G.box(d, t, w + 2 * t).translate(0, h / 2 + t / 2, 0), G.box(d, t, w + 2 * t).translate(0, -h / 2 - t / 2, 0), G.box(d, h, t).translate(0, 0, w / 2 + t / 2), G.box(d, h, t).translate(0, 0, -w / 2 - t / 2)]).translate(cx + sx * d / 2, y, 0); };
+  b.add(eye, rim(-S / 2, MY_B + 0.005, -1), b.std('#2c3038', { rough: 0.6, name: 'window_rim' }));
+  b.add(inner.part, rim(S / 2 - 0.004, TOP0 - 0.045, 1), b.std('#2c3038', { rough: 0.6, name: 'window_rim' }));
 
   b.clip('trace_ray', [{ node: ri.pivot, scale: [[0, [0.001, 0.001, 0.001]], [0.5, [1, 1, 1]]] }, { node: rv.pivot, scale: [[0, [0.001, 0.001, 0.001]], [0.5, [0.001, 0.001, 0.001]], [1.0, [1, 1, 1]]] }, { node: ro.pivot, scale: [[0, [0.001, 0.001, 0.001]], [1.0, [0.001, 0.001, 0.001]], [1.5, [1, 1, 1]]] }]);
   const L0 = TOP0 - 0.045 - MY_B;

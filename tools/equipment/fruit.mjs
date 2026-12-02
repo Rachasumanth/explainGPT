@@ -20,7 +20,7 @@ export function fruitObject(spec) {
       const skin = b.part('skin', inner, { label: spec.skinLabel ?? 'Skin', info: spec.skinInfo });
       const geo = G.profile(spec.profile, { seg: spec.seg ?? 40, smooth: 4 });
       if (spec.skin.paint) G.paint(geo, (x, y, z) => spec.skin.paint(x, y, z, nz));
-      b.add(skin, geo, b.std(spec.skin.paint ? '#ffffff' : spec.skin.color, { rough: spec.skin.rough ?? 0.4, coat: spec.skin.coat ?? 0.5, double: true, name: 'skin' }));
+      b.add(skin, geo, b.std(spec.skin.paint ? '#ffffff' : spec.skin.color, { rough: Math.max(0.5, spec.skin.rough ?? 0.5), coat: Math.min(0.3, spec.skin.coat ?? 0.3), double: true, name: 'skin' }));
       const flesh = b.part('flesh', inner, { label: spec.fleshLabel ?? 'Flesh', info: spec.fleshInfo });
       const shrink = spec.fleshScale ?? 0.93;
       b.add(flesh, G.profile(spec.profile.map(([r, y]) => [r * shrink, H / 2 + (y - H / 2) * shrink]), { seg: spec.seg ?? 40, smooth: 4 }), b.std(spec.flesh.color, { rough: 0.5, coat: 0.3, double: true, name: 'flesh' }));

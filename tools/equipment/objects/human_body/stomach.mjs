@@ -27,8 +27,8 @@ export async function build(b) {
   const rad = (t) => 1.7 + 4.1 * sm(0, 0.22, t) * (1 - 0.8 * sm(0.5, 1, t));
   const seg = (t0, t1, k = 1, n = 18) => G.sweep(Array.from({ length: n + 1 }, (_, i) => at(t0 + ((t1 - t0) * i) / n)), (u) => rad(t0 + (t1 - t0) * u) * k, { seg: 28, radial: 26, caps: false });
 
-  const pink = b.std('#e69a86', { rough: 0.4, coat: 0.45, double: true, name: 'stomach_wall' });
-  const lining = b.std('#d85c4a', { rough: 0.35, coat: 0.5, double: true, name: 'mucosa' });
+  const pink = b.std('#e69a86', { rough: 0.5, coat: 0.25, double: true, name: 'stomach_wall' });
+  const lining = b.std('#d85c4a', { rough: 0.5, coat: 0.25, double: true, name: 'mucosa' });
   const fold = (x, y, z) => -0.55 * (1 - Math.min(1, Math.abs(nz(x * 0.55, y * 0.55, z * 0.55)) / 0.16));
 
   // Three pieces of wall and lining that squeeze in turn.
@@ -42,7 +42,7 @@ export async function build(b) {
     const part = b.part(p.name, piv.inner, { label: p.label, info: p.info });
     const geo = seg(p.t[0], p.t[1]);
     G.paint(geo, (x, y, z) => mix([0.9, 0.6, 0.52], [0.8, 0.42, 0.36], Math.max(0, nz(x * 0.3, y * 0.3, z * 0.3))));
-    b.add(part, geo, b.std('#ffffff', { rough: 0.4, coat: 0.45, double: true, name: 'stomach_wall' }));
+    b.add(part, geo, b.std('#ffffff', { rough: 0.5, coat: 0.25, double: true, name: 'stomach_wall' }));
     const inner = G.displace(seg(p.t[0] + 0.003, p.t[1] - 0.003, 0.9), fold);
     b.add(part, inner, lining);
     return { ...p, ...piv, part };
@@ -61,11 +61,11 @@ export async function build(b) {
   const pend = at(1);
   const tan = curve.getTangentAt(1);
   const pyl = b.part('pylorus', g, { label: 'Pyloric sphincter', info: 'A ring of muscle at the exit, the gatekeeper. It stays shut to hold food in the stomach and opens for a few squirts at a time into the intestine.' });
-  b.add(pyl, between(G, G.at(G.torus(1.65, 0.62, 8, 20), { r: [Math.PI / 2, 0, 0] }), pend.map((v, i) => v - [tan.x, tan.y, 0][i] * 0.2), pend.map((v, i) => v + [tan.x, tan.y, 0][i])), b.std('#bf4a4a', { rough: 0.4, coat: 0.4, name: 'sphincter' }));
+  b.add(pyl, between(G, G.at(G.torus(1.65, 0.62, 8, 20), { r: [Math.PI / 2, 0, 0] }), pend.map((v, i) => v - [tan.x, tan.y, 0][i] * 0.2), pend.map((v, i) => v + [tan.x, tan.y, 0][i])), b.std('#bf4a4a', { rough: 0.5, coat: 0.25, name: 'sphincter' }));
 
   const duo = b.part('duodenum', g, { label: 'Duodenum', info: 'The first 25 cm of the small intestine, shaped like a C. Bile from the liver and juices from the pancreas pour in here and finish the digestion.' });
   b.add(duo, G.sweep([[pend[0] + tan.x * 0.7, pend[1] + tan.y * 0.7, 0], [17.4, 13.6, 0], [21, 11.4, 0], [21.8, 6.4, 0], [19, 3, 0], [14.4, 1.4, 0], [10, 1.8, 0]], 1.45, { seg: 28, radial: 16 }), b.std('#e8a07a', { rough: 0.45, coat: 0.3, double: true, name: 'duodenum' }));
-  b.add(duo, G.sweep([[18.6, 14.4, 0], [19.2, 12, 0], [17.4, 9, 0]], 0.5, { seg: 6, radial: 8 }), b.std('#5ea060', { rough: 0.4, name: 'bile' }));
+  b.add(duo, G.sweep([[18.6, 14.4, 0], [19.2, 12, 0], [17.4, 9, 0]], 0.5, { seg: 6, radial: 8 }), b.std('#5ea060', { rough: 0.5, name: 'bile' }));
 
   // Food inside
   const food = b.part('chyme', g, { label: 'Food and stomach acid', info: 'The meal mixed with hydrochloric acid and enzymes. The acid is strong enough to dissolve metal, but a layer of mucus protects the wall.' });

@@ -55,8 +55,8 @@ export async function build(b) {
   newPart.setTranslation([0, 0, 0]);
   const newTop = [pivotAt(b, newPart, 'nb1', F), pivotAt(b, newPart, 'nb2', F)];
 
-  const bbMat = b.std('#8c93b8', { rough: 0.35, coat: 0.5, name: 'backbone' });
-  const phMat = b.std('#e9a23a', { rough: 0.35, coat: 0.4, name: 'phosphate' });
+  const bbMat = b.std('#8c93b8', { rough: 0.5, coat: 0.25, name: 'backbone' });
+  const phMat = b.std('#e9a23a', { rough: 0.5, coat: 0.25, name: 'phosphate' });
   const bbPts = (s) => Array.from({ length: N + 1 }, (_, i) => pos(i, s));
   const sweepRange = (s, a, c) => {
     // finer spline points so the helix is round
