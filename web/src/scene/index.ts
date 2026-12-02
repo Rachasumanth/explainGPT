@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, Clock, Color, Fog, Object3D, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, WebGLRenderer,
+  NeutralToneMapping, Clock, Color, Fog, type Mesh, Object3D, PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -8,11 +8,21 @@ import { createBoard } from './board/board';
 import { createCameraDirector } from './camera';
 import { buildAnchors, buildZones, type ClassroomLayout } from './config';
 import { createEquipment } from './equipment/manager';
-import { createLighting } from './lighting';
-import { defaultLimits, initialQuality, stepQuality } from './quality';
+import { createContactShadows } from './contact-shadows';
+import { loadEnvironment, type Environment } from './environment';
+import { createLighting, type FocusTarget } from './lighting';
+import { isLightingPreset } from './lighting-presets';
+import { tuneClassroomMaterials, tuneEquipmentMaterial, tuneTeacherMaterials } from './materials';
+import { createPost, type Post } from './post';
+import { defaultLimits, featuresOf, initialTier, stepTier, tierLabel } from './quality';
 import { loadTeacher } from './teacher';
 
 export type { ClassroomScene, CreateSceneOptions } from './api';
+
+const ENV_URL = '/env/small_empty_room_1_1k.hdr';
+// Khronos PBR Neutral leaves base colours alone below about 0.8. ACES crushed the board's dark blue once the post chain
+// tone mapped it (the board material opts out of tone mapping when rendering directly), and AgX washed the room out.
+const TONE_MAPPING = NeutralToneMapping;
 
 export async function createClassroomScene(opts: CreateSceneOptions): Promise<ClassroomScene> {
   const modelsUrl = opts.modelsUrl ?? '/models';
@@ -23,23 +33,27 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
   const anchors = buildAnchors(layout);
   const zones = buildZones(layout);
 
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  // Edges are anti-aliased by the multisampled post target and SMAA, the canvas itself does not need MSAA.
+  const renderer = new WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.toneMapping = TONE_MAPPING;
   renderer.toneMappingExposure = 1.0;
   // Cutaways clip the skin of an object with a plane on its materials.
   renderer.localClippingEnabled = true;
-  renderer.shadowMap.enabled = true;
   container.appendChild(renderer.domElement);
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
 
   const limits = defaultLimits(window.devicePixelRatio || 1);
-  const forced = Number(new URLSearchParams(location.search).get('pr'));
-  let quality = initialQuality(limits);
-  if (forced > 0) quality = { ...quality, pixelRatio: forced };
-  const stats = { fps: 60, pixelRatio: quality.pixelRatio };
+  const params = new URLSearchParams(location.search);
+  const forcedRatio = Number(params.get('pr'));
+  const forcedTier = params.has('tier') ? Number(params.get('tier')) : NaN;
+  // Screenshots and tests pin the quality, so what they show does not depend on how fast the machine is.
+  const forced = forcedRatio > 0 || Number.isFinite(forcedTier);
+  let quality = initialTier(limits, Number.isFinite(forcedTier) ? forcedTier : 0);
+  if (forcedRatio > 0) quality = { ...quality, pixelRatio: forcedRatio };
+  const stats = { fps: 60, pixelRatio: quality.pixelRatio, tier: tierLabel(quality, limits) };
 
   const scene = new Scene();
   scene.background = new Color('#cfd8e3');
@@ -47,6 +61,7 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
 
   const camera = new PerspectiveCamera(50, 1, 0.05, 60);
 
+  let post: Post | null = null;
   const resize = () => {
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
@@ -54,6 +69,7 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    post?.setSize(w, h, quality.pixelRatio);
   };
   resize();
   const ro = new ResizeObserver(resize);
@@ -61,14 +77,38 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
 
   // Equipment glbs are meshopt compressed, the teacher and classroom are not.
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const lights = createLighting(scene, anchors, layout.anchors.window.direction);
 
-  const [classroom, teacher] = await Promise.all([
+  // Where the camera looks decides what the rig lights. Positions are read live, the teacher walks.
+  const chest = new Vector3();
+  const focusTargets: FocusTarget[] = [];
+  const lights = createLighting(scene, renderer, () => focusTargets);
+
+  // From the room centre toward the window, in the angle convention of the equirect lookup.
+  const windowAzimuth = Math.atan2(anchors.window.z, anchors.window.x);
+  // A missing HDRI must not stop the lesson: the scene falls back to flat ambient light and the status says so.
+  const envPromise: Promise<Environment | null> = loadEnvironment(renderer, `${ENV_URL}`, windowAzimuth).catch((e) => {
+    console.warn('environment failed to load', e instanceof Error ? e.message : e);
+    return null;
+  });
+
+  const [classroom, teacher, env] = await Promise.all([
     loader.loadAsync(`${modelsUrl}/classroom/classroom.glb`),
     loadTeacher(loader, modelsUrl, animUrl, zones.home),
+    envPromise,
   ]);
+  if (env) {
+    scene.environment = env.texture;
+    scene.environmentRotation.y = env.rotationY;
+    scene.environmentIntensity = 1;
+  } else {
+    lights.setFallbackAmbient(0.9);
+  }
+  lights.setWindowMaterials(tuneClassroomMaterials(classroom.scene));
+  tuneTeacherMaterials(teacher.root);
+  // The key lamp sits outside the room, so a shell that casts shadows would black the room out and leak light along its seams.
+  // Walls, floor, ceiling, doors and windows (pack prefix A) only receive. Furniture and props cast.
   classroom.scene.traverse((o: Object3D) => {
-    if ((o as { isMesh?: boolean }).isMesh) { o.castShadow = true; o.receiveShadow = true; }
+    if ((o as { isMesh?: boolean }).isMesh) { o.castShadow = !/^A\d/.test(o.name); o.receiveShadow = true; }
   });
   // The pack's stack of textbooks sits between the two equipment slots. The glb keeps the mesh names from the
   // pack, not the names in the layout file, so find it by name and position.
@@ -82,6 +122,56 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
   const board = createBoard(anchors, renderer.capabilities.getMaxAnisotropy());
   const equipment = createEquipment({ anchors, modelsUrl, loader, goCamera: (p) => { void director.go(p); } });
   scene.add(board.object, equipment.group);
+
+  focusTargets.push(
+    { point: chest, radius: 1.3 },
+    { point: new Vector3(anchors.demoTable.x, anchors.demoTable.y + 0.3, anchors.demoTable.z), radius: 0.9 },
+    { point: anchors.smartboard.position, radius: 2.4 },
+  );
+
+  const contact = createContactShadows(scene, [
+    { size: 2.2, reach: 0.55, darkness: 1.6, opacity: 0.75, active: () => true, centre: (o) => { o.x = teacher.root.position.x; o.y = teacher.root.position.y; o.z = teacher.root.position.z; } },
+    {
+      size: 1.7, reach: 0.6, darkness: 1.6, opacity: 0.7,
+      active: () => equipment.group.children.some((c) => c.visible),
+      centre: (o) => { o.x = anchors.demoTable.x; o.y = anchors.demoTable.y; o.z = anchors.demoTable.z; },
+    },
+  ], featuresOf(quality.level).contactSize);
+  const casters = [teacher.root, equipment.group];
+
+  // Items bring their own cloned materials, so tune each one the first time it shows up under the group.
+  const tuned = new WeakSet<object>();
+  let seenItems = '';
+  const tuneNewEquipment = () => {
+    const sig = equipment.group.children.map((c) => c.id).join(',');
+    if (sig === seenItems) return;
+    seenItems = sig;
+    equipment.group.traverse((o) => {
+      const mesh = o as Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if (!tuned.has(m)) { tuned.add(m); tuneEquipmentMaterial(m); }
+      }
+    });
+  };
+
+  try {
+    // `?post=0` renders straight to the canvas, to tell post-processing problems from lighting problems.
+    if (params.get('post') === '0') throw new Error('post disabled by url');
+    post = createPost(renderer, scene, camera, Math.max(1, container.clientWidth), Math.max(1, container.clientHeight), quality.pixelRatio);
+  } catch (e) {
+    // Plain rendering still works without the chain, only with less depth and no anti-aliasing.
+    console.warn('post processing unavailable', e instanceof Error ? e.message : e);
+    post = null;
+  }
+  const applyTier = () => {
+    const f = featuresOf(quality.level);
+    post?.setFeatures(f);
+    lights.setShadowSize(f.shadowSize);
+    contact.setResolution(f.contactSize);
+    stats.tier = tierLabel(quality, limits);
+  };
+  applyTier();
 
   const frameCbs = new Set<(f: FrameInfo) => void>();
   const pickCbs = new Set<(e: PickEvent) => void>();
@@ -101,20 +191,28 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
       stats.fps = sampleFrames / sampleTime;
       sampleFrames = 0;
       sampleTime = 0;
-      if (!(forced > 0) && document.visibilityState === 'visible' && time > 4) {
-        const next = stepQuality(quality, stats.fps, limits);
-        if (next.pixelRatio !== quality.pixelRatio) { quality = next; resize(); }
-        else quality = next;
+      if (!forced && document.visibilityState === 'visible' && time > 4) {
+        const next = stepTier(quality, stats.fps, limits);
+        const ratioChanged = next.pixelRatio !== quality.pixelRatio;
+        const levelChanged = next.level !== quality.level;
+        quality = next;
+        if (ratioChanged) resize();
+        if (levelChanged) applyTier();
       }
       stats.pixelRatio = quality.pixelRatio;
+      stats.tier = tierLabel(quality, limits);
     }
     director.update(dt);
     teacher.update(dt);
     board.update(dt);
     equipment.update(dt, time);
-    lights.update(dt);
     for (const cb of frameCbs) cb({ dt, time });
-    renderer.render(scene, camera);
+    chest.set(teacher.root.position.x, teacher.root.position.y + 1.3, teacher.root.position.z);
+    tuneNewEquipment();
+    lights.update(dt, camera);
+    contact.update(renderer, scene, casters);
+    if (post) post.render(dt);
+    else renderer.render(scene, camera);
   };
   tick();
 
@@ -155,6 +253,7 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
     equipment,
     cameraDirector: director,
     setMood: (e) => lights.setMood(e),
+    setLighting: (p) => { if (isLightingPreset(p)) lights.setPreset(p); },
     onFrame(cb) { frameCbs.add(cb); return () => { frameCbs.delete(cb); }; },
     onPick(cb) { pickCbs.add(cb); return () => { pickCbs.delete(cb); }; },
     stats,
@@ -165,6 +264,10 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
       dom.removeEventListener('pointerup', onUp);
       dom.removeEventListener('pointermove', onHover);
       director.dispose();
+      post?.dispose();
+      contact.dispose();
+      lights.dispose();
+      env?.dispose();
       equipment.dispose();
       board.dispose();
       renderer.dispose();

@@ -1,9 +1,10 @@
 // Contract between the 3D scene (web/src/scene) and the rest of the app
 // (lesson director, teacher controller, ui). Types only, so importing it is free.
 import type { AnimationClip, Camera, Object3D, Scene, Vector3, WebGLRenderer } from 'three';
+import type { LightingPreset } from '../lib/direction';
 import type { EffectId, Emotion, Slide, Zone } from '../lib/schema';
 
-export type { EffectId, Emotion, Slide, Zone };
+export type { EffectId, Emotion, LightingPreset, Slide, Zone };
 
 /** The classic five plus the shots of the stage shot menu and the slow 360 orbit. Pose definitions are in camera.ts. */
 export type CameraPreset =
@@ -210,12 +211,14 @@ export interface ClassroomScene {
   cameraDirector: CameraApi;
   /** Subtle light colour/intensity shift for the teacher's emotion. */
   setMood(emotion: Emotion): void;
+  /** Switches the lighting rig to a preset from `LIGHTING_PRESETS` and blends over one second. Unknown names are ignored. */
+  setLighting(preset: LightingPreset): void;
   /** Called every frame before render. Returns an unsubscribe function. */
   onFrame(cb: (f: FrameInfo) => void): () => void;
   /** Called when the student clicks equipment. Returns an unsubscribe function. */
   onPick(cb: (e: PickEvent) => void): () => void;
-  /** Current quality scale (renderer pixel ratio). Exposed for the status strip. */
-  readonly stats: { fps: number; pixelRatio: number };
+  /** Current quality scale (renderer pixel ratio) and tier name, for the status strip and the settings status block. */
+  readonly stats: { fps: number; pixelRatio: number; tier: string };
   dispose(): void;
 }
 
