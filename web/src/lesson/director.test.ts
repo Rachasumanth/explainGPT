@@ -121,11 +121,9 @@ type Setup = ReturnType<typeof setup>;
 
 const fail = (kind: AiFailure['kind'] = 'timeout', fallbackFrom: AiFailure['fallbackFrom'] = []) => ({ ok: false, error: { kind, message: 'x', fallbackFrom } });
 
-/** The two opener sentences that are always spoken. A third one only fills the wait for beat 1. */
+/** The first opener sentence is always spoken. The others only fill the wait for beat 1. */
 async function endOpener(t: Setup) {
   t.lines[0]!.end();
-  await settle();
-  t.lines[1]!.end();
   await settle();
 }
 
@@ -164,11 +162,8 @@ describe('director: directed lesson', () => {
     expect(t.lines).toHaveLength(1);
     t.lines[0]!.end();
     await settle();
-    expect(t.lines[1]!.text).toContain('water cycle');
-    t.lines[1]!.end();
-    await settle();
-    expect(t.lines).toHaveLength(3);
-    expect(t.lines[2]!.text).toBe(beatText(0)[0]);
+    expect(t.lines).toHaveLength(2);
+    expect(t.lines[1]!.text).toBe(beatText(0)[0]);
   });
 
   it('plays beat 1 without waiting for the other beats', async () => {
@@ -243,7 +238,10 @@ describe('director: directed lesson', () => {
     t.okOutline();
     await settle();
     await endOpener(t);
-    // Beat 1 is still out: the third sentence fills the wait, then one filler line.
+    // Beat 1 is still out: the other opener sentences fill the wait, then one filler line.
+    expect(t.lines[1]!.text).toContain('water cycle');
+    t.lines[1]!.end();
+    await settle();
     expect(t.lines[2]!.text).toMatch(/moment/);
     t.lines[2]!.end();
     await settle();
@@ -263,7 +261,7 @@ describe('director: directed lesson', () => {
     await settle();
     await endOpener(t);
     expect(t.director.get().state).toMatchObject({ phase: 'playing', source: 'ai' });
-    expect(t.lines[2]!.text).toContain(WATER_OUTLINE.beats[0]!.title);
+    expect(t.lines[1]!.text).toContain(WATER_OUTLINE.beats[0]!.title);
     const status = t.director.get().status;
     expect(status).toMatchObject({ kind: 'ai' });
     expect((status as { fallbackFrom: unknown[] }).fallbackFrom).toEqual([{ provider: 'beat 1', reason: expect.stringContaining('timed out') }]);
@@ -278,7 +276,7 @@ describe('director: directed lesson', () => {
     const v = t.director.get();
     expect(v.state).toMatchObject({ phase: 'playing', source: 'template' });
     expect(v.status).toMatchObject({ kind: 'offline', label: 'offline template', fallbackFrom: [{ provider: 'groq', reason: 'timeout' }] });
-    expect(t.lines[2]!.text).toContain('make their own food');
+    expect(t.lines[1]!.text).toContain('make their own food');
     expect(t.ai.beat).not.toHaveBeenCalled();
   });
 
@@ -377,9 +375,9 @@ describe('director: directed lesson', () => {
 
   it('moves on when staging a beat throws', async () => {
     const t = setup();
-    // Calls: two opener sentences, then one per line of beat 1, then the first line of beat 2, which fails.
+    // Calls: the opener sentence, then one per line of beat 1, then the first line of beat 2, which fails.
     let n = 0;
-    t.teacher.setEmotion.mockImplementation(() => { if (++n === 2 + beatText(0).length + 1) throw new Error('boom'); });
+    t.teacher.setEmotion.mockImplementation(() => { if (++n === 1 + beatText(0).length + 1) throw new Error('boom'); });
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     t.director.start('water cycle');
     t.okOutline();

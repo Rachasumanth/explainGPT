@@ -33,8 +33,8 @@ export function openerPlan(beat: Beat): PlannedBeat {
   return { direction: { ...plan.direction, lighting: 'warm_welcome', lines }, legacy: undefined };
 }
 
-/** Sentences of the opener that are always spoken. The ones after them only fill the wait for beat 1. */
-export const OPENER_CORE_LINES = 2;
+/** Sentences of the opener that are always spoken. The ones after them only fill the wait for beat 1, so a quick backend starts the lesson sooner. */
+export const OPENER_CORE_LINES = 1;
 
 const MAX_NARRATION = 1200;
 
