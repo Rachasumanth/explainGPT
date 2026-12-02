@@ -16,3 +16,7 @@
 - [ ] `teacher.perform` `faceQuery` (face side)
 - [x] renders of every clip checked by eye, at least first, stroke and last (stills at 160 px per cell, not motion)
 - [ ] watch the library clips in motion on a GPU machine: loop points, foot sliding, timing frame
+- [x] start pose: `start_pose.json` from `idle_relaxed` frame 0, applied by `scene/teacher.ts` before any pack loads (TA-23)
+- [x] dance loops with arms up, circles and a step; arm swing in the walks; readable `emphasize_talk*` (TA-24, TA-25)
+- [x] hand travel test with floors per class (TA-24)
+- [ ] check the one second arm circles of `mgv_002578` against the step in motion on a GPU machine

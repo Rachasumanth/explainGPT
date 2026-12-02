@@ -34,3 +34,10 @@ Notation: EARS. Pipeline notes are in `docs/animation-pipeline.md`.
 - **TA-20** WHEN `teacher.perform({ bodyQuery })` is called THE SYSTEM SHALL score clips by keyword overlap with name, description and keywords, prefer the category implied by the context (seated, dance, greeting), load the pack if needed, and play the best match, and WHEN `hold` is true THE SYSTEM SHALL loop it until the next request.
 - **TA-21** WHEN an emotion is set THE SYSTEM SHALL pick a face clip whose `teacherEmotion` matches and blend it as the additive expression layer.
 - **TA-22** WHEN the library loads THE SYSTEM SHALL keep total body pack size under 25 MB and face packs under 6 MB.
+
+## Start pose and hand travel
+
+- **TA-23** WHEN the teacher model has loaded and no clip pack has arrived THE SYSTEM SHALL show the teacher in the first frame of `idle_relaxed` (`start_pose.json`), with both upper arms within 15 degrees of straight down, and WHEN the file is missing THE SYSTEM SHALL keep the model's own pose and list the file in `failedClips`.
+- **TA-24** WHEN the body library is built THE SYSTEM SHALL move a hand at least 60 cm in every dance clip, 25 cm in every lesson walk and 15 cm in every other lesson gesture, talk gesture and greeting clip, measured as the largest distance between two of 12 evenly spaced hand positions, except clips listed by name in `tools/test/hand-travel.test.mjs` as a nod, head turn, bow or held pose.
+- **TA-25** WHEN a clip is marked `loop` and is one of the two dance loops THE SYSTEM SHALL end within 3 cm of where it starts for hands, head and feet.
+

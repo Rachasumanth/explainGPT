@@ -6,11 +6,11 @@ Everything here is under `tools/` and writes to `web/public/anim/`.
 npm run anim:download -w tools     # CC0 packs, the Bandai Namco dataset and the CMU trials into assets-src/anim (needs network)
 npm run anim:retarget -w tools     # pack_*.glb + body_manifest.json, about 40 s
 npm run face -w tools              # face_*.json + face_manifest.json
-npm run anim:sheet -w tools        # contact sheet of every body clip at its stroke time (add -- --triple for first, stroke, last)
+npm run anim:sheet -w tools        # contact sheet of every body clip at its stroke time (add -- --triple for first, stroke, last, -- --strip=12 for a filmstrip per clip, -- --side for a camera at the character's left)
 node anim-survey.mjs cmu:13_11 bandai:1/walk_normal_002 ual1:Idle_Loop    # frames across source clips, to choose a window
 ```
 
-`npm run convert:character -w tools` has to run first, because the retargeter reads `web/public/models/teacher/teacher.glb`. `node retarget-anim.mjs --only=a,b` builds just those clips into `assets-src/anim-preview`, `web/public` stays as it is.
+`npm run convert:character -w tools` has to run first, because the retargeter reads `web/public/models/teacher/teacher.glb`. `node retarget-anim.mjs --only=a,b` builds just those clips into `assets-src/anim-preview`, `web/public` stays as it is (add `--force-manifest` to get a manifest there, which `anim-sheet.mjs --manifest` needs). Render a filmstrip of the result with `node anim-sheet.mjs --manifest ../assets-src/anim-preview/body_manifest.json --match='^name$' --strip=12 --cols=12`.
 
 ## Body clips
 
@@ -64,11 +64,33 @@ A clip whose source is a little short is slowed down (at most 0.87x), a source t
 5. `carryArms`: the pack idles hold the upper arms 25 to 45 degrees away from the body, which still reads as an A-pose on this slim character. The angle from straight down is scaled by 0.35 below 45 degrees and the scale returns to 1 at 95 degrees, so raised arms are untouched. The arm turns rigidly about the shoulder, so the elbow bend and hand pose stay. This replaces the fixed 6 and 16 degree pulls.
 6. `plantLegs` (clip option `neutralLegs`): the UAL idle stands with one foot 40 cm ahead of the other. Standing clips built on it (idle, talk, authored gestures) use the teacher's own standing legs and a fixed pelvis position, hips and spine keep the source motion.
 
+7. `armSwing` (`anim/arm-swing.mjs`, clip option `swing`): step 5 also flattens the arm swing of a walk to 7 to 9 cm. The walks that use it (`walk_formal*`, `walk_casual`, `walk_c`, `walk_backwards`, `walk_turn_*`) swing each arm about the shoulder in step with the opposite thigh (read from the thigh the clip already has, so the phase is right for any walk), open the elbow 75 percent towards straight (the formal walk holds the forearms folded across the belly) and bend it a little more as the arm comes forward. Hand travel goes from 8 cm to about 50 cm.
+
 Mirroring reflects the world-space delta across the YZ plane and swaps left and right bones.
 
 `strokeTime` is when the hands or head are furthest from where they started, relative to the chest. For idle and walk it is half the duration.
 
+## Start pose
+
+`teacher.glb` rests in an A-pose, with the upper arms about 40 degrees from straight down, and the first clip pack is about 1.8 MB. So that the teacher never shows the rest pose while it loads, the build also writes `web/public/anim/start_pose.json` (about 3 KB): frame 0 of `idle_relaxed`, one local quaternion per bone plus the pelvis position. `web/src/scene/teacher.ts` fetches it next to `teacher.glb` and `scene/start-pose.ts` applies it before the teacher is added to the scene. Frame 0 of the idle is the same pose, so the hand over to the clip does not pop. Upper arms measured in the running app with the core pack held back: 8.6 and 10.1 degrees from down. If the file is missing the teacher shows the model's own pose and `failedClips` lists `start_pose.json`.
+
+## Hand travel
+
+A gesture or dance that does not move its hands does not read on screen. `anim/hand-travel.mjs` measures it: 12 evenly spaced poses of the clip, the largest distance between any two positions of one hand in the world frame (root motion is already removed), the larger of the two hands. `tools/test/hand-travel.test.mjs` checks every manifest entry against a floor for its class. The floors come from the survey of the regenerated library, where each class has a clear gap:
+
+| Class | Which clips | Floor | Lowest clip now |
+| --- | --- | --- | --- |
+| dance | category `dance` or "danc" in the description | 60 cm | 81 cm |
+| walk | lesson walks | 25 cm | 32 cm (`walk_b`) |
+| gesture | `lesson` clips that are not idle or walk | 15 cm | 16 cm (`emphasize_use_item`) |
+| talk | category `talk_gesture`, `emphasize_talk*` | 15 cm | 16 cm |
+| greeting | category `greeting` | 15 cm | 17 cm |
+
+Clips that are a nod, a head turn, a bow or a held pose are listed by name with the reason in `STILL_ON_PURPOSE` in the test. A new clip under its floor fails the test until it is fixed or listed there with a reason, and a listed clip that now clears its floor fails too. The test also checks that the two looping dances end where they start. Idles are not measured on purpose.
+
 ## Authored gestures
+
+The two looping dances (`mgv_002578` "arms moving in circular", `mgv_009404_p1` "uplifted arms then waves them") play the 1 s `Dance_Loop` of the Universal Animation Library for legs and bounce, repeated, with authored arms (`dance_circles`, `dance_wave` in `library-gestures.mjs`), hip isolation (`hips: { roll, yaw }` in a key tilts and turns the pelvis while legs and chest keep their orientation), and a step on the beat (`legs`). The arm keys are sampled at 30 fps (`dense`) because the author eases every segment between hand placed keys to a stop, which would make a circle pulse. Dance mocap was tried first: the two Bandai files `dance-short` and `dance-long` are choreography that does not repeat, and the best 1 s and 6 s windows have 30 cm between first and last pose, so a loop would have to blend away most of the motion. The CMU dance trials (subjects 5, 49, 60, 143 and others) were not tried and are an option for a third dance. Hand travel is 80 cm for both. `emphasize_talk*` are authored on the talking idle the same way (open hands that move 40 to 45 cm), so the head and body keep the mocap talking motion.
 
 `tools/anim/gestures.mjs` lists keyframes of arm directions in the character frame (`out`, `up`, `fwd`), wrist roll, finger shape (`relaxed`, `flat`, `point`, `thumbs_up`), head angles and shoulder shrug. `tools/anim/author.mjs` solves them on top of a retargeted idle or walk, blending each arm in by a weight, so legs, spine and breathing stay motion-captured. `mirror: true` plays the right-hand keys on the left arm.
 
@@ -124,6 +146,7 @@ Output is deterministic: two runs write identical bytes.
 
 ## Known limits
 
+- Dance, walk and talk gestures were checked as 12 frame filmstrips from the front and from the side, not at 60 fps. The arm circles of `mgv_002578` run at one turn per second, which may look hurried next to the 1 s step.
 - Authored gestures were checked by rendering stills (`npm run anim:sheet`), not by watching them move. Timing and easing are untuned.
 - Foot contacts are not corrected, so a retargeted walk can slide slightly if the controller speed does not match `speed`.
 - Hair bangs cover the brows on the teacher model, so brow expressions are subtle on screen. Sad, angry and confused lean on the eyelids and mouth because of that.
