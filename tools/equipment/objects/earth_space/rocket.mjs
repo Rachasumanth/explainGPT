@@ -92,7 +92,7 @@ export async function build(b) {
   const seams = [];
   for (const y of [9.5, 16, 21.5]) seams.push(G.at(G.torus(R + 0.015, 0.03, 4, 36), { p: [0, y, 0], r: [Math.PI / 2, 0, 0] }));
   b.add(shell1, G.merge(seams), b.std('#9aa0a6', { rough: 0.5, name: 'seam' }));
-  b.add(shell1, G.bend(G.text('EXPLAIN', { size: 0.95, depth: 0.06, weight: 0.15, align: 'center' }), R + 0.02), 'black', { p: [0, 18.4, 0] });
+  b.add(shell1, G.bend(G.text('EXPLAIN', { size: 0.75, depth: 0.06, weight: 0.12, align: 'center' }), R + 0.02), 'black', { p: [0, 18.4, 0] });
   const band = G.decalBand(R + 0.03, R + 0.03, 1.4, Math.PI * 2, 36);
   await b.decal(shell1, { preset: 'checker', a: '#f2f2f0', b: '#1b1c1f', n: 2, cols: 24 }, band, { p: [0, 23.8, 0] });
   await b.decal(shell1, { preset: 'vstripes', a: '#d6453d', b: '#f2f2f0', n: 8 }, G.decalBand(R + 0.03, R + 0.03, 0.9, Math.PI * 2, 36), { p: [0, 6.3, 0] });
