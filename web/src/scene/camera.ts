@@ -52,6 +52,12 @@ export function presetPose(preset: CameraPreset, ctx: PoseContext): Pose {
       };
     case 'student_pov':
       return { position: anchors.student.clone(), target: new Vector3(0, 1.45, -3.2), fov: 50 };
+    case 'front':
+      // Waist-up, straight on, the framing of a video call.
+      return { position: new Vector3(teacher.x, 1.55, teacher.z + 2.6), target: new Vector3(teacher.x, 1.3, teacher.z), fov: 36 };
+    case 'object_closeup':
+      // The item in the primary slot fills the frame.
+      return { position: new Vector3(anchors.slots.primary.x, anchors.slots.primary.y + 0.6, anchors.slots.primary.z + 1.05), target: new Vector3(anchors.slots.primary.x, anchors.slots.primary.y + 0.3, anchors.slots.primary.z), fov: 36 };
     case 'overview':
       // The other back corner from `wide` and higher, so the whole front of the room is in frame.
       return { position: new Vector3(-2.7, 2.65, 3.9), target: new Vector3(0, 0.9, -2.7), fov: 60 };
@@ -131,6 +137,11 @@ export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement
   let orbitOn = false;
   let orbit: Orbit = { yaw: 0, pitch: 0 };
   let dragging: { x: number; y: number; moved: boolean } | null = null;
+  // Handheld drift: slow sums of sines in metres, faded in and out so a cut to a close shot does not jump.
+  let handheldOn = false;
+  let handheld = 0;
+  const shake = new Vector3();
+  const aim = new Vector3();
 
   const poseOf = (p: CameraPreset) => presetPose(p, { ...ctx, time: clock });
   const current: Pose = poseOf(initial);
@@ -138,7 +149,13 @@ export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement
 
   function apply(pose: Pose) {
     applyOrbit(pose.position, pose.target, orbit, camera.position);
-    camera.lookAt(pose.target);
+    if (handheld > 0.001) {
+      camera.position.add(shake.set(Math.sin(clock * 1.3) * 0.007 + Math.sin(clock * 2.9) * 0.003, Math.sin(clock * 1.7 + 1) * 0.006, Math.sin(clock * 1.1 + 2) * 0.006).multiplyScalar(handheld));
+      aim.copy(pose.target).add(shake.set(Math.sin(clock * 0.9 + 3) * 0.006, Math.sin(clock * 1.9) * 0.004, 0).multiplyScalar(handheld));
+      camera.lookAt(aim);
+    } else {
+      camera.lookAt(pose.target);
+    }
     if (Math.abs(camera.fov - pose.fov) > 0.01) {
       camera.fov = pose.fov;
       camera.updateProjectionMatrix();
@@ -176,6 +193,9 @@ export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement
         move = { from, elapsed: 0, duration: Math.max(duration, 0.001), resolve };
       });
     },
+    setHandheld(on) {
+      handheldOn = on;
+    },
     setOrbit(enabled) {
       orbitOn = enabled;
       if (!enabled) dragging = null;
@@ -199,6 +219,7 @@ export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement
         current.target.copy(dest.target);
         current.fov = dest.fov;
       }
+      handheld += ((handheldOn ? 1 : 0) - handheld) * (1 - Math.exp(-2 * dt));
       // Orbit eases back to centre when it is switched off, so playback always starts from the preset.
       if (!orbitOn && (orbit.yaw !== 0 || orbit.pitch !== 0)) {
         const f = 1 - Math.exp(-6 * dt);

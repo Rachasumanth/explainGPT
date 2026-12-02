@@ -9,6 +9,7 @@ export type { EffectId, Emotion, Slide, Zone };
 export type CameraPreset =
   | 'wide' | 'board' | 'table' | 'teacher_close' | 'student_pov'
   | 'overview' | 'two_shot' | 'hero_angle' | 'face_closeup' | 'board_focus' | 'ots_board' | 'ots_tool' | 'lab_bench'
+  | 'front' | 'object_closeup'
   | 'orbit_360';
 export type SlotName = 'primary' | 'secondary';
 
@@ -178,6 +179,8 @@ export interface FrameInfo {
 }
 
 export interface ClassroomScene {
+  /** Slight handheld drift for close shots. Optional so a test double can leave it out. */
+  setHandheld?(on: boolean): void;
   renderer: WebGLRenderer;
   scene: Scene;
   camera: Camera;

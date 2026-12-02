@@ -101,3 +101,20 @@ describe('easing and orbit', () => {
     expect(applyOrbit(pos, new Vector3(0, 1, 0), { yaw: 0, pitch: 0 }).distanceTo(pos)).toBeCloseTo(0, 8);
   });
 });
+
+describe('director shots', () => {
+  it('front and object_closeup stay inside the room and look at the teacher and the primary slot', () => {
+    for (const teacher of [anchors.teacher, new Vector3(-2.2, 0, -3.6), new Vector3(1.4, 0, -3.1)]) {
+      const front = presetPose('front', { anchors, teacher });
+      expect(Math.abs(front.position.x)).toBeLessThan(4);
+      expect(front.position.z).toBeLessThan(4.5);
+      expect(front.target.x).toBeCloseTo(teacher.x);
+      expect(front.position.x).toBeCloseTo(teacher.x);
+    }
+    const close = presetPose('object_closeup', { anchors, teacher: anchors.teacher });
+    expect(close.target.x).toBeCloseTo(anchors.slots.primary.x);
+    expect(close.position.distanceTo(close.target)).toBeGreaterThan(0.9);
+    expect(close.position.distanceTo(close.target)).toBeLessThan(1.6);
+    expect(close.position.y).toBeGreaterThan(anchors.slots.primary.y);
+  });
+});
