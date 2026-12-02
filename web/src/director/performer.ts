@@ -1,0 +1,265 @@
+// Plays a directed beat on the scene and the teacher (DS-15): lighting and board at the beat start, the face emotion and
+// the look at the line start, the gesture and the equipment cues at their place in the line, the camera through the operator.
+import type { LightingPreset, Shot } from '../lib/direction';
+import type { Emotion, Slide, Zone } from '../lib/schema';
+import type { BoardApi, CameraApi, EquipmentApi } from '../scene/api';
+import type { LookTarget, TeacherController } from '../teacher/controller';
+import type { CameraOperator } from './camera-operator';
+import type { PlannedBeat } from './plan';
+import type { TimedCue, TimedLine } from './timeline';
+
+export interface PerformerScene {
+  board: Pick<BoardApi, 'show' | 'highlight' | 'setImage'>;
+  equipment: Pick<EquipmentApi, 'showById' | 'current' | 'highlight' | 'explode' | 'rotate' | 'reset'> & Partial<Pick<EquipmentApi, 'act' | 'actions' | 'parts'>>;
+  cameraDirector: Pick<CameraApi, 'go'> & Partial<Pick<CameraApi, 'setHandheld'>>;
+  setMood(emotion: Emotion): void;
+  /** Someone else adds this to the scene. Until it exists the preset is not applied. */
+  setLighting?(preset: LightingPreset): void;
+}
+
+export type PerformerTeacher = Pick<TeacherController, 'setEmotion' | 'gesture' | 'walkTo' | 'lookAt' | 'perform'>;
+
+export interface PerformerDeps {
+  scene: PerformerScene;
+  teacher: PerformerTeacher;
+  camera: CameraOperator;
+  /** Monotonic milliseconds, the clock the camera operator holds its shots on. */
+  now(): number;
+  /** How often cues are checked while a line plays. */
+  tickMs?: number;
+}
+
+export interface LineHandle {
+  /** The voice (or the timer fallback) began. Cues on the speech clock start counting from here. */
+  started(): void;
+  stop(): void;
+}
+
+export interface BeatStart {
+  /** First beat of the lesson, so the camera opens with a two-shot. */
+  first: boolean;
+}
+
+export interface LineStart {
+  /** The speech clock in milliseconds since the first word. */
+  clock(): number;
+  /** The camera cuts on this line (first line of a beat or of an answer). */
+  cut: boolean;
+  intensity?: number;
+}
+
+const OBJECT_SHOTS: ReadonlySet<Shot> = new Set(['table', 'lab_bench', 'ots_tool', 'object_closeup']);
+const COMMON_ACTIONS: ReadonlySet<string> = new Set(['highlight', 'isolate', 'explode', 'assemble', 'rotate', 'reset', 'label']);
+const COMPLEX_PARTS = 6;
+const DEFAULT_TICK_MS = 50;
+
+export interface Performer {
+  beginBeat(plan: PlannedBeat, opts: BeatStart): void;
+  beginLine(line: TimedLine, opts: LineStart): LineHandle;
+  /** Stops cue timers. What is on the board and the table stays. */
+  cancel(): void;
+}
+
+export function creditLine(image: { author: string; provider: 'unsplash' | 'wikimedia' }): string {
+  return `Photo by ${image.author} on ${image.provider === 'unsplash' ? 'Unsplash' : 'Wikimedia Commons'}`;
+}
+
+function slideFor(plan: PlannedBeat): Slide {
+  const slide = plan.direction.slide;
+  // A photo turns a plain slide into an image slide, and an image slide without a photo falls back to bullets.
+  if (plan.image && slide.layout === 'bullets') return { ...slide, layout: 'image' };
+  if (!plan.image && slide.layout === 'image') return { ...slide, layout: 'bullets' };
+  return slide;
+}
+
+export function createPerformer(deps: PerformerDeps): Performer {
+  const { scene, teacher, camera } = deps;
+  let stopLine: (() => void) | undefined;
+  let firstBeat = false;
+  let zone: Zone = 'home';
+  let objectId: string | undefined;
+  let beatTicket = 0;
+
+  // Staging must never stop a lesson: a call that throws or rejects is dropped.
+  const guard = (work: () => unknown) => {
+    try {
+      void Promise.resolve(work()).catch(() => undefined);
+    } catch {
+      // A scene call that throws is dropped like one that rejects.
+    }
+  };
+
+  function hasObject(): boolean {
+    return !!scene.equipment.current('primary');
+  }
+
+  function partCount(): number {
+    const listed = scene.equipment.parts?.('primary');
+    return listed ? listed.length : (scene.equipment.current('primary')?.entry.nodes.length ?? 0);
+  }
+
+  async function runEquipment(cue: TimedCue & { action: { kind: 'equipment' } }) {
+    const { cue: c } = cue.action;
+    const eq = scene.equipment;
+    // No object means board only. A cue for something that is not on the table does nothing.
+    const shown = eq.current('primary');
+    if (!shown) return;
+    try {
+      if (eq.act) {
+        const known = eq.actions?.('primary');
+        if (known && !COMMON_ACTIONS.has(c.action) && !known.some((a) => a.id === c.action)) return;
+        await eq.act('primary', c.action, { part: c.part, params: c.params });
+        return;
+      }
+      // Catalog v1 has no action manifest, so only the common actions have a meaning.
+      const node = c.part ? [c.part, `part_${c.part}`].find((n) => shown.entry.nodes.includes(n)) : undefined;
+      switch (c.action) {
+        case 'highlight':
+        case 'isolate':
+        case 'label':
+          eq.highlight(true, { slot: 'primary', node });
+          break;
+        case 'explode':
+          eq.explode(1, { slot: 'primary' });
+          break;
+        case 'assemble':
+          eq.explode(0, { slot: 'primary' });
+          break;
+        case 'rotate':
+          eq.rotate(true, { slot: 'primary', speed: typeof c.params?.speed === 'number' ? c.params.speed : undefined });
+          break;
+        case 'reset':
+          eq.explode(0, { slot: 'primary' });
+          eq.rotate(false, { slot: 'primary' });
+          eq.highlight(false, { slot: 'primary' });
+          break;
+      }
+    } catch {
+      // A failing action must not stop the lesson (EC2-11).
+    }
+  }
+
+  function fire(line: TimedLine, cue: TimedCue, intensity: number | undefined) {
+    const a = cue.action;
+    switch (a.kind) {
+      case 'gesture':
+        if (a.bodyQuery) guard(() => teacher.perform({ bodyQuery: a.bodyQuery, gesture: a.gesture, intensity, timeline: line.lip }));
+        else teacher.gesture(a.gesture, { intensity, timeline: line.lip });
+        break;
+      case 'highlight':
+        scene.board.highlight(a.index);
+        break;
+      case 'equipment':
+        guard(() => runEquipment({ ...cue, action: a }));
+        break;
+    }
+  }
+
+  return {
+    beginBeat(plan, opts) {
+      const ticket = ++beatTicket;
+      firstBeat = opts.first;
+      const d = plan.direction;
+      if (plan.answer) {
+        // An answer keeps the lighting and the object of the beat it interrupts.
+        if (!plan.answer.keepSlide) guard(() => scene.board.show(d.slide));
+        return;
+      }
+      scene.setLighting?.(d.lighting);
+      const slide = slideFor(plan);
+      guard(() => scene.board.show(slide));
+      if (slide.layout === 'image' && plan.image) {
+        scene.board.setImage(plan.image.url, { caption: d.image?.caption || plan.image.alt || undefined, credit: creditLine(plan.image) });
+      } else {
+        scene.board.setImage(undefined);
+      }
+      // Built-in beats name their equipment by query and the lesson director sets that up itself.
+      if (plan.legacy) return;
+      const want = d.objectId ?? undefined;
+      objectId = want;
+      if (!want) {
+        // Board only: whatever the last beat left on the table goes away.
+        if (hasObject()) scene.equipment.reset();
+        return;
+      }
+      if (scene.equipment.current('primary')?.entry.id === want) return;
+      guard(() =>
+        scene.equipment.showById(want, 'primary').then((shown) => {
+          if (!shown && ticket === beatTicket) objectId = undefined;
+        }),
+      );
+    },
+
+    beginLine(line, opts) {
+      stopLine?.();
+      const now = deps.now();
+      const onset = line.onset;
+      const cues = line.cues;
+      const wantsEquipment = cues.some((c) => c.action.kind === 'equipment');
+      const hasHighlight = cues.some((c) => c.action.kind === 'highlight');
+      const gestureCue = cues.find((c) => c.action.kind === 'gesture')?.action;
+      const objectOn = hasObject();
+
+      teacher.setEmotion(onset.emotion);
+      scene.setMood(onset.emotion);
+
+      let walking = false;
+      const toZone = onset.zone ?? (line.index === 0 && objectId && objectOn ? 'table_center' : undefined);
+      if (toZone && toZone !== zone) {
+        zone = toZone;
+        walking = true;
+        guard(() => teacher.walkTo(toZone));
+      }
+
+      // A shot of an empty table is never what the beat director meant. A 360 orbit is the student's tab, not a shot.
+      const explicit = onset.shot && onset.shot !== 'orbit_360' && (objectOn || !OBJECT_SHOTS.has(onset.shot)) ? onset.shot : undefined;
+      const look = onset.look ?? (wantsEquipment && objectOn ? 'equipment' : hasHighlight ? 'board' : 'student');
+      camera.line(
+        {
+          first: line.index === 0 && firstBeat,
+          cut: opts.cut,
+          explicit,
+          emotion: onset.emotion,
+          pointsAtBoard: look === 'board' || hasHighlight || (gestureCue?.kind === 'gesture' && gestureCue.gesture === 'point_board'),
+          equipment: wantsEquipment && objectOn
+            ? { partCue: cues.some((c) => c.action.kind === 'equipment' && !!c.action.cue.part), complex: partCount() >= COMPLEX_PARTS }
+            : undefined,
+          walking,
+        },
+        now,
+      );
+      const target: LookTarget = look === 'equipment' && !objectOn ? 'student' : look === 'student' && camera.looksAtCamera() ? 'camera' : look;
+      teacher.lookAt(target);
+
+      let begun = false;
+      let next = 0;
+      const due = () => {
+        const est = opts.clock();
+        while (next < cues.length && cues[next]!.atMs <= est) fire(line, cues[next++]!, opts.intensity);
+      };
+      const tick = () => {
+        camera.update(deps.now());
+        if (begun) due();
+      };
+      const timer = setInterval(tick, deps.tickMs ?? DEFAULT_TICK_MS);
+      const stop = () => {
+        clearInterval(timer);
+        if (stopLine === stop) stopLine = undefined;
+      };
+      stopLine = stop;
+
+      return {
+        started() {
+          // A second start means the real audio replaced the timer fallback. The clock restarts, cues already fired stay fired.
+          begun = true;
+          due();
+        },
+        stop,
+      };
+    },
+
+    cancel() {
+      stopLine?.();
+    },
+  };
+}

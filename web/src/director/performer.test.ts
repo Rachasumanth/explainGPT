@@ -1,0 +1,222 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BeatDirection, Line } from '../lib/direction';
+import { createCameraOperator } from './camera-operator';
+import { createPerformer, creditLine, type PerformerScene, type PerformerTeacher } from './performer';
+import { CLOUD_IMAGE, WATER_BEATS } from './fixtures';
+import { buildLine } from './timeline';
+
+function setup(opts: { current?: { id: string; nodes: string[] } | null; auto?: boolean; withAct?: boolean; setLighting?: boolean } = {}) {
+  let shown = opts.current === undefined ? { id: 'water_cycle-showcase', nodes: ['part_sun', 'part_ocean'] } : opts.current;
+  const calls: string[] = [];
+  const act = vi.fn(async () => true);
+  const scene = {
+    board: { show: vi.fn(async () => undefined), highlight: vi.fn(), setImage: vi.fn() },
+    equipment: {
+      showById: vi.fn(async (id: string) => {
+        shown = { id, nodes: ['part_x'] };
+        return { slot: 'primary', entry: { id, nodes: ['part_x'] } };
+      }),
+      current: vi.fn(() => (shown ? { slot: 'primary', entry: { id: shown.id, nodes: shown.nodes } } : null)),
+      highlight: vi.fn(),
+      explode: vi.fn(),
+      rotate: vi.fn(),
+      reset: vi.fn(() => { shown = null; }),
+      ...(opts.withAct ? { act, actions: vi.fn(() => [{ id: 'ignite' }]) } : {}),
+    },
+    cameraDirector: { go: vi.fn(async () => undefined), setHandheld: vi.fn() },
+    setMood: vi.fn(),
+    ...(opts.setLighting === false ? {} : { setLighting: vi.fn() }),
+  } as unknown as PerformerScene & { setLighting: ReturnType<typeof vi.fn> };
+  const teacher = {
+    setEmotion: vi.fn(() => calls.push('emotion')),
+    gesture: vi.fn(),
+    walkTo: vi.fn(async () => true),
+    lookAt: vi.fn(),
+    perform: vi.fn(async () => 'clip'),
+  } as unknown as PerformerTeacher;
+  let t = 0;
+  const shots: string[] = [];
+  const camera = createCameraOperator({ go: (s) => shots.push(s), auto: () => opts.auto !== false });
+  const performer = createPerformer({ scene, teacher, camera, now: () => t, tickMs: 50 });
+  return { performer, scene, teacher, shots, camera, setT: (v: number) => { t = v; }, act, calls };
+}
+
+const line = (over: Partial<Line> = {}): Line => ({ text: 'The ocean is warmed by the sun, so vapour rises quickly.', emotion: 'curious', gesture: 'explain', equipment: [], ...over });
+
+beforeEach(() => { vi.useFakeTimers(); });
+afterEach(() => { vi.useRealTimers(); });
+
+describe('performer: beat start', () => {
+  it('sets the lighting preset, the slide and the chosen object', () => {
+    const t = setup({ current: null });
+    t.performer.beginBeat({ direction: WATER_BEATS[1]! }, { first: false });
+    expect(t.scene.setLighting).toHaveBeenCalledWith('lab_cool');
+    expect(t.scene.board.show).toHaveBeenCalledTimes(1);
+    expect(t.scene.equipment.showById).toHaveBeenCalledWith('water_cycle-showcase', 'primary');
+  });
+
+  it('works when the scene has no setLighting yet', () => {
+    const t = setup({ setLighting: false });
+    expect(() => t.performer.beginBeat({ direction: WATER_BEATS[0]! }, { first: true })).not.toThrow();
+  });
+
+  it('shows no object for a beat without one and clears the table (DS-4)', () => {
+    const t = setup();
+    t.performer.beginBeat({ direction: WATER_BEATS[0]! }, { first: false });
+    expect(t.scene.equipment.showById).not.toHaveBeenCalled();
+    expect(t.scene.equipment.reset).toHaveBeenCalled();
+  });
+
+  it('does not reload the object that is already on the table', () => {
+    const t = setup();
+    t.performer.beginBeat({ direction: WATER_BEATS[1]! }, { first: false });
+    expect(t.scene.equipment.showById).not.toHaveBeenCalled();
+    expect(t.scene.equipment.reset).not.toHaveBeenCalled();
+  });
+
+  it('draws the photo with caption and attribution on an image slide', () => {
+    const t = setup();
+    t.performer.beginBeat({ direction: WATER_BEATS[2]!, image: CLOUD_IMAGE }, { first: false });
+    expect(t.scene.board.setImage).toHaveBeenCalledWith(CLOUD_IMAGE.url, { caption: 'Clouds are billions of tiny drops', credit: 'Photo by Ada Lovelace on Unsplash' });
+  });
+
+  it('turns a plain slide into an image slide when a photo came, and an image slide without a photo into bullets', () => {
+    const t = setup();
+    const plain: BeatDirection = { ...WATER_BEATS[0]! };
+    t.performer.beginBeat({ direction: plain, image: CLOUD_IMAGE }, { first: false });
+    expect(t.scene.board.show).toHaveBeenLastCalledWith(expect.objectContaining({ layout: 'image' }));
+    t.performer.beginBeat({ direction: WATER_BEATS[2]! }, { first: false });
+    expect(t.scene.board.show).toHaveBeenLastCalledWith(expect.objectContaining({ layout: 'bullets' }));
+    expect(t.scene.board.setImage).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('leaves the table, the lighting and (without a slide) the board alone for an answer', () => {
+    const t = setup();
+    t.performer.beginBeat({ direction: WATER_BEATS[0]!, answer: { keepSlide: true } }, { first: false });
+    expect(t.scene.setLighting).not.toHaveBeenCalled();
+    expect(t.scene.board.show).not.toHaveBeenCalled();
+    expect(t.scene.equipment.reset).not.toHaveBeenCalled();
+  });
+
+  it('names the photographer and the service', () => {
+    expect(creditLine({ author: 'Bo', provider: 'wikimedia' })).toBe('Photo by Bo on Wikimedia Commons');
+  });
+});
+
+describe('performer: lines', () => {
+  it('sets the emotion and look at the line start, before any audio', () => {
+    const t = setup();
+    t.performer.beginLine(buildLine(line({ emotion: 'amazed', look: 'board' }), 0), { clock: () => 0, cut: true });
+    expect(t.teacher.setEmotion).toHaveBeenCalledWith('amazed');
+    expect(t.scene.setMood).toHaveBeenCalledWith('amazed');
+    expect(t.teacher.lookAt).toHaveBeenCalledWith('board');
+    expect(t.teacher.gesture).not.toHaveBeenCalled();
+  });
+
+  it('hands the gesture to the teacher with the line timeline when the voice starts', () => {
+    const t = setup();
+    const timed = buildLine(line(), 0);
+    const h = t.performer.beginLine(timed, { clock: () => 0, cut: true, intensity: 0.6 });
+    h.started();
+    expect(t.teacher.gesture).toHaveBeenCalledWith('explain', { intensity: 0.6, timeline: timed.lip });
+  });
+
+  it('uses a body query when the line has one', () => {
+    const t = setup();
+    const timed = buildLine(line({ bodyQuery: 'spin around' }), 0);
+    t.performer.beginLine(timed, { clock: () => 0, cut: true }).started();
+    expect(t.teacher.perform).toHaveBeenCalledWith(expect.objectContaining({ bodyQuery: 'spin around', gesture: 'explain', timeline: timed.lip }));
+  });
+
+  it('runs equipment cues when the speech clock reaches them, not before', () => {
+    const t = setup({ withAct: true });
+    const timed = buildLine(line({ text: 'First look, then ignite the engine and watch the flame.', equipment: [{ action: 'ignite' }] }), 0);
+    let est = 0;
+    const h = t.performer.beginLine(timed, { clock: () => est, cut: true });
+    h.started();
+    expect(t.act).not.toHaveBeenCalled();
+    est = timed.cues.find((c) => c.action.kind === 'equipment')!.atMs + 1;
+    vi.advanceTimersByTime(60);
+    expect(t.act).toHaveBeenCalledWith('primary', 'ignite', { part: undefined, params: undefined });
+    vi.advanceTimersByTime(500);
+    expect(t.act).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips an unknown action instead of throwing, and survives a rejecting act', async () => {
+    const t = setup({ withAct: true });
+    t.act.mockRejectedValueOnce(new Error('boom'));
+    const timed = buildLine(line({ equipment: [{ action: 'warp_drive' }, { action: 'explode' }] }), 0);
+    t.performer.beginLine(timed, { clock: () => 99999, cut: true }).started();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(t.act).toHaveBeenCalledTimes(1);
+    expect(t.act).toHaveBeenCalledWith('primary', 'explode', expect.anything());
+  });
+
+  it('falls back to the common actions on a catalog without actions', async () => {
+    const t = setup();
+    const timed = buildLine(line({ equipment: [{ action: 'highlight', part: 'sun' }, { action: 'explode' }, { action: 'ignite' }] }), 0);
+    t.performer.beginLine(timed, { clock: () => 99999, cut: true }).started();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(t.scene.equipment.highlight).toHaveBeenCalledWith(true, { slot: 'primary', node: 'part_sun' });
+    expect(t.scene.equipment.explode).toHaveBeenCalledWith(1, { slot: 'primary' });
+  });
+
+  it('ignores equipment cues when no object is on the table', async () => {
+    const t = setup({ current: null, withAct: true });
+    const timed = buildLine(line({ look: 'equipment', equipment: [{ action: 'highlight' }] }), 0);
+    t.performer.beginLine(timed, { clock: () => 99999, cut: true }).started();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(t.act).not.toHaveBeenCalled();
+    expect(t.teacher.lookAt).toHaveBeenCalledWith('student');
+  });
+
+  it('highlights a board bullet at the first word', () => {
+    const t = setup();
+    t.performer.beginLine(buildLine(line({ highlight: 1 }), 0), { clock: () => 0, cut: true }).started();
+    expect(t.scene.board.highlight).toHaveBeenCalledWith(1);
+  });
+
+  it('stops firing cues after stop and after cancel', () => {
+    const t = setup();
+    const timed = buildLine(line({ highlight: 1 }), 0);
+    let est = -1;
+    const h = t.performer.beginLine(timed, { clock: () => est, cut: true });
+    h.started();
+    h.stop();
+    est = 99999;
+    vi.advanceTimersByTime(500);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('walks to a new zone and goes wide while walking', () => {
+    const t = setup();
+    t.performer.beginLine(buildLine(line({ zone: 'board_left' }), 0), { clock: () => 0, cut: true });
+    expect(t.teacher.walkTo).toHaveBeenCalledWith('board_left');
+    expect(t.shots).toEqual(['wide']);
+    t.performer.beginLine(buildLine(line({ zone: 'board_left' }), 1), { clock: () => 0, cut: false });
+    expect(t.teacher.walkTo).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns to the lens when she talks to the student in a close shot (DS-14)', () => {
+    const t = setup();
+    t.performer.beginLine(buildLine(line({ emotion: 'amazed' }), 0), { clock: () => 0, cut: true });
+    expect(t.teacher.lookAt).toHaveBeenLastCalledWith('camera');
+    t.performer.beginLine(buildLine(line({ emotion: 'neutral', look: 'board', highlight: 0 }), 1), { clock: () => 0, cut: true });
+    expect(t.teacher.lookAt).toHaveBeenLastCalledWith('board');
+  });
+
+  it('ignores a requested shot of the table when nothing is on it, and the orbit shot', () => {
+    const t = setup({ current: null });
+    t.performer.beginLine(buildLine(line({ shot: 'lab_bench' }), 0), { clock: () => 0, cut: true });
+    expect(t.shots[0]).not.toBe('lab_bench');
+    const u = setup();
+    u.performer.beginLine(buildLine(line({ shot: 'orbit_360' }), 0), { clock: () => 0, cut: true });
+    expect(u.shots[0]).not.toBe('orbit_360');
+  });
+
+  it('leaves the camera alone while a tab holds it (DS-13)', () => {
+    const t = setup({ auto: false });
+    t.performer.beginLine(buildLine(line({ shot: 'ots_board' }), 0), { clock: () => 0, cut: true });
+    expect(t.shots).toHaveLength(0);
+  });
+});
