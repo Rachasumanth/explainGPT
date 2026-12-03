@@ -1,11 +1,11 @@
 // What plays when an agent fails (DS-8). It is plain and a little dry on purpose: it must always work, and the
 // status strip says "rules" so nobody mistakes it for the model.
 import type { BeatDirection, Line, Outline, OutlineBeat } from '../lib/direction';
-import { stripHtml } from '../lib/schema';
+import { safeSlice, stripHtml } from '../lib/schema';
 import type { CatalogObject } from './catalog';
 
 const EMOTION_CYCLE = ['curious', 'happy', 'focused', 'amazed'] as const;
-const clip = (s: string, n: number) => stripHtml(s).slice(0, n);
+const clip = (s: string, n: number) => safeSlice(stripHtml(s), n);
 
 /** Topic text is student input. It is only ever used as a short quoted phrase. */
 function phrase(topic: string): string {

@@ -166,3 +166,17 @@ describe('validateDoubtDirection', () => {
     expect(() => validateDoubtDirection('x')).toThrow(DirectionError);
   });
 });
+
+describe('speakableText with emoji and cut characters', () => {
+  it('removes every part of an emoji sequence, not only the pictograph', () => {
+    expect(speakableText('Nice work \u{1F44D}\u{1F3FD} team \u{1F468}\u200D\u{1F469}\u200D\u{1F467} go \u{1F1FA}\u{1F1F8} now 1\uFE0F\u20E3 done')).toBe('Nice work team go now 1 done');
+  });
+
+  it('never ends in half of a surrogate pair when it cuts at the limit', () => {
+    const out = speakableText(`${'a'.repeat(399)}\u{1F600}`);
+    expect(out).toBe('a'.repeat(399));
+    // The first cut is at 1000 units, in the middle of the emoji.
+    const early = speakableText('b '.repeat(498) + 'x\u{1F600}y');
+    expect(early).not.toMatch(/[\ud800-\udfff]/);
+  });
+});

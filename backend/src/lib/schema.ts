@@ -42,17 +42,54 @@ export type Emotion = (typeof EMOTIONS)[number];
 export type Gesture = (typeof GESTURES)[number];
 export type Zone = (typeof ZONES)[number];
 
-const TAG_RE = /<\/?[a-zA-Z!][^>]*>/g;
+// A tag is "<", an optional "/", a letter or "!", then everything up to the next ">". The scan below is the regex
+// /<\/?[a-zA-Z!][^>]*>/ written with indexOf. The regex rescans to the end of the text from every "<a" that has no
+// closing ">", which is quadratic: 20 000 of them took 0.7 s and 100 000 took 17 s (SEC-102).
+function isTagStart(c: string | undefined): boolean {
+  return c !== undefined && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c === '!');
+}
+
+function replaceTags(input: string): string {
+  let out = '';
+  let i = 0;
+  while (i < input.length) {
+    const lt = input.indexOf('<', i);
+    if (lt < 0) break;
+    const at = input[lt + 1] === '/' ? lt + 2 : lt + 1;
+    if (!isTagStart(input[at])) {
+      out += input.slice(i, lt + 1);
+      i = lt + 1;
+      continue;
+    }
+    const gt = input.indexOf('>', at);
+    // No ">" anywhere after this point, so no later "<" can close either.
+    if (gt < 0) break;
+    out += `${input.slice(i, lt)} `;
+    i = gt + 1;
+  }
+  return out + input.slice(i);
+}
+
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
+/** Cuts at `max` UTF-16 units without leaving half of a surrogate pair at the end. */
+export function safeSlice(input: string, max: number): string {
+  if (input.length <= max) return input;
+  const last = input.charCodeAt(max - 1);
+  return input.slice(0, last >= 0xd800 && last <= 0xdbff ? max - 1 : max);
+}
 
 export function stripHtml(input: string): string {
   let prev: string;
   let out = input;
-  // Repeat so that "<<b>script>" cannot reassemble into a tag after one pass.
+  // Tags are replaced by a space, so a removal cannot glue "<" and a letter together and one pass is normally
+  // enough. The loop stays as a guard and ends after at most one more pass.
   do {
     prev = out;
-    out = out.replace(TAG_RE, ' ');
+    out = replaceTags(out);
   } while (out !== prev);
-  return out.replace(/\s+/g, ' ').trim();
+  // A lone surrogate is not text. It would reach the browser, the voice and the next prompt as a broken character.
+  return out.replace(LONE_SURROGATE, '').replace(/\s+/g, ' ').trim();
 }
 
 // Narration is read aloud, so markdown markers would be spoken or break lip sync.
@@ -63,11 +100,11 @@ function stripMarkdown(input: string): string {
 const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
 
 function text(max: number) {
-  return z.string().transform((s) => stripHtml(s).slice(0, max));
+  return z.string().transform((s) => safeSlice(stripHtml(s), max));
 }
 
 function speakable(max: number) {
-  return z.string().transform((s) => stripMarkdown(stripHtml(s)).slice(0, max));
+  return z.string().transform((s) => safeSlice(stripMarkdown(stripHtml(s)), max));
 }
 
 function optional<T extends z.ZodType>(schema: T) {
@@ -97,7 +134,7 @@ function enumOr<const T extends readonly [string, ...string[]]>(values: T, fallb
   );
 }
 
-const cell = z.union([z.string(), z.number()]).transform((v) => stripHtml(String(v)).slice(0, 80));
+const cell = z.union([z.string(), z.number()]).transform((v) => safeSlice(stripHtml(String(v)), 80));
 
 const diagramNode = z.preprocess(
   (v) => (typeof v === 'string' ? { id: v, label: v } : v),
@@ -227,7 +264,7 @@ function optionalEnum<const T extends readonly [string, ...string[]]>(values: T)
 
 function shortQuery(max: number) {
   return z.preprocess(
-    (v) => (typeof v === 'string' ? stripMarkdown(stripHtml(v)).slice(0, max) || undefined : undefined),
+    (v) => (typeof v === 'string' ? safeSlice(stripMarkdown(stripHtml(v)), max) || undefined : undefined),
     z.string().optional().catch(undefined),
   );
 }

@@ -2,7 +2,7 @@
 // catalog goes into the user message as JSON data (SEC-501), and the system text says so.
 import type { ChatRequest } from '../providers/types';
 import { LIGHTING_PRESETS, SHOTS, type Outline, type OutlineBeat } from '../lib/direction';
-import { DOUBT_MAX_WORDS, EMOTIONS, GESTURES, LAYOUTS, ZONES, type DoubtRequest } from '../lib/schema';
+import { DOUBT_MAX_WORDS, EMOTIONS, GESTURES, LAYOUTS, ZONES, safeSlice, type DoubtRequest } from '../lib/schema';
 import { COMMON_ACTIONS } from './validate';
 import type { Candidate, CatalogObject } from './catalog';
 
@@ -62,7 +62,7 @@ Rules:
 - A look-alike or a merely related object is wrong: a rock is not a rocket, a battery is not a lemon, a plant cell is not an animal cell. When no candidate fits, answer null. Showing nothing is better than showing the wrong thing.
 ${DATA_RULE}`;
 
-const clipText = (s: string | undefined, n: number) => (s ?? '').slice(0, n);
+const clipText = (s: string | undefined, n: number) => safeSlice(s ?? '', n);
 
 export function buildFinderRequest(beat: OutlineBeat, candidates: Candidate[]): ChatRequest {
   const payload = {
@@ -251,7 +251,7 @@ export function buildDoubtDirectionRequest(body: DoubtRequest, object?: CatalogO
     lesson: { topic: body.topic, title: body.lessonTitle },
     current_beat: {
       title: body.beat.title,
-      already_said: cut === undefined ? undefined : narration.slice(0, cut),
+      already_said: cut === undefined ? undefined : safeSlice(narration, cut),
       not_yet_said: cut === undefined ? narration : narration.slice(cut),
     },
     clicked_object: body.target,

@@ -1,4 +1,4 @@
-import { CAMERA_SHOTS, CHAT_MAX_WORDS, CHAT_QUERY_MAX, DOUBT_MAX_WORDS, EFFECT_IDS, EMOTIONS, EQUIPMENT_ACTIONS, FACINGS, GESTURES, LAYOUTS, LIGHTING_MOODS, ZONES } from './schema';
+import { safeSlice, CAMERA_SHOTS, CHAT_MAX_WORDS, CHAT_QUERY_MAX, DOUBT_MAX_WORDS, EFFECT_IDS, EMOTIONS, EQUIPMENT_ACTIONS, FACINGS, GESTURES, LAYOUTS, LIGHTING_MOODS, ZONES } from './schema';
 import type { ChatBody, DoubtRequest, LessonRequest } from './schema';
 import type { ChatRequest } from '../providers/types';
 
@@ -117,7 +117,7 @@ export function buildDoubtRequest(body: DoubtRequest): ChatRequest {
     lesson_title: body.lessonTitle,
     current_beat: {
       title: body.beat.title,
-      already_said: cut === undefined ? undefined : narration.slice(0, cut),
+      already_said: cut === undefined ? undefined : safeSlice(narration, cut),
       not_yet_said: cut === undefined ? narration : narration.slice(cut),
     },
     clicked_object: body.target,

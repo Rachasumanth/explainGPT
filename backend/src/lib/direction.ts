@@ -3,7 +3,7 @@
 // Everything a model names (shot, lighting, object, action, part, clip query) is checked against a fixed
 // premade library here or in the validator, so a bad answer degrades to a default instead of breaking a beat.
 import { z } from 'zod';
-import { EMOTIONS, GESTURES, ZONES, SlideSchema, stripHtml } from './schema';
+import { EMOTIONS, GESTURES, ZONES, SlideSchema, safeSlice, stripHtml } from './schema';
 
 export const SHOTS = [
   'wide', 'overview', 'two_shot', 'front', 'hero_angle', 'teacher_close', 'face_closeup',
@@ -19,7 +19,7 @@ export type LightingPreset = (typeof LIGHTING_PRESETS)[number];
 /** What the beat shows besides the teacher. `none` means board only. */
 export const VISUAL_KINDS = ['object', 'image', 'diagram', 'none'] as const;
 
-const clean = (max: number) => z.string().transform((s) => stripHtml(s).slice(0, max));
+const clean = (max: number) => z.string().transform((s) => safeSlice(stripHtml(s), max));
 const pick = <const T extends readonly [string, ...string[]]>(values: T, fallback: T[number]) =>
   z.preprocess((v) => (typeof v === 'string' ? v.trim().toLowerCase().replace(/[\s-]+/g, '_') : v), z.enum(values).catch(fallback));
 const opt = <T extends z.ZodType>(s: T) => z.preprocess((v) => (v === null ? undefined : v), s.optional().catch(undefined));

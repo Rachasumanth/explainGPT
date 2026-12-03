@@ -3,7 +3,7 @@ import fc from 'fast-check';
 import {
   CAMERA_SHOTS, CHAT_MAX_WORDS, CHAT_QUERY_MAX, ChatReplySchema, ChatRequestSchema, EMOTIONS, LIGHTING_MOODS,
   DOUBT_MAX_WORDS, DoubtAnswerSchema, DoubtRequestSchema, LESSON_MAX_BEATS, LESSON_MIN_BEATS, LessonRequestSchema,
-  LessonSchema, PROMPT_MAX_CHARS, stripHtml,
+  LessonSchema, PROMPT_MAX_CHARS, SlideSchema, safeSlice, stripHtml,
 } from './schema';
 
 const beat = (narration: string) => ({
@@ -30,6 +30,62 @@ describe('stripHtml invariants', () => {
       const once = stripHtml(s);
       expect(stripHtml(once)).toBe(once);
       expect(once.length).toBeLessThanOrEqual(s.length);
+    }));
+  });
+});
+
+describe('stripHtml against the regex it replaced', () => {
+  // The first implementation. It was quadratic on "<a<a<a" (SEC-102) but it is the reference for what counts as a tag.
+  function regexStrip(input: string): string {
+    let prev: string;
+    let out = input;
+    do {
+      prev = out;
+      out = out.replace(/<\/?[a-zA-Z!][^>]*>/g, ' ');
+    } while (out !== prev);
+    return out.replace(/\s+/g, ' ').trim();
+  }
+
+  it('gives the same text on tag-like input', () => {
+    fc.assert(fc.property(fc.string({ unit: fc.constantFrom('<', '>', '/', 'a', 'B', '!', ' ', '"', '=', 'x'), maxLength: 80 }), (s) => {
+      expect(stripHtml(s)).toBe(regexStrip(s));
+    }), { numRuns: 500 });
+  });
+
+  it('runs in linear time on unclosed tags (SEC-102)', () => {
+    for (const unit of ['<a', '<a ', '</a', '<!', '<<a']) {
+      const started = Date.now();
+      stripHtml(unit.repeat(150_000 / unit.length));
+      stripHtml(`<b>x</b>${unit.repeat(150_000 / unit.length)}`);
+      // 100 000 repetitions took 17 s with the regex.
+      expect(Date.now() - started).toBeLessThan(1500);
+    }
+  });
+});
+
+describe('text limits never split a character', () => {
+  const emoji = fc.constantFrom('\u{1F600}', '\u{1F44D}', 'a', 'é', ' ');
+  const wellFormed = (s: string) => !/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(s);
+
+  it('safeSlice keeps surrogate pairs whole and stays within the limit', () => {
+    fc.assert(fc.property(fc.array(emoji, { maxLength: 40 }).map((a) => a.join('')), fc.integer({ min: 0, max: 60 }), (s, max) => {
+      const out = safeSlice(s, max);
+      expect(out.length).toBeLessThanOrEqual(max);
+      expect(s.startsWith(out)).toBe(true);
+      expect(wellFormed(out)).toBe(true);
+    }));
+  });
+
+  it('stripHtml drops lone surrogates', () => {
+    expect(stripHtml('a\ud83d b')).toBe('a b');
+    expect(stripHtml('a\ude00')).toBe('a');
+    expect(stripHtml('ok \u{1F600}')).toBe('ok \u{1F600}');
+  });
+
+  it('title and bullet limits on emoji text leave well formed strings', () => {
+    fc.assert(fc.property(fc.array(emoji, { minLength: 30, maxLength: 200 }).map((a) => a.join('')), (s) => {
+      const slide = SlideSchema.parse({ title: s, bullets: [s], subtitle: s });
+      for (const t of [slide.title, slide.subtitle ?? '', ...slide.bullets]) expect(wellFormed(t)).toBe(true);
     }));
   });
 });

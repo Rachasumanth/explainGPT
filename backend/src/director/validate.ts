@@ -9,7 +9,7 @@ import {
   type BeatDirection,
   type OutlineBeat,
 } from '../lib/direction';
-import { EMOTIONS, GESTURES, ZONES, stripHtml, type Slide } from '../lib/schema';
+import { EMOTIONS, GESTURES, ZONES, safeSlice, stripHtml, type Slide } from '../lib/schema';
 import { DoubtDirectionSchema, type DoubtDirection } from './api';
 import type { CatalogObject } from './catalog';
 
@@ -45,19 +45,22 @@ type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
 const norm = (v: unknown): string | undefined =>
   typeof v === 'string' ? v.slice(0, 80).trim().toLowerCase().replace(/[\s-]+/g, '_') : undefined;
-const shown = (v: unknown) => JSON.stringify(typeof v === 'string' ? v.slice(0, 30) : typeof v);
+const shown = (v: unknown) => JSON.stringify(typeof v === 'string' ? safeSlice(v, 30) : typeof v);
 const inList = (list: readonly string[], v: string | undefined): v is string => v !== undefined && list.includes(v);
 
 // Spoken text: no markup, no markdown markers, no emoji, no symbols a voice cannot read.
 export function speakableText(v: unknown): string {
   if (typeof v !== 'string') return '';
-  return stripHtml(v.slice(0, 1000))
-    .replace(/[*_`#>~|]+/g, '')
-    .replace(/\p{Extended_Pictographic}/gu, '')
-    .replace(/https?:\/\/\S+/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 400);
+  return safeSlice(
+    stripHtml(safeSlice(v, 1000))
+      .replace(/[*_`#>~|]+/g, '')
+      // The rest of an emoji sequence: skin tones, joiners, variation selectors, keycaps and flag letters.
+      .replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0f\u20e3]/gu, '')
+      .replace(/https?:\/\/\S+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    400,
+  );
 }
 
 // She cannot hear the student during a beat, so a line that opens by praising an answer is made up. Only the
@@ -121,7 +124,7 @@ function cleanParams(v: unknown): Record<string, string | number | boolean> | un
     if (k === '__proto__' || k.length > 30) continue;
     if (typeof val === 'number' && Number.isFinite(val)) out[k] = val;
     else if (typeof val === 'boolean') out[k] = val;
-    else if (typeof val === 'string') out[k] = stripHtml(val).slice(0, 60);
+    else if (typeof val === 'string') out[k] = safeSlice(stripHtml(val), 60);
   }
   return Object.keys(out).length ? out : undefined;
 }
