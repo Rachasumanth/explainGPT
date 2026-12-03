@@ -149,6 +149,7 @@ export function createDirector(deps: DirectorDeps): Director {
 
   const operator: CameraOperator = createCameraOperator({
     go(shot: Shot, o) {
+      // A camera move that fails leaves the camera where it is. The next shot moves it again.
       void Promise.resolve(scene.cameraDirector.go(shot, { durationMs: o.durationMs })).catch(() => undefined);
       scene.cameraDirector.setHandheld?.(o.drift);
     },
@@ -163,6 +164,21 @@ export function createDirector(deps: DirectorDeps): Director {
   function publish() {
     view = snapshot();
     for (const fn of listeners) fn(view);
+  }
+
+  /**
+   * Work the lesson starts and does not wait for. A rejection is logged by name only (never the text of the student) and
+   * handed to `recover`, so one failing call cannot leave the lesson waiting or end as an unhandled rejection (PR-9).
+   */
+  function background(work: Promise<unknown>, what: string, recover?: () => void) {
+    work.catch((err: unknown) => {
+      console.warn(`${what} failed`, err instanceof Error ? err.name : 'error');
+      try {
+        recover?.();
+      } catch (again) {
+        console.warn(`${what} recovery failed`, again instanceof Error ? again.name : 'error');
+      }
+    });
   }
 
   /** Every status goes through here so the time to first word stays on it when the numbers behind it change. */
@@ -190,6 +206,7 @@ export function createDirector(deps: DirectorDeps): Director {
       beatIndex: state.phase === 'finished' ? undefined : state.beat,
       turns: turns.map((t) => ({ ...t, text: t.text.slice(0, 4000) })),
     };
+    // Saving is a convenience: the lesson plays on and the thread is saved again at the next turn.
     void deps.sessions.save(body).catch(() => undefined);
   }
 
@@ -240,7 +257,11 @@ export function createDirector(deps: DirectorDeps): Director {
     });
     speaking = line;
     teacher.attachLip(lip);
-    return line.done.then((r) => {
+    const mine = run;
+    return line.done.then((raw) => {
+      // A line cancelled by someone else (a voice preview in Settings, `speech.cancel()`) while this run is still current is
+      // over, not abandoned. Reporting it as cancelled would leave the lesson waiting for an end that never comes.
+      const r = raw === 'cancelled' && mine === run && speaking === line ? 'ended' : raw;
       handle?.stop();
       if (speaking === line) {
         speaking = null;
@@ -271,7 +292,10 @@ export function createDirector(deps: DirectorDeps): Director {
     if (handle.walk && !speaksWhileWalking(timed.text)) {
       // She walks in a pause and explains standing still.
       const mine = run;
-      await Promise.race([handle.walk, new Promise((r) => setTimeout(r, WALK_WAIT_MAX_MS))]);
+      let giveUp: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([handle.walk, new Promise((r) => (giveUp = setTimeout(r, WALK_WAIT_MAX_MS)))]);
+      // The walk usually ends first, and a stopped lesson must not leave a six second timer behind.
+      clearTimeout(giveUp);
       if (mine !== run) {
         handle.stop();
         return 'cancelled';
@@ -320,6 +344,7 @@ export function createDirector(deps: DirectorDeps): Director {
         plan = { direction: directionFromOutline(s.outline.beats[index]!, index, total) };
       }
     } catch {
+      // The call threw instead of returning a failure. The beat is directed by rules, same as for a failed answer.
       if (s.key !== lessonKey || disposed) return;
       s.fallbacks.push({ provider: `beat ${index + 1}`, reason: 'failed' });
       plan = { direction: directionFromOutline(s.outline.beats[index]!, index, total) };
@@ -341,7 +366,13 @@ export function createDirector(deps: DirectorDeps): Director {
       while (active < MAX_PARALLEL_BEATS && next < total && s.key === lessonKey && !disposed) {
         const index = next++;
         active++;
-        void loadBeat(s, index).finally(() => {
+        const call = loadBeat(s, index);
+        background(call, `beat ${index + 1}`);
+        // Settled either way: a failed beat still frees its place for the next one.
+        void call.then(
+          () => undefined,
+          () => undefined,
+        ).finally(() => {
           active--;
           pump();
         });
@@ -554,6 +585,18 @@ export function createDirector(deps: DirectorDeps): Director {
     if (id === run) publish();
   }
 
+  /** A stopped lesson leaves the room as it was: eyes on the student, neutral light, no handheld drift from a close shot. */
+  function settleRoom() {
+    teacher.lookAt('student');
+    operator.reset();
+    scene.cameraDirector.setHandheld?.(false);
+    try {
+      scene.setLighting?.('classroom_day');
+    } catch {
+      // Lighting is staging. A rig that refuses a preset must not break the stop.
+    }
+  }
+
   function onTransition(prev: LessonState, next: LessonState) {
     const enteringBeat = next.phase === 'playing' && (prev.phase !== 'playing' || prev.playKey !== next.playKey);
     const leavingOpener = prev.phase === 'planning' && next.phase === 'playing';
@@ -571,16 +614,20 @@ export function createDirector(deps: DirectorDeps): Director {
         caption = '';
         captionSentence = '';
         scene.cameraDirector.setOrbit(false);
+        settleRoom();
         return;
       case 'planning':
-        void planLesson(next.topic, next.seq);
+        background(planLesson(next.topic, next.seq), 'plan', () => {
+          // Never freeze on a failed plan: the built-in lesson plays instead.
+          if (state.phase === 'planning' && state.seq === next.seq) dispatch({ type: 'planReady', seq: next.seq, lesson: matchTemplate(next.topic).lesson, source: 'template' });
+        });
         return;
       case 'playing':
         scene.cameraDirector.setOrbit(false);
         if (enteringBeat) {
           notice = undefined;
           if (prev.phase === 'planning' || prev.phase === 'playing') save();
-          void playBeat(next.lesson, next.beat, next.playKey);
+          background(playBeat(next.lesson, next.beat, next.playKey), 'beat');
         }
         return;
       case 'paused':
@@ -588,13 +635,18 @@ export function createDirector(deps: DirectorDeps): Director {
         return;
       case 'answering':
         scene.cameraDirector.setOrbit(true);
-        void answerDoubt(next);
+        background(answerDoubt(next), 'doubt', () => {
+          if (state.phase === 'answering' && state.seq === next.seq) {
+            notice = failureNotice;
+            dispatch({ type: 'answerFailed', seq: next.seq, message: failureNotice });
+          }
+        });
         return;
       case 'answered':
-        void playAnswer(next.answer, next.seq);
+        background(playAnswer(next.answer, next.seq), 'answer');
         return;
       case 'finished':
-        void finish(next);
+        background(finish(next), 'finish');
         return;
     }
   }
@@ -611,6 +663,7 @@ export function createDirector(deps: DirectorDeps): Director {
     if (a.lighting) deps.setLighting?.(a.lighting);
     if (a.camera) {
       deps.onCameraShot?.(a.camera);
+      // Same as the lesson camera: a move that fails leaves the camera where it is.
       void Promise.resolve(scene.cameraDirector.go(a.camera)).catch(() => undefined);
     }
     await say(reply.text, a.emotion);
@@ -692,7 +745,7 @@ export function createDirector(deps: DirectorDeps): Director {
     },
 
     playReply(reply) {
-      void playReply(reply);
+      background(playReply(reply), 'reply');
     },
 
     reframe() {

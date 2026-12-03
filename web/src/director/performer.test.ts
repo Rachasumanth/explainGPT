@@ -253,6 +253,15 @@ describe('performer: lines', () => {
     expect(t.shots[0]).not.toBe('lab_bench');
   });
 
+  it('stops planning for an object whose load rejected', async () => {
+    const t = setup({ current: null });
+    (t.scene.equipment.showById as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('network'));
+    t.performer.beginBeat({ direction: WATER_BEATS[1]! }, { first: false });
+    await vi.advanceTimersByTimeAsync(10);
+    t.performer.beginLine(buildLine(line({ shot: 'lab_bench', equipment: [{ action: 'highlight' }] }), 0), { clock: () => 0, cut: true });
+    expect(t.shots[0]).not.toBe('lab_bench');
+  });
+
   it('highlights a board bullet at the first word', () => {
     const t = setup();
     t.performer.beginLine(buildLine(line({ highlight: 1 }), 0), { clock: () => 0, cut: true }).started();

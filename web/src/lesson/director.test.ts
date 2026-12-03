@@ -30,6 +30,8 @@ interface Line {
   start(): void;
   cancelled: boolean;
   spoken: number;
+  /** Someone other than the director cancels the line. */
+  cancelFromOutside(): void;
 }
 
 function setup(extra: Partial<Parameters<typeof createDirector>[0]> = {}) {
@@ -40,7 +42,7 @@ function setup(extra: Partial<Parameters<typeof createDirector>[0]> = {}) {
     cancel: () => lines.at(-1)?.end(),
     speak(text: string, opts: SpeakOptions = {}): Speaking {
       const d = deferred<'ended' | 'cancelled'>();
-      const line: Line = { text, opts, cancelled: false, spoken: 0, end: () => d.resolve('ended'), start: () => opts.onStart?.(clock.ms) };
+      const line: Line = { text, opts, cancelled: false, spoken: 0, end: () => d.resolve('ended'), cancelFromOutside: () => d.resolve('cancelled'), start: () => opts.onStart?.(clock.ms) };
       lines.push(line);
       return {
         done: d.promise,
@@ -96,7 +98,7 @@ function setup(extra: Partial<Parameters<typeof createDirector>[0]> = {}) {
   } as unknown as DirectorScene & {
     board: { show: ReturnType<typeof vi.fn>; setImage: ReturnType<typeof vi.fn> };
     equipment: { show: ReturnType<typeof vi.fn>; act: ReturnType<typeof vi.fn>; showById: ReturnType<typeof vi.fn>; effect: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn>; current: ReturnType<typeof vi.fn> };
-    cameraDirector: { go: ReturnType<typeof vi.fn>; setOrbit: ReturnType<typeof vi.fn> };
+    cameraDirector: { go: ReturnType<typeof vi.fn>; setOrbit: ReturnType<typeof vi.fn>; setHandheld: ReturnType<typeof vi.fn> };
     setLighting: ReturnType<typeof vi.fn>;
   };
 
@@ -679,5 +681,85 @@ describe('director: built-in lessons and shell', () => {
     expect(t.director.get().state.phase).toBe('idle');
     expect(t.lines).toHaveLength(1);
     expect(t.ai.beat).not.toHaveBeenCalled();
+  });
+});
+
+describe('director: calls that reject must not end as unhandled rejections (PR-9)', () => {
+  // Vitest fails the run on an unhandled rejection, so these tests also pass only when nothing escapes.
+  it('plays the built-in lesson when the outline call rejects', async () => {
+    const t = setup();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    t.ai.outline.mockImplementationOnce(() => Promise.reject(new Error('boom')) as never);
+    t.director.start('gravity');
+    await settle();
+    expect(t.director.get().state).toMatchObject({ phase: 'playing', source: 'template' });
+    expect(warn).toHaveBeenCalledWith('plan failed', 'Error');
+    warn.mockRestore();
+  });
+
+  it('goes back to paused with a notice when the doubt call rejects', async () => {
+    const t = setup();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await playing(t);
+    t.director.pause();
+    t.ai.doubt.mockImplementationOnce(() => Promise.reject(new Error('boom')) as never);
+    t.director.ask('why?');
+    await settle();
+    expect(t.director.get().state.phase).toBe('paused');
+    expect(t.director.get().notice).toMatch(/could not reach/);
+    warn.mockRestore();
+  });
+
+  it('does not freeze the answer when speaking it throws', async () => {
+    const t = setup();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await playing(t);
+    t.director.pause();
+    t.director.ask('why?');
+    t.scene.board.show.mockImplementation(() => { throw new Error('boom'); });
+    t.teacher.setEmotion.mockImplementation(() => { throw new Error('face'); });
+    t.doubtCalls[0]!.d.resolve({ ok: true, answer, meta });
+    await settle();
+    // The answer failed to start, but the student can still resume the lesson.
+    expect(t.director.get().state.phase).toBe('answered');
+    t.director.resume();
+    await settle();
+    // Staging keeps throwing, so beats are reported done one after the other and the lesson ends instead of hanging.
+    expect(['playing', 'finished']).toContain(t.director.get().state.phase);
+    warn.mockRestore();
+  });
+});
+
+describe('director: what a stopped lesson leaves behind', () => {
+  it('puts her eyes back on the student, the light back to neutral and the camera drift off', async () => {
+    const t = setup();
+    await playing(t);
+    t.teacher.lookAt.mockClear();
+    t.scene.setLighting.mockClear();
+    t.scene.cameraDirector.setHandheld.mockClear();
+    t.director.stop();
+    expect(t.teacher.lookAt).toHaveBeenLastCalledWith('student');
+    expect(t.scene.setLighting).toHaveBeenLastCalledWith('classroom_day');
+    expect(t.scene.cameraDirector.setHandheld).toHaveBeenLastCalledWith(false);
+  });
+
+  it('goes on to the next line when someone else cancels the line that is speaking, like a voice preview', async () => {
+    const t = setup();
+    await playing(t);
+    const count = t.lines.length;
+    t.lines.at(-1)!.cancelFromOutside();
+    await settle();
+    expect(t.lines.length).toBe(count + 1);
+    expect(t.director.get().state).toMatchObject({ phase: 'playing', beat: 0 });
+  });
+
+  it('does not take its own cancel for an outside one when a doubt interrupts the line', async () => {
+    const t = setup();
+    await playing(t);
+    const count = t.lines.length;
+    t.director.pause();
+    await settle();
+    expect(t.lines.length).toBe(count);
+    expect(t.director.get().state.phase).toBe('paused');
   });
 });

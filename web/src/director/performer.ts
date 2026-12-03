@@ -218,13 +218,17 @@ export function createPerformer(deps: PerformerDeps): Performer {
       try {
         started = Promise.resolve(scene.equipment.showById(want, 'primary'));
       } catch {
+        // A scene that throws on load is the same as an object that is not there: the beat goes on with the board.
         started = Promise.resolve(null);
       }
       const load = started
         .then((shown) => {
           if (!shown && ticket === beatTicket) objectId = undefined;
         })
-        .catch(() => undefined);
+        .catch(() => {
+          // A rejected load means nothing is on the table, so the camera must not plan for an object.
+          if (ticket === beatTicket) objectId = undefined;
+        });
       loading = load;
       void load.then(() => {
         if (loading === load) loading = undefined;
@@ -261,6 +265,7 @@ export function createPerformer(deps: PerformerDeps): Performer {
           try {
             void Promise.resolve(teacher.walkTo(toZone)).then(done, () => resolve());
           } catch {
+            // A walk that cannot start counts as finished, so a line never waits for it.
             resolve();
           }
         });
