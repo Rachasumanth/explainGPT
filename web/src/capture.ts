@@ -16,8 +16,12 @@ interface Timer {
 }
 
 export interface CaptureApi {
-  /** Advance the virtual clock by `ms` (default one 30 fps frame), run due timers, draw one frame and wait for loads to settle. */
-  step(ms?: number): Promise<void>;
+  /**
+   * Advance the virtual clock by `ms` (default one 30 fps frame), run due timers, draw one frame and wait for loads to settle.
+   * `draw: false` still runs the frame (animation, lessons, loads) but turns the GL draw calls into no-ops, to get through a
+   * stretch nobody will see without paying for the renders.
+   */
+  step(ms?: number, draw?: boolean): Promise<void>;
   /** Virtual milliseconds since the page started. */
   now(): number;
   /** Frames drawn so far. */
@@ -142,6 +146,23 @@ function install(): void {
     await macrotask();
   };
 
+  // ---- frames that are run but not drawn ----
+  let suppress = false;
+  for (const proto of [window.WebGL2RenderingContext?.prototype, window.WebGLRenderingContext?.prototype]) {
+    if (!proto) continue;
+    for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer']) {
+      const original = (proto as unknown as Record<string, (...a: unknown[]) => unknown>)[name];
+      if (typeof original !== 'function') continue;
+      Object.defineProperty(proto, name, {
+        value: function (this: unknown, ...a: unknown[]) {
+          return suppress ? undefined : original.apply(this, a);
+        },
+        configurable: true,
+        writable: true,
+      });
+    }
+  }
+
   // ---- CSS animations and transitions ----
   const stepped = new WeakSet<Animation>();
   const stepAnimations = (ms: number) => {
@@ -162,7 +183,7 @@ function install(): void {
   if (document.head) addStyle();
   else document.addEventListener('DOMContentLoaded', addStyle, { once: true });
 
-  async function step(ms = 1000 / 30): Promise<void> {
+  async function step(ms = 1000 / 30, draw = true): Promise<void> {
     const target = t + ms;
     let guard = 0;
     for (let due = nextDue(target); due; due = nextDue(target)) {
@@ -185,6 +206,7 @@ function install(): void {
     await settle();
     const callbacks = [...rafs.values()];
     rafs.clear();
+    suppress = !draw;
     for (const cb of callbacks) {
       try {
         cb(PERF_BASE_MS + t);
@@ -192,6 +214,7 @@ function install(): void {
         console.error('frame threw', e instanceof Error ? e.message : String(e));
       }
     }
+    suppress = false;
     frames++;
     await settle();
   }

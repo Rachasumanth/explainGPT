@@ -108,3 +108,13 @@ The teacher's local voice runs in a separate Python process (`voice/`, started w
 | onnxruntime, onnx, numpy | PyPI | MIT, Apache-2.0, BSD-3-Clause | n/a |
 
 The model card for `amy` points at a dataset without a clear license and `hfc_female` is CC BY-NC-SA, so neither is used.
+
+## Promo video
+
+Built by `npm run video -w tools` into `media/`. Source files stay in `assets-src/video/` (gitignored).
+
+| Item | Source | License | Notes |
+| --- | --- | --- | --- |
+| Music bed "Calm Ambient 3 (Lifewave 2k)", The Cynic Project | https://opengameart.org/content/calm-ambient-3-lifewave-2k, file `006_lifeWave2k_0.mp3` | CC0 1.0 | SHA-256 `f6a796483aee743d72fd9abd44002694246bb3a7977239abbace2a56a0d344ce`, checked on every build. Cut to the video length, faded in and out, ducked under the narration. CC0 needs no credit, the credit is here anyway. |
+| Narration voice "Sarah", ElevenLabs premade voice, model `eleven_multilingual_v2` | https://elevenlabs.io | Generated audio from our own ElevenLabs account, used under its terms of service | The key lives in `.env.local` as `ELEVENLABS_API_KEY`, never in the repo. Mp3s are cached by text hash in `assets-src/video/audio/`. |
+| Footage | Captured from the running app in dev capture mode | Our own work, plus the third-party assets already listed above (classroom, teacher, animation clips, Inter) | Lessons are recorded fixture directions (`tools/video/fixtures/lessons.mjs`). The telemetry line in the app reads `recorded`, not a provider name. |

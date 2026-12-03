@@ -1,0 +1,422 @@
+{
+  "fps": 30,
+  "width": 1920,
+  "height": 1080,
+  "crossfadeSec": 0.5,
+  "scenes": [
+    {
+      "id": "night",
+      "kind": "card",
+      "card": "night",
+      "narration": [
+        {
+          "text": "It is eleven at night, and one homework question has you stuck. How does a rocket actually reach space?",
+          "offset": 0.7
+        }
+      ],
+      "minSec": 6.5
+    },
+    {
+      "id": "video",
+      "kind": "card",
+      "card": "video",
+      "narration": [
+        {
+          "text": "So you watch a video. It is fine, until it skips the part you did not get. And you cannot ask it anything.",
+          "offset": 0.6
+        }
+      ],
+      "minSec": 6.5
+    },
+    {
+      "id": "chatbot",
+      "kind": "card",
+      "card": "chatbot",
+      "narration": [
+        {
+          "text": "So you ask a chatbot. You get a wall of text. No board. No pictures. Nothing to look at.",
+          "offset": 0.6
+        }
+      ],
+      "minSec": 5.5
+    },
+    {
+      "id": "reveal",
+      "kind": "card",
+      "card": "reveal",
+      "narration": [
+        {
+          "text": "What if someone just showed you?",
+          "offset": 0.4
+        }
+      ],
+      "minSec": 4.5,
+      "tailSec": 0.6
+    },
+    {
+      "id": "lesson",
+      "kind": "app",
+      "query": "tier=1&pr=1",
+      "narration": [
+        {
+          "text": "Type any topic, and Ms. Nova says hello and gets started. The board fills in while she talks.",
+          "mark": "typing",
+          "offset": 0.2
+        },
+        {
+          "text": "When she talks about the rocket, it is right there on the table, a real 3D model. She lights the engine, and drops the first stage right on cue.",
+          "mark": "ignite",
+          "offset": -7.2
+        },
+        {
+          "text": "The camera moves like a film, and pushes in when she gets excited.",
+          "mark": "excited",
+          "offset": 1.8
+        },
+        {
+          "text": "Lost? Interrupt her. She stops, answers, and then carries on with the lesson.",
+          "mark": "typing2",
+          "offset": 0.3
+        }
+      ],
+      "steps": [
+        {
+          "do": "wait",
+          "sec": 1.2
+        },
+        {
+          "do": "mark",
+          "name": "typing"
+        },
+        {
+          "do": "focus",
+          "selector": "textarea[aria-label=Message]"
+        },
+        {
+          "do": "type",
+          "text": "explain how a rocket reaches space",
+          "cps": 15
+        },
+        {
+          "do": "wait",
+          "sec": 0.5
+        },
+        {
+          "do": "press",
+          "key": "Enter"
+        },
+        {
+          "do": "mark",
+          "name": "sent"
+        },
+        {
+          "do": "waitFor",
+          "expr": "(document.querySelector('.subtitle')?.textContent ?? '').includes('ignite')",
+          "timeoutSec": 40
+        },
+        {
+          "do": "mark",
+          "name": "ignite"
+        },
+        {
+          "do": "waitFor",
+          "expr": "(document.querySelector('.subtitle')?.textContent ?? '').includes('Look at that')",
+          "timeoutSec": 40
+        },
+        {
+          "do": "mark",
+          "name": "excited"
+        },
+        {
+          "do": "snapshot",
+          "name": "excited"
+        },
+        {
+          "do": "waitFor",
+          "expr": "(document.querySelector('.subtitle')?.textContent ?? '').includes('called staging')",
+          "timeoutSec": 40,
+          "then": 1.5
+        },
+        {
+          "do": "snapshot",
+          "name": "staging"
+        },
+        {
+          "do": "mark",
+          "name": "typing2"
+        },
+        {
+          "do": "focus",
+          "selector": "textarea[aria-label=Message]"
+        },
+        {
+          "do": "type",
+          "text": "wait, why does it need stages?",
+          "cps": 16
+        },
+        {
+          "do": "press",
+          "key": "Enter"
+        },
+        {
+          "do": "mark",
+          "name": "ask"
+        },
+        {
+          "do": "waitFor",
+          "expr": "(document.querySelector('.subtitle')?.textContent ?? '').includes('speeds up')",
+          "timeoutSec": 40
+        },
+        {
+          "do": "snapshot",
+          "name": "answering"
+        },
+        {
+          "do": "waitFor",
+          "expr": "!(document.querySelector('.subtitle')?.textContent)",
+          "timeoutSec": 40,
+          "then": 1.0
+        },
+        {
+          "do": "mark",
+          "name": "answered"
+        },
+        {
+          "do": "assert",
+          "expr": "document.body.textContent.includes('weight you would carry')",
+          "message": "the doubt answer was not played"
+        },
+        {
+          "do": "snapshot",
+          "name": "answered"
+        },
+        {
+          "do": "click",
+          "selector": ".resume-banner button"
+        },
+        {
+          "do": "mark",
+          "name": "resume"
+        },
+        {
+          "do": "wait",
+          "sec": 3.5
+        },
+        {
+          "do": "snapshot",
+          "name": "resumed"
+        }
+      ]
+    },
+    {
+      "id": "heart",
+      "kind": "app",
+      "query": "tier=1&pr=1",
+      "narration": [
+        {
+          "text": "A heart that beats. A volcano, cut open. The water cycle, with the sun and rain at the press of a button.",
+          "mark": "cue",
+          "offset": 0.3
+        }
+      ],
+      "steps": [
+        {
+          "do": "focus",
+          "selector": "textarea[aria-label=Message]",
+          "silent": true
+        },
+        {
+          "do": "type",
+          "text": "explain how the heart beats",
+          "cps": 0,
+          "silent": true
+        },
+        {
+          "do": "press",
+          "key": "Enter",
+          "silent": true
+        },
+        {
+          "do": "waitFor",
+          "expr": "(document.querySelector('.subtitle')?.textContent ?? '').includes('squeeze')",
+          "timeoutSec": 30,
+          "silent": true
+        },
+        {
+          "do": "mark",
+          "name": "cue"
+        },
+        {
+          "do": "wait",
+          "sec": 4.2
+        },
+        {
+          "do": "snapshot",
+          "name": "end"
+        }
+      ]
+    },
+    {
+      "id": "volcano",
+      "kind": "app",
+      "query": "tier=1&pr=1",
+      "narration": [],
+      "steps": [
+        {
+          "do": "focus",
+          "selector": "textarea[aria-label=Message]",
+          "silent": true
+        },
+        {
+          "do": "type",
+          "text": "explain how a volcano erupts",
+          "cps": 0,
+          "silent": true
+        },
+        {
+          "do": "press",
+          "key": "Enter",
+          "silent": true
+        },
+        {
+          "do": "waitFor",
+          "expr": "(document.querySelector('.subtitle')?.textContent ?? '').includes('magma')",
+          "timeoutSec": 30,
+          "silent": true
+        },
+        {
+          "do": "mark",
+          "name": "cue"
+        },
+        {
+          "do": "wait",
+          "sec": 4.2
+        },
+        {
+          "do": "snapshot",
+          "name": "end"
+        }
+      ]
+    },
+    {
+      "id": "water",
+      "kind": "app",
+      "query": "tier=1&pr=1",
+      "narration": [],
+      "steps": [
+        {
+          "do": "focus",
+          "selector": "textarea[aria-label=Message]",
+          "silent": true
+        },
+        {
+          "do": "type",
+          "text": "explain the water cycle",
+          "cps": 0,
+          "silent": true
+        },
+        {
+          "do": "press",
+          "key": "Enter",
+          "silent": true
+        },
+        {
+          "do": "waitFor",
+          "expr": "(document.querySelector('.subtitle')?.textContent ?? '').includes('sun warms')",
+          "timeoutSec": 30,
+          "silent": true
+        },
+        {
+          "do": "mark",
+          "name": "cue"
+        },
+        {
+          "do": "wait",
+          "sec": 1.2
+        },
+        {
+          "do": "click",
+          "selector": ".controls-pill button",
+          "text": "Rain"
+        },
+        {
+          "do": "wait",
+          "sec": 4.4
+        },
+        {
+          "do": "snapshot",
+          "name": "end"
+        }
+      ]
+    },
+    {
+      "id": "viewer",
+      "kind": "viewer",
+      "app": "viewer",
+      "query": "q=rocket&tier=1",
+      "path": "/",
+      "narration": [
+        {
+          "text": "Behind it all are hundreds of 3D objects, each built from named parts you can pull apart.",
+          "mark": "open",
+          "offset": -0.5
+        }
+      ],
+      "steps": [
+        {
+          "do": "wait",
+          "sec": 1.5
+        },
+        {
+          "do": "click",
+          "selector": ".card[data-id=rocket]"
+        },
+        {
+          "do": "mark",
+          "name": "open"
+        },
+        {
+          "do": "wait",
+          "sec": 1.2
+        },
+        {
+          "do": "click",
+          "selector": "[data-action=ignite]"
+        },
+        {
+          "do": "wait",
+          "sec": 2.0
+        },
+        {
+          "do": "click",
+          "selector": ".toolbar button",
+          "text": "Explode"
+        },
+        {
+          "do": "wait",
+          "sec": 2.2
+        },
+        {
+          "do": "snapshot",
+          "name": "end"
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "kind": "card",
+      "card": "end",
+      "narration": [
+        {
+          "text": "explainGPT. Ask anything, and watch it explained.",
+          "offset": 0.9
+        }
+      ],
+      "minSec": 6.0,
+      "tailSec": 1.4
+    }
+  ],
+  "poster": {
+    "at": 20
+  }
+}
