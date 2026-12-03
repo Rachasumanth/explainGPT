@@ -157,6 +157,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
   let lastNoticeKey = '';
   let lastFinishedSeq = -1;
   let lastPlanSeq = -1;
+  let wasActive = false;
 
   function compute(): ChatView {
     const d = director.get();
@@ -212,6 +213,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       beatIndex: s.phase === 'finished' || !('beat' in s) ? undefined : s.beat,
       turns: saved.map((m) => ({ role: m.role, text: m.paragraphs.join('\n\n').slice(0, 4000), at: Math.max(0, Math.floor(m.at)) })).slice(-200),
     };
+    // The local copy is written before the remote one, so a failed save loses nothing the student can see.
     void threads.save(threadId, body, title).catch(() => undefined);
   }
 
@@ -243,6 +245,8 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
 
     if (s.phase === 'planning' && s.seq !== lastPlanSeq) {
       lastPlanSeq = s.seq;
+      // Doubts typed for the lesson before this one are not questions about this topic.
+      queue.length = 0;
       lessonMsgId = undefined;
       lastBeatKey = '';
       if (d.caption) {
@@ -287,7 +291,10 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     if (s.phase === 'idle') {
       lessonMsgId = undefined;
       lastBeatKey = '';
+      // A stop ends the lesson the waiting doubts were meant for. They would otherwise go out as chat messages.
+      if (wasActive) queue.length = 0;
     }
+    wasActive = s.phase !== 'idle';
 
     flushQueue(d);
     emit();
@@ -349,10 +356,14 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     void chat(text);
   }
 
-  function applyReply(reply: Pick<ChatReply, 'text' | 'action' | 'suggestions'>, id: number) {
+  function applyReply(reply: Pick<ChatReply, 'text' | 'action' | 'suggestions'>, id: number, performs: boolean) {
     patch(id, (m) => ({ ...m, paragraphs: [reply.text], pending: false }));
     chatChips = reply.suggestions?.length ? [...reply.suggestions] : starterChips();
     const topic = reply.action?.startLesson;
+    if (!performs) {
+      persist();
+      return;
+    }
     if (topic) {
       // The opener speaks. Talking over it with the reply would only cut it off.
       chatChips = [];
@@ -374,7 +385,8 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     emit();
 
     const result = await ai.chat({ message: text.slice(0, 4000), ...(target ? { target } : {}), ...(turns.length ? { history: turns } : {}) });
-    chatPending--;
+    // New chat and open thread reset the counter while a call is out, so the late answer must not take it below zero.
+    chatPending = Math.max(0, chatPending - 1);
     if (target) director.clearTarget();
 
     if (seq !== chatSeq) {
@@ -385,15 +397,34 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       return;
     }
 
+    // A lesson may have started while the reply was out (a topic typed next, a library card). Performing the reply now
+    // would cut the lesson's line and leave the lesson waiting for a line that never ends, so only the words are kept.
+    const phase = director.get().state.phase;
+    const performs = phase === 'idle' || phase === 'finished';
     if (result.ok) {
       telemetry = statusFromMeta(result.meta);
-      applyReply(result.reply, pending.id);
+      applyReply(result.reply, pending.id, performs);
     } else {
       // Every failure, a missing route included, ends in a local reply. The telemetry line says so.
       const local = localStarterReply(text, localCount++);
       telemetry = local ? statusFromLocal(result.error) : statusFromFailure(result.error);
-      applyReply(local ?? CHAT_OFFLINE_REPLY, pending.id);
+      applyReply(local ?? CHAT_OFFLINE_REPLY, pending.id, performs);
     }
+    emit();
+  }
+
+  function startNewChat() {
+    chatSeq++;
+    queue.length = 0;
+    director.stop();
+    threadId = newSessionId();
+    title = undefined;
+    messages = [];
+    chatChips = [];
+    chatPending = 0;
+    lessonMsgId = undefined;
+    lastBeatKey = '';
+    telemetry = director.get().status.kind === 'none' ? { kind: 'none' } : telemetry;
     emit();
   }
 
@@ -425,24 +456,13 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       director.resume();
     },
 
-    newChat() {
-      chatSeq++;
-      queue.length = 0;
-      director.stop();
-      threadId = newSessionId();
-      title = undefined;
-      messages = [];
-      chatChips = [];
-      chatPending = 0;
-      lessonMsgId = undefined;
-      lastBeatKey = '';
-      telemetry = director.get().status.kind === 'none' ? { kind: 'none' } : telemetry;
-      emit();
-    },
+    newChat: startNewChat,
 
     async openThread(id) {
+      const mine = chatSeq;
       const body = await threads.load(id);
-      if (!body) return;
+      // The student moved on (a new chat, another thread, a new message) while the thread was being read.
+      if (!body || mine !== chatSeq) return;
       chatSeq++;
       queue.length = 0;
       director.stop();
@@ -463,7 +483,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     },
 
     threadRemoved(id) {
-      if (id === threadId) this.newChat();
+      if (id === threadId) startNewChat();
     },
 
     persist,

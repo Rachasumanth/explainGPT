@@ -312,3 +312,85 @@ describe('a misspelled topic', () => {
     expect(t.director.start).toHaveBeenLastCalledWith('the French Revolution');
   });
 });
+
+describe('answers that arrive after the student moved on (PR-9)', () => {
+  function pendingChat(t: ReturnType<typeof setup>) {
+    let resolve!: (v: unknown) => void;
+    t.chat.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    return (v: unknown) => resolve(v);
+  }
+
+  it('keeps the words of a chat reply that lands during a lesson, but does not perform it over the lesson', async () => {
+    const t = setup();
+    const answerChat = pendingChat(t);
+    t.session.submit('hello there');
+    // A library card starts a lesson while the reply is out.
+    t.set({ state: planning(), caption: 'Good choice.' });
+    answerChat(ok('Hi!', { action: { bodyQuery: 'wave' } }));
+    await flush();
+    expect(t.director.playReply).not.toHaveBeenCalled();
+    expect(t.session.get().messages.find((m) => m.kind === 'say' && m.role === 'teacher')?.paragraphs).toEqual(['Hi!']);
+  });
+
+  it('does not start a second lesson from a reply that lands during one', async () => {
+    const t = setup();
+    const answerChat = pendingChat(t);
+    t.session.submit('I want to learn about volcanoes');
+    t.set({ state: playing() });
+    answerChat(ok('Sure.', { action: { startLesson: 'volcanoes' } }));
+    await flush();
+    expect(t.director.start).not.toHaveBeenCalled();
+  });
+
+  it('keeps the thinking indicator right after a new chat while an old reply was still out', async () => {
+    const t = setup();
+    const late = pendingChat(t);
+    t.session.submit('first');
+    t.session.newChat();
+    late(ok('late'));
+    await flush();
+    pendingChat(t);
+    t.session.submit('second');
+    expect(t.session.get().thinking).toBe(true);
+  });
+
+  it('drops doubts that were waiting for a lesson that was stopped', () => {
+    const t = setup();
+    t.set({ state: planning(), caption: 'Good choice.' });
+    t.session.submit('thanks');
+    t.director.stop();
+    t.set({ state: playing() });
+    expect(t.director.ask).not.toHaveBeenCalled();
+    expect(t.chat).not.toHaveBeenCalled();
+  });
+
+  it('drops doubts that were waiting for a lesson when a new topic starts', () => {
+    const t = setup();
+    t.set({ state: planning(), caption: 'Good choice.' });
+    t.session.submit('thanks');
+    t.session.submit('Explain sound');
+    t.set({ state: reduce(reduce(initialState, { type: 'start', topic: 'sound' }), { type: 'planReady', seq: 1, lesson, source: 'ai' }) });
+    expect(t.director.ask).not.toHaveBeenCalled();
+  });
+
+  it('ignores a thread that finished loading after the student started something else', async () => {
+    const t = setup();
+    let load!: (v: SessionBody) => void;
+    t.threads.load.mockReturnValueOnce(new Promise<SessionBody | undefined>((r) => (load = r)));
+    const opening = t.session.openThread('thread-0001');
+    t.session.newChat();
+    const fresh = t.session.get().threadId;
+    load({ topic: 'Old chat', turns: [{ role: 'student', text: 'hi', at: 5 }] });
+    await opening;
+    expect(t.session.get().threadId).toBe(fresh);
+    expect(t.session.get().messages).toEqual([]);
+  });
+
+  it('removes the open thread without losing `this` when the handler is passed around', () => {
+    const t = setup();
+    const id = t.session.get().threadId;
+    const { threadRemoved } = t.session;
+    threadRemoved(id);
+    expect(t.session.get().threadId).not.toBe(id);
+  });
+});
