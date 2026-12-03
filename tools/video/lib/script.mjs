@@ -30,7 +30,8 @@ export const scriptSchema = z.object({
   width: z.literal(1920),
   height: z.literal(1080),
   crossfadeSec: z.number().min(0).max(1.5),
-  poster: z.object({ at: z.number().min(0) }),
+  // The poster is a frame of a scene, found by the mark the recording set, so it follows the footage when the timing changes.
+  poster: z.object({ scene: z.string(), mark: z.string().optional(), offset: z.number().default(0) }),
   scenes: z.array(scene).min(1),
 }).strict().superRefine((s, ctx) => {
   const ids = s.scenes.map((x) => x.id);

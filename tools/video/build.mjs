@@ -3,6 +3,7 @@
 //   --only a,b       record only these scenes (clips of the others are reused when cached)
 //   --force          record again even when a cached clip matches
 //   --no-assemble    stop after the clips
+//   --window a,b     with --only <scene>: draw only seconds a to b of the scene, written to assets-src/video/preview, not cached
 //   --dry            play the recipes of the app scenes without drawing and print their marks, no clips are written
 // Order: narration (cached by text hash) -> clips (cached by recipe hash) -> timeline check -> mix -> captions and poster.
 import { createHash } from 'node:crypto';
@@ -18,6 +19,7 @@ import { cuesFor, toSrt } from './lib/srt.mjs';
 import { check, layout } from './lib/timeline.mjs';
 import { ensureVite, startStatic } from './lib/servers.mjs';
 import { chooseVoice, narrate, readKey } from './lib/tts.mjs';
+import { verify } from './lib/verify.mjs';
 import { ensureMusic } from './lib/music.mjs';
 
 const argv = process.argv.slice(2);
@@ -25,6 +27,7 @@ const flag = (n) => argv.includes(`--${n}`);
 const value = (n) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : undefined; };
 const preview = flag('preview');
 const dry = flag('dry');
+const only_window = value('window')?.split(',').map(Number);
 const only = value('only')?.split(',');
 const log = (m) => console.log(m);
 
@@ -35,11 +38,12 @@ mkdirSync(clipDir, { recursive: true });
 mkdirSync(outDir, { recursive: true });
 
 const sourceHash = (files) => createHash('sha1').update(files.map((f) => readFileSync(f)).join('\n')).digest('hex');
-const codeHash = sourceHash([
-  join(videoDir, 'lib', 'recorder.mjs'), join(videoDir, 'lib', 'record-scene.mjs'), join(videoDir, 'lib', 'cards.mjs'),
-  join(videoDir, 'fixtures', 'lessons.mjs'), join(videoDir, 'cards', 'card.js'), join(videoDir, 'cards', 'card.css'),
-]);
-const sceneHash = (s, seconds) => createHash('sha1').update(JSON.stringify({ s: { ...s, narration: undefined }, seconds, preview, codeHash, w: script.width, h: script.height })).digest('hex').slice(0, 12);
+// Cards depend on their own files, app scenes on the recorder and the fixtures. A change to one does not redo the other.
+const codeHashes = {
+  card: sourceHash([join(videoDir, 'lib', 'cards.mjs'), join(videoDir, 'cards', 'card.js'), join(videoDir, 'cards', 'card.css')]),
+  app: sourceHash([join(videoDir, 'lib', 'recorder.mjs'), join(videoDir, 'lib', 'record-scene.mjs'), join(videoDir, 'fixtures', 'lessons.mjs')]),
+};
+const sceneHash = (s, seconds) => createHash('sha1').update(JSON.stringify({ s: { ...s, narration: undefined }, seconds, preview, code: codeHashes[s.kind === 'card' ? 'card' : 'app'], w: script.width, h: script.height })).digest('hex').slice(0, 12);
 
 // ---- narration ----
 log(`narration: ${wordCount(script)} words`);
@@ -92,6 +96,15 @@ try {
       log(`${s.id}: ${r.seconds.toFixed(1)}s ${JSON.stringify(r.marks)}`);
       continue;
     }
+    if (only_window) {
+      if (!wanted(s) || s.kind === 'card') continue;
+      const server = await serverFor(s);
+      browser ??= await launchBrowser();
+      const file = join(outDir, `${s.id}-window.mp4`);
+      const r = await recordAppScene({ browser, base: server.url, scene: s, script, out: file, preview, snapDir: join(outDir, 'snaps'), log, only: only_window });
+      log(`${s.id}: ${r.frames} frames from seconds ${only_window.join(' to ')} written to ${file}`);
+      continue;
+    }
     const hash = sceneHash(s, seconds[s.id]);
     const file = join(clipDir, `${s.id}-${hash}.mp4`);
     const meta = `${file}.json`;
@@ -129,7 +142,7 @@ try {
   await browser?.close();
   for (const stop of stops) stop();
 }
-if (flag('no-assemble') || dry) process.exit(0);
+if (flag('no-assemble') || dry || only_window) process.exit(0);
 
 // ---- timeline ----
 const lay = layout(script.scenes.map((s) => ({ id: s.id, seconds: seconds[s.id], narration: s.narration })), marks, script.crossfadeSec);
@@ -148,7 +161,14 @@ await assemble({ clips: script.scenes.map((s) => ({ file: clipFile[s.id], second
 // ---- captions and poster ----
 const cues = lay.lines.flatMap((l) => cuesFor(l.text, l.start, l.end - l.start));
 writeFileSync(join(outDir, 'explainGPT-promo.srt'), toSrt(cues));
-await run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', String(script.poster.at), '-i', out, '-frames:v', '1', '-q:v', '2', join(outDir, 'explainGPT-promo.jpg')]);
+const ps = lay.placed.find((p) => p.id === script.poster.scene);
+if (!ps) throw new Error(`poster scene ${script.poster.scene} is not in the script`);
+const posterAt = ps.start + (script.poster.mark ? marks[ps.id][script.poster.mark] : 0) + script.poster.offset;
+await run('ffmpeg', ['-y', '-loglevel', 'error', '-ss', posterAt.toFixed(3), '-i', out, '-frames:v', '1', '-q:v', '2', join(outDir, 'explainGPT-promo.jpg')]);
 const size = statSync(out).size;
 log(`wrote ${out}: ${lay.total.toFixed(1)}s, ${(size / 1e6).toFixed(1)} MB`);
-if (!preview && size > 45e6) { log('over 45 MB, raise --crf'); process.exit(1); }
+if (!preview) {
+  const bad = await verify(out);
+  for (const p of bad) log(`problem: ${p}`);
+  if (bad.length) process.exit(1);
+}

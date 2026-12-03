@@ -6,6 +6,7 @@ import { LESSONS, answerFor, lessonFor } from '../video/fixtures/lessons.mjs';
 import { scriptSchema, wordCount } from '../video/lib/script.mjs';
 import { captionChunks, cuesFor, srtTime, toSrt } from '../video/lib/srt.mjs';
 import { check, layout } from '../video/lib/timeline.mjs';
+import { judge } from '../video/lib/verify.mjs';
 import { narrationHash, pickVoice, readKey } from '../video/lib/tts.mjs';
 
 const script = scriptSchema.parse(JSON.parse(readFileSync(new URL('../video/script.json', import.meta.url), 'utf8')));
@@ -145,5 +146,18 @@ describe('mix', () => {
     expect(f).toContain('adelay=12000|12000');
     expect(f).toContain('sidechaincompress');
     expect(f).toContain('loudnorm=I=-14');
+  });
+});
+
+describe('output check', () => {
+  const good = { streams: [{ codec_type: 'video', codec_name: 'h264', width: 1920, height: 1080, avg_frame_rate: '30/1' }, { codec_type: 'audio', codec_name: 'aac' }], format: { duration: '100.2' } };
+
+  it('accepts a 1080p30 h264 and aac file of the right length and size', () => {
+    expect(judge(good, 20e6)).toEqual([]);
+  });
+
+  it('names each way the file can miss PV-1', () => {
+    const bad = { streams: [{ codec_type: 'video', codec_name: 'vp9', width: 1280, height: 720, avg_frame_rate: '25/1' }], format: { duration: '130' } };
+    expect(judge(bad, 50e6)).toHaveLength(6);
   });
 });

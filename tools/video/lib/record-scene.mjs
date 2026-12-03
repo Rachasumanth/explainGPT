@@ -10,7 +10,7 @@ const urlQuery = (scene, preview) => {
 };
 
 /** Records an app or viewer scene into `out`. Returns frames, seconds and the marks the steps set. */
-export async function recordAppScene({ browser, base, scene, script, out, preview, snapDir, log, dry = false }) {
+export async function recordAppScene({ browser, base, scene, script, out, preview, snapDir, log, dry = false, only = null }) {
   const scale = preview ? 0.5 : 1;
   const page = await openCapturePage(browser, { url: `${base}${scene.path}?${urlQuery(scene, preview)}`, width: script.width, height: script.height, scale, log, fixtures: scene.app === 'classroom' });
   try {
@@ -24,7 +24,7 @@ export async function recordAppScene({ browser, base, scene, script, out, previe
       log('warming up the renderer (the first frames compile shaders and take minutes)');
       await warm(page);
     }
-    const run = createRun(page, { out, width: script.width, height: script.height, snapDir: snapDir && join(snapDir, scene.id), log, quality: preview ? 85 : 95, dry });
+    const run = createRun(page, { out, width: script.width, height: script.height, snapDir: snapDir && join(snapDir, scene.id), log, quality: preview ? 85 : 95, dry, only });
     try {
       await run.run(scene.steps);
       return await run.finish();

@@ -56,7 +56,7 @@
     {
       "id": "lesson",
       "kind": "app",
-      "query": "tier=1&pr=1",
+      "query": "tier=2&pr=1",
       "narration": [
         {
           "text": "Type any topic, and Ms. Nova says hello and gets started. The board fills in while she talks.",
@@ -133,13 +133,13 @@
         },
         {
           "do": "waitFor",
-          "expr": "(document.querySelector('.subtitle')?.textContent ?? '').includes('called staging')",
+          "expr": "(document.querySelector('.subtitle')?.textContent ?? '').includes('Every empty tank')",
           "timeoutSec": 40,
-          "then": 1.5
+          "then": 1.0
         },
         {
           "do": "snapshot",
-          "name": "staging"
+          "name": "asking"
         },
         {
           "do": "mark",
@@ -211,7 +211,7 @@
     {
       "id": "heart",
       "kind": "app",
-      "query": "tier=1&pr=1",
+      "query": "tier=2&pr=1",
       "narration": [
         {
           "text": "A heart that beats. A volcano, cut open. The water cycle, with the sun and rain at the press of a button.",
@@ -248,7 +248,7 @@
         },
         {
           "do": "wait",
-          "sec": 4.2
+          "sec": 6.4
         },
         {
           "do": "snapshot",
@@ -259,7 +259,7 @@
     {
       "id": "volcano",
       "kind": "app",
-      "query": "tier=1&pr=1",
+      "query": "tier=2&pr=1",
       "narration": [],
       "steps": [
         {
@@ -280,7 +280,7 @@
         },
         {
           "do": "waitFor",
-          "expr": "(document.querySelector('.subtitle')?.textContent ?? '').includes('magma')",
+          "expr": "(document.querySelector('.subtitle')?.textContent ?? '').includes('cut the volcano')",
           "timeoutSec": 30,
           "silent": true
         },
@@ -290,7 +290,7 @@
         },
         {
           "do": "wait",
-          "sec": 4.2
+          "sec": 5.4
         },
         {
           "do": "snapshot",
@@ -301,7 +301,7 @@
     {
       "id": "water",
       "kind": "app",
-      "query": "tier=1&pr=1",
+      "query": "tier=2&pr=1",
       "narration": [],
       "steps": [
         {
@@ -353,19 +353,32 @@
       "id": "viewer",
       "kind": "viewer",
       "app": "viewer",
-      "query": "q=rocket&tier=1",
+      "query": "tier=1",
       "path": "/",
       "narration": [
         {
           "text": "Behind it all are hundreds of 3D objects, each built from named parts you can pull apart.",
           "mark": "open",
-          "offset": -0.5
+          "offset": -3.5
         }
       ],
       "steps": [
         {
           "do": "wait",
-          "sec": 1.5
+          "sec": 1.8
+        },
+        {
+          "do": "focus",
+          "selector": "input.search"
+        },
+        {
+          "do": "type",
+          "text": "rocket",
+          "cps": 7
+        },
+        {
+          "do": "wait",
+          "sec": 0.8
         },
         {
           "do": "click",
@@ -417,6 +430,8 @@
     }
   ],
   "poster": {
-    "at": 20
+    "scene": "lesson",
+    "mark": "excited",
+    "offset": 2.0
   }
 }

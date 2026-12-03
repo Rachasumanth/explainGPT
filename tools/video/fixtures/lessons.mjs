@@ -37,8 +37,10 @@ const rocket = {
       slide: slide('Reaching space', ['Gravity pulls everything down', 'Engines throw hot gas down', 'So the rocket goes up']),
       lines: [
         line('Hi! Great question. Gravity pulls everything toward the ground, so a rocket has to push harder than that pull.', 'warm_welcome', 'wave_greet', 'student', { highlight: 0 }),
-        line('Here is one on the table. Its engines throw hot gas down, and the rocket goes up. Three, two, one, ignite!', 'enthusiastic', 'point_equipment', 'equipment', { highlight: 1, equipment: [{ action: 'ignite' }] }),
-        line('Look at that! Most of a rocket is fuel tanks, and now the first stage separates and falls away.', 'amazed', 'explain', 'equipment', { highlight: 2, equipment: [{ action: 'liftoff' }, { action: 'separate_stage' }] }),
+        line('Here is one on the table. Its engines throw hot gas down, so the rocket goes up. Three, two, one, ignite!', 'enthusiastic', 'point_equipment', 'equipment', { shot: 'ots_tool', highlight: 1, equipment: [{ action: 'ignite' }] }),
+        // The excited line gets a close-up on her face. The camera operator holds a key moment over the next line too.
+        line('Look at that!', 'amazed', 'explain', 'student', { shot: 'face_closeup', highlight: 2 }),
+        line('Most of a rocket is just fuel tanks.', 'happy', 'explain', 'student'),
       ],
     },
     {
@@ -47,8 +49,8 @@ const rocket = {
       objectId: 'rocket',
       slide: slide('Why stages?', ['Empty tanks are dead weight', 'Stages drop them mid-flight', 'A lighter rocket speeds up']),
       lines: [
-        line('That is called staging. Every empty tank we drop makes the rest of the rocket lighter.', 'focused', 'point_equipment', 'equipment', { equipment: [{ action: 'highlight', part: 'second_stage' }] }),
-        line('Now the second stage only has to carry what is left.', 'happy', 'explain', 'student'),
+        line('That is called staging. Once it lifts off, the first stage separates and falls away.', 'focused', 'point_equipment', 'equipment', { shot: 'ots_tool', equipment: [{ action: 'liftoff' }, { action: 'separate_stage' }] }),
+        line('Every empty tank we drop makes the rest of the rocket lighter.', 'happy', 'explain', 'student', { shot: 'ots_tool' }),
       ],
     },
     {
@@ -91,8 +93,8 @@ const heart = {
       objectId: 'heart',
       slide: slide('The heart is a pump', ['Four chambers', 'About one squeeze a second']),
       lines: [
-        line('This is a heart. Watch it squeeze, one chamber after the other.', 'amazed', 'point_equipment', 'equipment', { equipment: [{ action: 'beat' }] }),
-        line('Now I will cut it open, so you can see the valves inside.', 'focused', 'demonstrate', 'equipment', { equipment: [{ action: 'cutaway' }] }),
+        line('Watch the heart squeeze, one chamber after the other. Now I will cut it open.', 'amazed', 'point_equipment', 'equipment', { shot: 'object_closeup', equipment: [{ action: 'beat' }, { action: 'cutaway' }] }),
+        line('Inside, four valves keep the blood going one way.', 'focused', 'demonstrate', 'equipment'),
       ],
     },
     { title: 'Valves', lighting: 'lab_cool', objectId: 'heart', slide: slide('Valves', ['Four valves', 'Blood goes one way']), lines: [line('Each valve is a little door that only opens one way.', 'curious', 'explain', 'equipment')] },
@@ -118,8 +120,8 @@ const volcano = {
       objectId: 'volcano',
       slide: slide('Inside a volcano', ['Magma chamber', 'A long tube to the top']),
       lines: [
-        line('Under the mountain, hot melted rock called magma waits in a chamber. Let me cut the volcano open.', 'curious', 'point_equipment', 'equipment', { equipment: [{ action: 'cutaway' }] }),
-        line('When the pressure gets too big, it erupts!', 'amazed', 'demonstrate', 'equipment', { equipment: [{ action: 'erupt' }] }),
+        line('Let me cut the volcano open. Hot magma waits in a chamber, and when the pressure gets too big, it erupts!', 'amazed', 'point_equipment', 'equipment', { shot: 'ots_tool', equipment: [{ action: 'cutaway' }, { action: 'erupt' }] }),
+        line('Gas in the magma expands, like the bubbles in a shaken bottle.', 'curious', 'explain', 'equipment'),
       ],
     },
     { title: 'Pressure', lighting: 'dramatic_reveal', objectId: 'volcano', slide: slide('Pressure', ['Gas expands', 'Pressure builds']), lines: [line('Gas in the magma expands, like the bubbles in a shaken bottle.', 'curious', 'explain', 'equipment')] },
@@ -145,7 +147,7 @@ const water = {
       objectId: 'water_cycle',
       slide: slide('The water cycle', ['The sun heats the ocean', 'Vapour rises', 'Clouds make rain']),
       lines: [
-        line('The sun warms the ocean all day long, and the water rises into the air as vapour.', 'curious', 'point_equipment', 'equipment', { equipment: [{ action: 'evaporate' }] }),
+        line('The sun warms the ocean all day long, and the water rises into the air as vapour.', 'curious', 'point_equipment', 'equipment', { shot: 'lab_bench', equipment: [{ action: 'evaporate' }] }),
         line('High up it cools into clouds, and then it falls again as rain.', 'happy', 'demonstrate', 'equipment', { equipment: [{ action: 'precipitate' }] }),
       ],
     },

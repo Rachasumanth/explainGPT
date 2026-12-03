@@ -59,10 +59,12 @@ export async function pumpUntil(page, ready, { maxFrames = 600, label = 'page' }
   throw new Error(`${label} was not ready after ${maxFrames} frames`);
 }
 
-export function createRun(page, { out, width, height, snapDir, log, quality = 95, dry = false }) {
+export function createRun(page, { out, width, height, snapDir, log, quality = 95, dry = false, only = null }) {
   const enc = out && !dry ? startEncoder(out, { fps: FPS, width, height }) : null;
   const marks = {};
   let recorded = 0;
+  // Frames played in all, drawn or not. `only` draws only a stretch of a scene, to check one change without a full take.
+  let played = 0;
   let recording = true;
   // A silent step is played but not drawn, for typing and loading nobody needs to watch.
   let quiet = false;
@@ -70,8 +72,10 @@ export function createRun(page, { out, width, height, snapDir, log, quality = 95
 
   async function frame(draw = true) {
     // A dry run plays the whole recipe without drawing, to check the steps and read the marks in seconds instead of hours.
-    await page.evaluate((ms, d) => window.__capture.step(ms, d), FRAME_MS, draw && !dry && !quiet);
-    if (!draw || quiet || !recording) return;
+    const inWindow = !only || (played / FPS >= only[0] && played / FPS < only[1]);
+    played++;
+    await page.evaluate((ms, d) => window.__capture.step(ms, d), FRAME_MS, draw && !dry && !quiet && inWindow);
+    if (!draw || quiet || !recording || !inWindow) return;
     if (!dry) {
       const buf = await shoot();
       if (enc) await enc.write(buf);
