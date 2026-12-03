@@ -23,6 +23,7 @@ import type { LookTarget, TeacherController } from '../teacher/controller';
 import { createLipSync, type LipSyncSession } from '../teacher/lipsync';
 import { sentenceAt, splitSentences } from './captions';
 import { initialState, reduce, type LessonEvent, type LessonState } from './machine';
+import { friendlyMessage } from './friendly';
 import { SHOWCASE_LABEL, statusFromFailure, statusFromMeta, statusFromMetas, type StatusInfo } from './status';
 import { matchTemplate, openerBeat } from './templates';
 
@@ -37,6 +38,11 @@ export interface Turn {
   at: number;
 }
 
+/** A failed call the student can retry. `message` is already in the words the student reads. */
+export type Problem =
+  | { id: number; doing: 'lesson'; message: string; topic: string }
+  | { id: number; doing: 'doubt'; message: string; question: string };
+
 export interface DirectorView {
   state: LessonState;
   status: StatusInfo;
@@ -48,6 +54,8 @@ export interface DirectorView {
   target?: string;
   /** One line for the student when something went wrong but the lesson goes on. */
   notice?: string;
+  /** The last lesson or doubt call that failed, until the student retries, dismisses it or starts something else. */
+  problem?: Problem;
   turns: readonly Turn[];
 }
 
@@ -89,6 +97,7 @@ export interface Director {
   reframe(): void;
   /** Speak a chat reply and carry out its action. Not part of the lesson state machine. */
   playReply(reply: Pick<ChatReply, 'text' | 'action'>): void;
+  dismissProblem(): void;
   dispose(): void;
 }
 
@@ -96,7 +105,6 @@ const MAX_TURNS = 200;
 const HISTORY_TURNS = 6;
 const MAX_PARALLEL_BEATS = 3;
 
-const failureNotice = 'I could not reach my AI helpers for that one. You can ask again or continue the lesson.';
 
 /** A directed lesson in flight: the outline, and one promise per beat that resolves when its direction is known. */
 interface Session {
@@ -124,6 +132,8 @@ export function createDirector(deps: DirectorDeps): Director {
   // The part outlined on the table after a click. It lasts for the doubt, not for the rest of the lesson.
   let outlined: string | undefined;
   let notice: string | undefined;
+  let problem: Problem | undefined;
+  let problemId = 0;
   let turns: Turn[] = [];
   let view: DirectorView = snapshot();
   const listeners = new Set<(v: DirectorView) => void>();
@@ -160,7 +170,7 @@ export function createDirector(deps: DirectorDeps): Director {
   const performer: Performer = createPerformer({ scene, teacher, camera: operator, now: clock });
 
   function snapshot(): DirectorView {
-    return { state, status, caption, captionSentence, target, notice, turns };
+    return { state, status, caption, captionSentence, target, notice, problem, turns };
   }
 
   function publish() {
@@ -451,6 +461,7 @@ export function createDirector(deps: DirectorDeps): Director {
   }
 
   function beginLesson() {
+    problem = undefined;
     lessonKey++;
     session = null;
     plans.clear();
@@ -512,6 +523,7 @@ export function createDirector(deps: DirectorDeps): Director {
     if (!result.ok) {
       // Never freeze on a failed AI call: fall back to the built-in lesson and say so.
       setStatus(statusFromFailure(result.error));
+      problem = { id: ++problemId, doing: 'lesson', topic, message: friendlyMessage(result.error, 'lesson') };
       dispatch({ type: 'planReady', seq, lesson: matchTemplate(topic).lesson, source: 'template' });
       publish();
       return;
@@ -529,8 +541,16 @@ export function createDirector(deps: DirectorDeps): Director {
     publish();
   }
 
+  // The notice is what the paused state shows, the problem is what offers the retry.
+  function failDoubt(seq: number, question: string, message: string) {
+    notice = message;
+    problem = { id: ++problemId, doing: 'doubt', question, message };
+    dispatch({ type: 'answerFailed', seq, message });
+  }
+
   async function answerDoubt(s: Extract<LessonState, { phase: 'answering' }>) {
     const beat = s.lesson.beats[s.beat]!;
+    problem = undefined;
     setStatus({ kind: 'pending', what: 'doubt' });
     teacher.setEmotion('pondering');
     publish();
@@ -553,8 +573,7 @@ export function createDirector(deps: DirectorDeps): Director {
       dispatch({ type: 'answerReady', seq: s.seq, answer: result.answer });
     } else {
       setStatus(statusFromFailure(result.error));
-      notice = failureNotice;
-      dispatch({ type: 'answerFailed', seq: s.seq, message: failureNotice });
+      failDoubt(s.seq, s.question, friendlyMessage(result.error, 'doubt'));
     }
     publish();
   }
@@ -623,6 +642,7 @@ export function createDirector(deps: DirectorDeps): Director {
         // Late beat answers of the stopped lesson are dropped.
         lessonKey++;
         session = null;
+        problem = undefined;
         setStatus({ kind: 'none' });
         notice = next.error;
         caption = '';
@@ -634,13 +654,18 @@ export function createDirector(deps: DirectorDeps): Director {
       case 'planning':
         background(planLesson(next.topic, next.seq), 'plan', () => {
           // Never freeze on a failed plan: the built-in lesson plays instead.
-          if (state.phase === 'planning' && state.seq === next.seq) dispatch({ type: 'planReady', seq: next.seq, lesson: matchTemplate(next.topic).lesson, source: 'template' });
+          if (state.phase === 'planning' && state.seq === next.seq) {
+            problem = { id: ++problemId, doing: 'lesson', topic: next.topic, message: friendlyMessage({ kind: 'http' }, 'lesson') };
+            dispatch({ type: 'planReady', seq: next.seq, lesson: matchTemplate(next.topic).lesson, source: 'template' });
+          }
         });
         return;
       case 'playing':
         scene.cameraDirector.setOrbit(false);
         if (enteringBeat) {
           notice = undefined;
+          // Going on with the lesson answers the offer to ask again. A failed lesson plan stays offered while its built-in lesson plays.
+          if (problem?.doing === 'doubt') problem = undefined;
           clearOutline();
           if (prev.phase === 'planning' || prev.phase === 'playing') save();
           background(playBeat(next.lesson, next.beat, next.playKey), 'beat');
@@ -652,10 +677,7 @@ export function createDirector(deps: DirectorDeps): Director {
       case 'answering':
         scene.cameraDirector.setOrbit(true);
         background(answerDoubt(next), 'doubt', () => {
-          if (state.phase === 'answering' && state.seq === next.seq) {
-            notice = failureNotice;
-            dispatch({ type: 'answerFailed', seq: next.seq, message: failureNotice });
-          }
+          if (state.phase === 'answering' && state.seq === next.seq) failDoubt(next.seq, next.question, friendlyMessage({ kind: 'http' }, 'doubt'));
         });
         return;
       case 'answered':
@@ -766,6 +788,12 @@ export function createDirector(deps: DirectorDeps): Director {
 
     playReply(reply) {
       background(playReply(reply), 'reply');
+    },
+
+    dismissProblem() {
+      if (!problem) return;
+      problem = undefined;
+      publish();
     },
 
     reframe() {

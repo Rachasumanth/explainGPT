@@ -287,6 +287,26 @@ describe('director: directed lesson', () => {
     expect(t.ai.beat).not.toHaveBeenCalled();
   });
 
+  it('offers a retry with a calm message while the built-in lesson plays when the outline fails (PR-7)', async () => {
+    const t = setup();
+    t.director.start('how does photosynthesis work');
+    t.outlineCalls[0]!.resolve({ ok: false, error: { kind: 'rate_limited', message: 'x', retryAfterSec: 20 } });
+    await settle();
+    const v = t.director.get();
+    expect(v.state).toMatchObject({ phase: 'playing', source: 'template' });
+    expect(v.problem).toMatchObject({ doing: 'lesson', topic: 'how does photosynthesis work' });
+    expect(v.problem!.message).toBe("I'm a bit busy right now, give me 20 seconds. A built-in lesson is playing in the meantime.");
+    // Stopping or starting again ends the offer.
+    t.director.stop();
+    expect(t.director.get().problem).toBeUndefined();
+  });
+
+  it('has no problem when the outline call works', async () => {
+    const t = setup();
+    await playing(t);
+    expect(t.director.get().problem).toBeUndefined();
+  });
+
   it('shows the object the backend chose by id, and nothing for a board-only beat (DS-4)', async () => {
     const t = setup();
     await playing(t);
@@ -504,12 +524,54 @@ describe('director: doubts', () => {
     await settle();
     const v = t.director.get();
     expect(v.state.phase).toBe('paused');
-    expect(v.notice).toMatch(/could not reach/);
+    expect(v.notice).toMatch(/couldn't reach my AI helpers/);
+    expect(v.problem).toMatchObject({ doing: 'doubt', question: 'q', message: v.notice });
     expect(v.status).toMatchObject({ kind: 'offline' });
+    expect(v.problem).toBeDefined();
     t.director.resume();
     await settle();
     expect(t.director.get().state.phase).toBe('playing');
     expect(t.director.get().notice).toBeUndefined();
+    // Carrying on with the lesson is the student's answer to the offer.
+    expect(t.director.get().problem).toBeUndefined();
+  });
+
+  it('asks for the wait when the doubt call is rate limited (PR-7)', async () => {
+    const t = setup();
+    await playing(t);
+    t.director.pause();
+    t.director.ask('q');
+    t.doubtCalls[0]!.d.resolve({ ok: false, error: { kind: 'rate_limited', message: 'x', retryAfterSec: 20 } });
+    await settle();
+    expect(t.director.get().problem?.message).toBe("I'm a bit busy right now, give me 20 seconds.");
+    expect(t.director.get().notice).toBe("I'm a bit busy right now, give me 20 seconds.");
+  });
+
+  it('clears the problem when the question is asked again and answered', async () => {
+    const t = setup();
+    await playing(t);
+    t.director.pause();
+    t.director.ask('q');
+    t.doubtCalls[0]!.d.resolve(fail('network'));
+    await settle();
+    t.director.ask('q');
+    expect(t.director.get().problem).toBeUndefined();
+  });
+
+  it('lets the student dismiss a problem, and does nothing when there is none', async () => {
+    const t = setup();
+    const seen: unknown[] = [];
+    t.director.subscribe((v) => seen.push(v.problem));
+    t.director.dismissProblem();
+    expect(seen).toHaveLength(1);
+    await playing(t);
+    t.director.pause();
+    t.director.ask('q');
+    t.doubtCalls[0]!.d.resolve(fail('network'));
+    await settle();
+    expect(t.director.get().problem).toBeDefined();
+    t.director.dismissProblem();
+    expect(t.director.get().problem).toBeUndefined();
   });
 
   it('ignores a second doubt while one is in flight', async () => {
@@ -695,6 +757,7 @@ describe('director: calls that reject must not end as unhandled rejections (PR-9
     await settle();
     expect(t.director.get().state).toMatchObject({ phase: 'playing', source: 'template' });
     expect(warn).toHaveBeenCalledWith('plan failed', 'Error');
+    expect(t.director.get().problem).toMatchObject({ doing: 'lesson', topic: 'gravity' });
     warn.mockRestore();
   });
 
@@ -707,7 +770,8 @@ describe('director: calls that reject must not end as unhandled rejections (PR-9
     t.director.ask('why?');
     await settle();
     expect(t.director.get().state.phase).toBe('paused');
-    expect(t.director.get().notice).toMatch(/could not reach/);
+    expect(t.director.get().notice).toMatch(/Something went wrong/);
+    expect(t.director.get().problem).toMatchObject({ doing: 'doubt', question: 'why?' });
     warn.mockRestore();
   });
 
