@@ -11,9 +11,9 @@ const publicDir = join(__dirname, '../../public');
 const fetchJson = async (url: string) => JSON.parse(readFileSync(join(publicDir, url.replace(/^\//, '')), 'utf8')) as unknown;
 const seeded = (seed: number) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 
-const names = ['root', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'thigh_l'] as const;
+const names = ['root', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'spine_05', 'neck_01', 'head', 'clavicle_l', 'thigh_l'] as const;
 const parentOf: Record<string, string | undefined> = {
-  pelvis: 'root', spine_01: 'pelvis', spine_02: 'spine_01', spine_03: 'spine_02', neck_01: 'spine_03', head: 'neck_01', clavicle_l: 'spine_03', thigh_l: 'pelvis',
+  pelvis: 'root', spine_01: 'pelvis', spine_02: 'spine_01', spine_03: 'spine_02', spine_05: 'spine_03', neck_01: 'spine_05', head: 'neck_01', clavicle_l: 'spine_03', thigh_l: 'pelvis',
 };
 
 function quatTrack(node: string, from: Quaternion, to = from, duration = 1) {
@@ -404,5 +404,151 @@ describe('teacher controller face', () => {
     // +X is to the character's left when it faces +Z, so the nose swings toward +X.
     expect(after.x).toBeGreaterThan(before.x + 0.2);
     expect(infl(t, 'eyeLookOutLeft') + infl(t, 'eyeLookInLeft')).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('teacher controller gaze and body turn', () => {
+  const deg = (r: number) => (r * 180) / Math.PI;
+  const yawOf = (o: Object3D) => {
+    const d = o.getWorldDirection(new Vector3());
+    return deg(Math.atan2(d.x, d.z));
+  };
+  // Behind her right shoulder, like the board seen from where she stands in a lesson.
+  const board = new Vector3(-3, 1.2, -3);
+  const student = new Vector3(2, 1.2, 3);
+  const aim = (k: LookTarget) => (k === 'board' ? board : k === 'student' ? student : null);
+
+  it('turns her body into a three quarter stance for a held look at the board, and shares the rest over spine, neck and head', async () => {
+    const t = make({ targets: aim });
+    await t.c.ready;
+    t.run(0.5);
+    t.c.lookAt('board');
+    t.run(4);
+    const body = deg(t.teacher.root.rotation.y);
+    expect(body).toBeLessThan(-50);
+    expect(body).toBeGreaterThan(-70);
+    const spine = yawOf(t.bones.get('spine_05')!);
+    const neck = yawOf(t.bones.get('neck_01')!);
+    const head = yawOf(t.bones.get('head')!);
+    // Each step toward the head turns further the same way, the chest still partly to the class.
+    expect(spine).toBeLessThan(body - 5);
+    expect(spine).toBeGreaterThan(-135);
+    expect(neck).toBeLessThanOrEqual(spine);
+    expect(head).toBeLessThanOrEqual(neck);
+    expect(Math.abs(head - spine)).toBeLessThanOrEqual(25);
+    // The head ends up facing about where the board is.
+    expect(head).toBeLessThan(-110);
+  });
+
+  it('turns her back to the class and does not leave the head cranked: it stays within 25 degrees of the chest the whole way', async () => {
+    const t = make({ targets: aim });
+    await t.c.ready;
+    t.run(0.5);
+    t.c.lookAt('board');
+    let worst = 0;
+    t.run(5, () => {
+      worst = Math.max(worst, Math.abs(yawOf(t.bones.get('head')!) - yawOf(t.bones.get('spine_05')!)));
+    });
+    expect(worst).toBeLessThanOrEqual(25);
+  });
+
+  it('turns the body back to the class when the look returns to the student', async () => {
+    const t = make({ targets: aim });
+    await t.c.ready;
+    t.run(0.5);
+    t.c.lookAt('board');
+    t.run(4);
+    t.c.lookAt('student');
+    t.run(4);
+    expect(Math.abs(deg(t.teacher.root.rotation.y))).toBeLessThan(2);
+  });
+
+  it('keeps her body square for a glance at the board, swings the head and eyes, and goes back to the student', async () => {
+    const t = make({ targets: aim });
+    await t.c.ready;
+    t.c.lookAt('student');
+    t.run(1);
+    const before = yawOf(t.bones.get('head')!);
+    t.c.glance('board', 1000);
+    let peak = 0;
+    t.run(0.9, () => {
+      peak = Math.max(peak, Math.abs(yawOf(t.bones.get('head')!) - before));
+    });
+    expect(peak).toBeGreaterThan(30);
+    expect(Math.abs(deg(t.teacher.root.rotation.y))).toBeLessThan(0.5);
+    t.run(2);
+    expect(Math.abs(yawOf(t.bones.get('head')!) - before)).toBeLessThan(3);
+  });
+
+  it('ends a glance when the next look is set, and ignores a glance at what she already looks at', async () => {
+    const t = make({ targets: aim });
+    await t.c.ready;
+    t.c.lookAt('student');
+    t.run(1);
+    const before = yawOf(t.bones.get('head')!);
+    t.c.glance('board', 1500);
+    t.c.lookAt('student');
+    t.run(1);
+    expect(Math.abs(yawOf(t.bones.get('head')!) - before)).toBeLessThan(3);
+    t.c.glance('student', 1500);
+    t.run(0.5);
+    expect(Math.abs(yawOf(t.bones.get('head')!) - before)).toBeLessThan(3);
+  });
+
+  it('faces the student within 5 degrees inside 0.6 s', async () => {
+    const t = make({ targets: aim });
+    await t.c.ready;
+    t.run(0.3);
+    t.c.lookAt('student');
+    t.run(0.6);
+    const head = t.bones.get('head')!;
+    const pos = head.getWorldPosition(new Vector3());
+    const want = deg(Math.atan2(student.x - pos.x, student.z - pos.z));
+    expect(Math.abs(yawOf(head) - want)).toBeLessThan(5);
+  });
+
+  it('drops the stance when she walks, and arrives at the zone yaw', async () => {
+    const t = make({ targets: aim });
+    await t.c.ready;
+    t.run(0.5);
+    t.c.lookAt('board');
+    t.run(3);
+    expect(Math.abs(deg(t.teacher.root.rotation.y))).toBeGreaterThan(40);
+    t.c.lookAt('student');
+    const arrived = t.c.walkTo('board_center');
+    t.run(8);
+    await expect(arrived).resolves.toBe(true);
+    expect(t.teacher.root.rotation.y).toBeCloseTo(0, 2);
+  });
+
+  it('keeps one side for a board straight behind her, instead of flipping with every frame', async () => {
+    const behind = new Vector3(0, 1.2, -3);
+    const t = make({ targets: (k) => (k === 'board' ? behind : null) });
+    await t.c.ready;
+    t.run(0.5);
+    t.c.lookAt('board');
+    let flips = 0;
+    let last = 0;
+    for (let i = 0; i < 240; i++) {
+      behind.x = i % 2 ? 0.02 : -0.02;
+      t.run(1 / 60);
+      const side = Math.sign(t.teacher.root.rotation.y);
+      if (side !== 0 && last !== 0 && side !== last) flips++;
+      if (side !== 0) last = side;
+    }
+    expect(flips).toBe(0);
+    expect(Math.abs(deg(t.teacher.root.rotation.y))).toBeGreaterThan(40);
+  });
+
+  it('does not pile the turn up from frame to frame on a bone the clip does not key', async () => {
+    const t = make({ targets: aim });
+    await t.c.ready;
+    t.run(0.5);
+    // neck_01 has no track in any test clip, so only the layer writes it.
+    t.c.lookAt('student');
+    t.run(3);
+    const a = yawOf(t.bones.get('neck_01')!);
+    t.run(3);
+    expect(Math.abs(yawOf(t.bones.get('neck_01')!) - a)).toBeLessThan(0.5);
   });
 });

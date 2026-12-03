@@ -356,6 +356,8 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
     turn.spine_05 += (split.spine05 - turn.spine_05) * k;
     turn.neck_01 += (split.neck - turn.neck_01) * k;
     turn.head += (split.head - turn.head) * k;
+    // A bone this skeleton does not have turns nothing, and the eyes cover its share.
+    for (const { name, bone } of turnBones) if (!bone) turn[name] = 0;
     const wantPitch = Math.max(-HEAD_MAX_PITCH, Math.min(HEAD_MAX_PITCH, pitch * HEAD_PITCH_SHARE));
     headPitch += (wantPitch - headPitch) * k;
 
