@@ -5,7 +5,7 @@ import { cleanQuery } from '../lib/media';
 import { enforceRate, limitsFrom } from '../lib/rate-limit';
 
 export async function media(deps: Deps, event: ApiEvent) {
-  const identity = identityFrom(event);
+  const identity = identityFrom(event, deps.env.ORIGIN_VERIFY_SECRET);
   await enforceRate(deps.counter, 'media', identity, limitsFrom(deps.env, identity.kind, 3), deps.now());
   const q = cleanQuery(event.queryStringParameters?.q);
   const image = await deps.media.findBoardImage(q);

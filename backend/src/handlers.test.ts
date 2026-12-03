@@ -312,6 +312,39 @@ describe('rate limiting', () => {
     expect((await send('user-c')).statusCode).toBe(429);
   });
 
+  describe('behind CloudFront', () => {
+    const secret = 'k3J9xQ2mV7pL5wN8tR4yB6hD1sF0aZcE';
+    const edge = '130.176.1.1';
+    const viaCloudFront = (deps: Deps, sub: string, viewer: string, verify = secret) =>
+      call(deps, event('POST', '/api/lesson', { sub, body: { topic: 'x' }, ip: edge, headers: { 'x-origin-verify': verify, 'cloudfront-viewer-address': `${viewer}:50000` } }));
+
+    it('gives each viewer behind one edge IP a separate IP budget', async () => {
+      const deps = setup({}, { RATE_IP_PER_MIN: '1', ORIGIN_VERIFY_SECRET: secret });
+      expect((await viaCloudFront(deps, 'user-a', '198.51.100.1')).statusCode).toBe(200);
+      expect((await viaCloudFront(deps, 'user-b', '198.51.100.2')).statusCode).toBe(200);
+      expect((await viaCloudFront(deps, 'user-c', '198.51.100.1')).statusCode).toBe(429);
+    });
+
+    it('shares the edge IP budget when the secret header does not match', async () => {
+      const deps = setup({}, { RATE_IP_PER_MIN: '1', ORIGIN_VERIFY_SECRET: secret });
+      expect((await viaCloudFront(deps, 'user-a', '198.51.100.1', 'guess')).statusCode).toBe(200);
+      expect((await viaCloudFront(deps, 'user-b', '198.51.100.2', 'guess')).statusCode).toBe(429);
+    });
+
+    it('applies the normal IP limit to a direct call that sends no origin header', async () => {
+      const deps = setup({}, { RATE_IP_PER_MIN: '1', ORIGIN_VERIFY_SECRET: secret });
+      const direct = (sub: string) => call(deps, event('POST', '/api/lesson', { sub, body: { topic: 'x' }, ip: '198.51.100.7' }));
+      expect((await direct('user-a')).statusCode).toBe(200);
+      expect((await direct('user-b')).statusCode).toBe(429);
+    });
+
+    it('keeps working in dev with no secret configured', async () => {
+      const deps = setup({}, { RATE_IP_PER_MIN: '1' });
+      expect((await viaCloudFront(deps, 'user-a', '198.51.100.1')).statusCode).toBe(200);
+      expect((await viaCloudFront(deps, 'user-b', '198.51.100.2')).statusCode).toBe(429);
+    });
+  });
+
   it('fails closed when the counter is down', async () => {
     const broken: Counter = { hit: async () => { throw new Error('ddb down'); } };
     const r = await call(setup({ counter: broken }), event('POST', '/api/lesson', { body: { topic: 'x' } }));

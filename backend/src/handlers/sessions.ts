@@ -11,7 +11,7 @@ function sessionId(id: string | undefined): string {
 }
 
 async function who(deps: Deps, event: ApiEvent) {
-  const identity = identityFrom(event);
+  const identity = identityFrom(event, deps.env.ORIGIN_VERIFY_SECRET);
   // Saving a session is cheap, so the limit is higher than for AI calls.
   await enforceRate(deps.counter, 'sessions', identity, limitsFrom(deps.env, identity.kind, 5), deps.now());
   return identity;

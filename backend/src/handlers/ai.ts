@@ -12,7 +12,7 @@ import { directDoubt } from '../director/pipeline';
 
 // `scale` widens the budget for routes that legitimately repeat inside one action, like the beats of a lesson.
 export async function guarded<T>(deps: Deps, event: ApiEvent, scope: string, work: () => Promise<T>, scale = 1): Promise<T> {
-  const who = identityFrom(event);
+  const who = identityFrom(event, deps.env.ORIGIN_VERIFY_SECRET);
   await enforceRate(deps.counter, scope, who, limitsFrom(deps.env, who.kind, scale), deps.now());
   try {
     return await work();

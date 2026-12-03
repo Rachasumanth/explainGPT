@@ -1,3 +1,4 @@
+import { clientIp } from './client-ip';
 import { HttpError, isGuestPath, type ApiEvent } from './http';
 
 export interface Identity {
@@ -12,8 +13,9 @@ const SAFE_ID = /^[A-Za-z0-9:_.\-|]{3,200}$/;
 // API Gateway puts the JWT authorizer on /api/* and the IAM authorizer on /guest/api/*. The two are also checked
 // against each other here (SEM-003), so a route wired to the wrong authorizer cannot hand a guest the signed-in
 // routes or the other way round.
-export function identityFrom(event: ApiEvent): Identity {
-  const ip = event.requestContext.http.sourceIp || 'unknown';
+// `originSecret` is what CloudFront adds to every forwarded request. Without a match the IP is API Gateway's own.
+export function identityFrom(event: ApiEvent, originSecret?: string): Identity {
+  const ip = clientIp(event, originSecret);
   const auth = event.requestContext.authorizer as
     | { jwt?: { claims?: Record<string, unknown> }; iam?: { cognitoIdentity?: { identityId?: string; amr?: string[] | string } } }
     | undefined;
