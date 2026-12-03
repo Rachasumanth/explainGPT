@@ -1,3 +1,4 @@
+import './capture';
 import { startApp } from './app';
 import { createClassroomScene } from './scene';
 import { mountDemoPanel } from './scene/demo';
