@@ -321,7 +321,9 @@ export function createMediaService(cfg: MediaServiceConfig): MediaService {
     } catch {
       return { entry: null, degraded: true };
     }
-    if (!keys.length) return { entry: null, degraded: false };
+    // No keys yet (secret not filled) says nothing about the query either. Caching it as a real miss kept every
+    // picture away for an hour after the first production deploy, until the keys were stored.
+    if (!keys.length) return { entry: null, degraded: true };
     // The keys can change while the container lives (the secret is re-read). A pool built from the old list would
     // keep rotating keys that are gone and never see the new ones.
     const signature = keys.join('\n');

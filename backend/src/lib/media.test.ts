@@ -164,4 +164,23 @@ describe('wikimedia fallback', () => {
     const { media } = harness(() => { throw new TypeError('offline'); });
     expect(await media.findBoardImage('rocket')).toBeNull();
   });
+
+  it('forgets a miss quickly when it only happened because no unsplash key was stored yet', async () => {
+    const t = { now: 1_000_000 };
+    let keys: string[] = [];
+    const cache = memoryMediaCache(() => t.now);
+    let n = 0;
+    const fetchFn = (async (url: string) => {
+      n++;
+      if (String(url).startsWith('https://api.unsplash.com/search/photos')) return search([photo()]);
+      return new Response(JSON.stringify({ query: { pages: {} } }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const media = createMediaService({ keys: async () => keys, fetch: fetchFn, cache, now: () => t.now });
+    expect((await media.findBoardImage('rocket'))?.url ?? null).toBeNull();
+    keys = KEYS;
+    t.now += 90_000; // the operator stores the keys a minute and a half later
+    expect((await media.findBoardImage('rocket'))?.url).toMatch(/^https:\/\/images\.unsplash\.com\//);
+    expect(n).toBeGreaterThan(1);
+  });
 });
+
