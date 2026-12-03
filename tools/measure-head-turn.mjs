@@ -41,7 +41,7 @@ export function judge(samples, limits = LIMITS) {
     const prev = samples[i - 1];
     const turning = prev ? Math.abs(s.rootYawDeg - prev.rootYawDeg) / Math.max(1e-3, (s.t - prev.t) / 1000) > limits.bodyTurnDegPerSec : false;
     const glancing = s.glance || (s.look === 'board' && s.t - lookBoardStart < limits.glanceWindowMs);
-    const exempt = turning || glancing || s.look === 'equipment' || s.walking;
+    const exempt = turning || glancing || s.walking;
     if (s.look === 'board') board++;
     if (!exempt && Math.abs(s.headVsChestDeg) > limits.headVsChestDeg) bad.headVsChest.push(s);
     if (s.look === 'board' && Math.abs(s.headVsChestDeg) > limits.headVsChestDeg) boardOver++;
