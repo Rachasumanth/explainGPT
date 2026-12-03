@@ -9,12 +9,38 @@ import {
   type ProviderAdapter,
   type ProviderName,
 } from './types';
-import type { ResponseMeta, Usage } from '../lib/schema';
+import { safeSlice, type ResponseMeta, type Usage } from '../lib/schema';
 
 export const ATTEMPT_TIMEOUT_MS = 12_000;
 // API Gateway cuts HTTP APIs off at 30 s, so the whole cascade has to answer or give up before that.
 export const DEFAULT_DEADLINE_MS = 26_000;
 const MAX_KEYS_PER_PROVIDER = 2;
+// Cap on what one provider answer may be. A 4096 token answer is about 16k characters, so this is generous.
+// Longer text goes to repair code that is linear but not free, and is not a lesson anyway.
+export const MAX_OUTPUT_CHARS = 100_000;
+// A model that was removed answers 404 for every key. Only that model is skipped, not the provider's other tier.
+const COOLDOWN_MODEL_MS = 10 * 60_000;
+// A timeout counts against the provider only if the attempt had most of its normal time. When the call budget
+// left 800 ms, a timeout says nothing about the provider and must not park it for everyone.
+const FAIR_ATTEMPT_SHARE = 0.75;
+// What the answer was, not how the provider is doing: a new request can go to the same provider.
+const CONTENT_REASONS = new Set(['empty response', 'bad response body', 'invalid output', 'output too large']);
+
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+const wellFormed = (s: string) => s.replace(LONE_SURROGATE, '\ufffd');
+
+// A text cut in the middle of an emoji, or a student typing half of one, leaves a lone surrogate. JSON.stringify
+// writes it as \ud83d, and several providers answer 400 or 422 to that. Every provider then fails on the same
+// request, so one odd character turned into "all providers failed".
+export function wellFormedRequest(req: ChatRequest): ChatRequest {
+  return { ...req, system: wellFormed(req.system), messages: req.messages.map((m) => ({ ...m, content: wellFormed(m.content) })) };
+}
+
+// The model name comes from the provider's answer and goes to the client and the logs.
+function cleanModelName(name: string, fallback: string): string {
+  const clean = safeSlice(name.replace(/[^\x20-\x7e]/g, ''), 120).trim();
+  return clean || fallback;
+}
 
 export interface CascadeConfig {
   env: Record<string, string | undefined>;
@@ -48,6 +74,8 @@ interface Entry {
   adapter: ProviderAdapter;
   pool: KeyPool;
   model: string;
+  // model id -> time until which it is skipped
+  deadModels: Map<string, number>;
 }
 
 export interface Cascade {
@@ -76,7 +104,7 @@ export function createCascade(config: CascadeConfig): Cascade {
     const keys = parseKeyList(env[adapter.envKeys]);
     if (!keys.length) continue;
     if (adapter.isConfigured && !adapter.isConfigured(env)) continue;
-    entries.push({ adapter, pool: new KeyPool(keys, now), model: env[adapter.modelEnv]?.trim() || adapter.defaultModel });
+    entries.push({ adapter, pool: new KeyPool(keys, now), model: env[adapter.modelEnv]?.trim() || adapter.defaultModel, deadModels: new Map() });
   }
 
   // One attempt against one key: abort at the timeout and map any failure to a status.
@@ -84,13 +112,16 @@ export function createCascade(config: CascadeConfig): Cascade {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), Math.max(1, Math.min(timeoutMs, remainingMs)));
     try {
-      return await entry.adapter.call(req, {
-        fetch: doFetch,
-        signal: controller.signal,
-        apiKey,
-        model,
-        accountId: env.CLOUDFLARE_ACCOUNT_ID?.trim(),
-      });
+      const call = Promise.resolve(
+        entry.adapter.call(wellFormedRequest(req), { fetch: doFetch, signal: controller.signal, apiKey, model, accountId: env.CLOUDFLARE_ACCOUNT_ID?.trim() }),
+      );
+      // The abort signal ends the fetch, but an adapter that does not pass it on would hold the request until the
+      // Lambda timeout. Racing the signal makes the deadline hold either way. The losing call must not reject unhandled.
+      call.catch(() => undefined);
+      const aborted = new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(new ProviderHttpError(0, 'timeout')), { once: true }));
+      const result = await Promise.race([call, aborted]);
+      if (result.text.length > MAX_OUTPUT_CHARS) throw new ProviderHttpError(502, 'output too large');
+      return { ...result, model: cleanModelName(result.model, model) };
     } catch (err) {
       if (err instanceof ProviderHttpError) throw err;
       if (controller.signal.aborted) throw new ProviderHttpError(0, 'timeout');
@@ -135,6 +166,10 @@ export function createCascade(config: CascadeConfig): Cascade {
         const name = entry.adapter.name;
         const tried = new Set<number>();
         const model = modelFor(name, options.tier, entry.model, agentModels);
+        if ((entry.deadModels.get(model) ?? 0) > now()) {
+          fail(name, 'model unavailable');
+          continue;
+        }
 
         for (let k = 0; k < MAX_KEYS_PER_PROVIDER; k++) {
           const remaining = budgetMs - (now() - started);
@@ -148,6 +183,7 @@ export function createCascade(config: CascadeConfig): Cascade {
           tried.add(picked.index);
 
           const t0 = now();
+          let given = Math.min(timeoutMs, remaining);
           try {
             let result = await attempt(entry, picked.key.value, req, remaining, model, timeoutMs);
             let usage = result.usage;
@@ -158,6 +194,7 @@ export function createCascade(config: CascadeConfig): Cascade {
               // One retry on the same provider with the parse error attached, as the design asks.
               const left = budgetMs - (now() - started);
               if (left <= 1000) throw new ProviderHttpError(0, 'invalid output');
+              given = Math.min(timeoutMs, left);
               const retry = await attempt(entry, picked.key.value, { ...req, messages: repairMessages(req, result.text, (parseErr as Error).message) }, left, model, timeoutMs);
               usage = addUsage(usage, retry.usage);
               result = retry;
@@ -181,7 +218,8 @@ export function createCascade(config: CascadeConfig): Cascade {
           } catch (err) {
             const e = err instanceof ProviderHttpError ? err : new ProviderHttpError(0, 'unexpected error');
             fail(name, e.reason);
-            if (e.status === 401 || e.status === 403) {
+            // 402 means the account is out of credit. Without a cooldown every request would spend a round trip on it.
+            if (e.status === 401 || e.status === 402 || e.status === 403) {
               entry.pool.cool(picked.index, COOLDOWN_AUTH_MS);
               continue; // another key on the same provider may still work
             }
@@ -189,10 +227,17 @@ export function createCascade(config: CascadeConfig): Cascade {
               entry.pool.cool(picked.index, COOLDOWN_TRANSIENT_MS);
               continue;
             }
-            if (e.status >= 500 || e.status === 0 || e.status === 404) {
+            if (e.status === 404) {
+              // The model is gone, not the provider. The other tier's model on the same keys may still work.
+              entry.deadModels.set(model, now() + COOLDOWN_MODEL_MS);
+              break;
+            }
+            if (CONTENT_REASONS.has(e.reason)) break; // the answer was bad, the provider is fine. Leave the keys alone.
+            if (e.status >= 500 || e.status === 0) {
               // Provider-wide trouble, so move to the next provider instead of spending another 12 s on a
               // sibling key, and cool every key: the next call would only repeat the same wait on key 2.
-              if (e.reason !== 'invalid output') entry.pool.coolAll(COOLDOWN_TRANSIENT_MS);
+              // A timeout only counts when the attempt had its normal time (see FAIR_ATTEMPT_SHARE).
+              if (e.reason !== 'timeout' || given >= timeoutMs * FAIR_ATTEMPT_SHARE) entry.pool.coolAll(COOLDOWN_TRANSIENT_MS);
               break;
             }
             break; // other 4xx: the request itself is the likely cause, try the next provider

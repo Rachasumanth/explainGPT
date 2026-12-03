@@ -32,8 +32,9 @@ export class KeyPool {
     return undefined;
   }
 
+  // A shorter cooldown never replaces a longer one: a 429 must not shorten the hour a 401 asked for.
   cool(index: number, ms: number): void {
-    this.until.set(index, this.now() + ms);
+    this.until.set(index, Math.max(this.until.get(index) ?? 0, this.now() + ms));
   }
 
   // For trouble that is the provider's, not the key's: a timeout, a 5xx or an unknown model.
