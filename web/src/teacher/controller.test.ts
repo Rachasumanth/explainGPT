@@ -327,6 +327,25 @@ describe('teacher controller perform', () => {
     expect(t.bend()).toBeLessThan(0.1);
   });
 
+  it('drops a clip whose pack arrives after the line was cancelled', async () => {
+    const t = withLibrary();
+    t.run(0.3);
+    const ensure = (t.teacher as { ensureClip: (n: string) => Promise<unknown> }).ensureClip;
+    let arrive!: () => void;
+    const gate = new Promise<void>((r) => (arrive = r));
+    (t.teacher as { ensureClip: unknown }).ensureClip = async (n: string) => {
+      await gate;
+      return ensure(n);
+    };
+    const asked = t.c.perform({ bodyQuery: 'please dance', hold: true });
+    // A stop, a pause or the next beat settles the teacher while the pack is still on its way.
+    t.c.settle();
+    arrive();
+    expect(await asked).toBeNull();
+    t.run(1);
+    expect(t.bend()).toBeLessThan(0.1);
+  });
+
   it('returns null when nothing matches or the pack cannot be loaded', async () => {
     const t = withLibrary();
     t.run(0.3);

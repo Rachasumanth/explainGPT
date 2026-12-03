@@ -146,6 +146,8 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
   let base: AnimationAction[] = [];
   let baseKind: 'idle' | 'gesture' | 'walk' | 'stop' | 'hold' = 'idle';
   let lastQueryClip: string | undefined;
+  // Bumped by `settle`, so a clip whose pack was still loading when the line was cancelled does not start afterwards.
+  let settleEpoch = 0;
   let idleUntil = 0;
   let walkUpper: AnimationAction | null = null;
   let overlay: { action: AnimationAction; duration: number; weight: number; releasing: boolean } | null = null;
@@ -599,6 +601,7 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
 
     async perform(req) {
       if (req.emotion) setEmotion(req.emotion);
+      const epoch = settleEpoch;
       let meta: ClipMeta | undefined;
       if (req.bodyQuery?.trim()) {
         const library: readonly ClipMeta[] = teacher.library?.length ? teacher.library : Array.from(teacher.clips.values(), (c) => c.meta);
@@ -611,6 +614,8 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
       // A clip from a pack that has not been fetched yet is loaded first, the lesson goes on meanwhile.
       const loaded = teacher.clips.get(meta.name) ?? (await teacher.ensureClip?.(meta.name));
       if (!loaded) return null;
+      // The line was cancelled or replaced while the pack came in.
+      if (epoch !== settleEpoch) return null;
       if (req.timeline && !req.hold) {
         const minAt = Math.max(0, (lastGestureAt + MIN_GESTURE_GAP_SEC - clock) * 1000);
         const plan = planGesture(req.timeline, meta.strokeTime, minAt);
@@ -626,6 +631,7 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
       return { kind: baseKind, gesture: baseKind !== 'idle' || !!overlay || queue.length > 0, actions };
     },
     settle() {
+      settleEpoch++;
       queue.length = 0;
       if (baseKind === 'gesture') goIdle();
       if (overlay) overlay.releasing = true;
