@@ -10,7 +10,7 @@ import {
 } from '../deploy/amplify.mjs';
 import { repoRoot, parseDotenv } from '../deploy/lib.mjs';
 import { amplifySiteOrigin, cdkContextArgs, parseOptions } from '../deploy/options.mjs';
-import { cacheMaxAge, headerProblems } from '../deploy/smoke.mjs';
+import { cacheMaxAge, corsProblems, headerProblems, resolveApiBase } from '../deploy/smoke.mjs';
 import { CACHE } from '../deploy/upload.mjs';
 import { envFromOutputs } from '../deploy/write-env.mjs';
 import { crc32, zipDirectory } from '../deploy/zip.mjs';
@@ -446,5 +446,55 @@ describe('deploy.mjs dry run for amplify', () => {
     const r = spawnSync('node', [join(repoRoot, 'tools/deploy/deploy.mjs'), '--dry-run', '--hosting', 'amplify'], { encoding: 'utf8', env: { ...process.env, AWS_PROFILE: 'p' } });
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('--amplify-app');
+  });
+});
+
+describe('smoke test on the Amplify site', () => {
+  const reply = (status, headers) => ({ status, headers: new Headers(headers) });
+  const good = {
+    site: SITE,
+    preflight: reply(204, {
+      'access-control-allow-origin': SITE,
+      'access-control-allow-methods': 'GET,POST,PUT,OPTIONS',
+      'access-control-allow-headers': 'content-type,authorization,x-amz-date,x-amz-security-token,x-amz-content-sha256',
+    }),
+    actual: reply(200, { 'access-control-allow-origin': SITE, 'access-control-expose-headers': 'x-word-times,x-audio-ms,x-preset,retry-after' }),
+    foreign: reply(204, {}),
+  };
+
+  it('calls the API Gateway URL from the env file, and the site itself otherwise', () => {
+    expect(resolveApiBase({ siteUrl: SITE, envUrl: `${API}/` })).toBe(API);
+    expect(resolveApiBase({ siteUrl: 'https://d1.cloudfront.net', envUrl: 'https://d1.cloudfront.net' })).toBe('https://d1.cloudfront.net');
+    expect(resolveApiBase({ siteUrl: 'https://d1.cloudfront.net', envUrl: undefined })).toBe('https://d1.cloudfront.net');
+    expect(resolveApiBase({ siteUrl: 'http://127.0.0.1:5199', envUrl: 'https://evil.example' })).toBe('http://127.0.0.1:5199');
+    expect(resolveApiBase({ siteUrl: SITE, envUrl: undefined, api: `${API}/prod` })).toBe(API);
+    expect(() => resolveApiBase({ siteUrl: SITE, api: 'http://abc.example' })).toThrow(/https/);
+  });
+
+  it('accepts the CORS answers the stack is configured to give', () => {
+    expect(corsProblems(good)).toEqual([]);
+  });
+
+  it('names what is missing', () => {
+    const bad = (patch) => corsProblems({ ...good, ...patch });
+    expect(bad({ preflight: reply(403, {}) }).join()).toMatch(/HTTP 403/);
+    expect(bad({ preflight: reply(204, { ...Object.fromEntries(good.preflight.headers), 'access-control-allow-origin': 'https://other.example' }) }).join()).toMatch(/site origin/);
+    expect(bad({ preflight: reply(204, { ...Object.fromEntries(good.preflight.headers), 'access-control-allow-headers': 'content-type' }) }).join()).toMatch(/authorization header/);
+    expect(bad({ preflight: reply(204, { ...Object.fromEntries(good.preflight.headers), 'access-control-allow-methods': 'GET' }) }).join()).toMatch(/POST/);
+    expect(bad({ actual: reply(200, {}) }).join()).toMatch(/Access-Control-Allow-Origin/);
+    expect(bad({ actual: reply(200, { 'access-control-allow-origin': SITE }) }).join()).toMatch(/x-word-times/);
+  });
+
+  it('fails an API that lets other origins in', () => {
+    expect(corsProblems({ ...good, foreign: reply(204, { 'access-control-allow-origin': 'https://not-the-site.example' }) }).join()).toMatch(/another origin/);
+    expect(corsProblems({ ...good, foreign: reply(204, { 'access-control-allow-origin': '*' }) }).join()).toMatch(/any origin|another origin/);
+  });
+
+  it('wants the API origin in connect-src of the page policy', () => {
+    const rules = headerRules({ region: 'us-east-1', apiOrigin: API });
+    const withCsp = (apiOrigin) => new Headers([...rules[0].headers.map((h) => [h.key, h.value]), ['cache-control', 'public,max-age=60']].map(([k, v]) => [k, v]).filter(([k]) => k !== 'Content-Security-Policy').concat([['content-security-policy', contentSecurityPolicy('us-east-1', apiOrigin)]]));
+    const asset = new Headers({ 'cache-control': CACHE.hashed });
+    expect(headerProblems(withCsp(API), asset, { apiOrigin: API })).toEqual([]);
+    expect(headerProblems(withCsp('https://other.execute-api.us-east-1.amazonaws.com'), asset, { apiOrigin: API }).join()).toMatch(/connect-src does not allow/);
   });
 });

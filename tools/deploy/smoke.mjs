@@ -1,7 +1,12 @@
 // `npm run smoke -- https://dxxxx.cloudfront.net` (PR-8). Checks a deployed site the way a browser would use it.
 // It runs the web app's own auth and API client (through tsx), so guest signing, the CloudFront routing and the
 // response schemas are all exercised. Exit code 1 when a check fails. The voice check only warns: the app has a fallback.
-// Options: --env <file> (default web/.env.production), --no-browser, --local (no Cognito, for a local stand-in of the site).
+// Options: --env <file> (default web/.env.production), --no-browser, --local (no Cognito, for a local stand-in of the site),
+// --api <url> (the API origin when it is not the site's own).
+//
+// Two layouts. Behind CloudFront the site and the API share one origin. On Amplify Hosting (docs/deploy.md) the site is
+// on amplifyapp.com and the browser calls API Gateway across origins, which web/.env.production says through
+// VITE_API_URL. Then the smoke test also checks CORS, because the browser enforces it and this script does not.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseDotenv, repoRoot } from './lib.mjs';
@@ -14,13 +19,15 @@ export function cacheMaxAge(value) {
 }
 
 /** Header rules of PR-5, applied to the HTML document and to one hashed asset. Returns a list of problems. */
-export function headerProblems(page, asset) {
+export function headerProblems(page, asset, { apiOrigin } = {}) {
   const problems = [];
   const csp = page.get('content-security-policy') ?? '';
   if (!csp) problems.push('no Content-Security-Policy');
   else {
     if (!/frame-ancestors 'none'/.test(csp)) problems.push("CSP lacks frame-ancestors 'none'");
     if (/'unsafe-eval'|script-src[^;]*'unsafe-inline'/.test(csp)) problems.push('CSP allows unsafe script');
+    // A cross origin API that the policy does not name is blocked by the browser, whatever the server allows.
+    if (apiOrigin && !(/connect-src ([^;]*)/.exec(csp)?.[1] ?? '').split(/\s+/).includes(apiOrigin)) problems.push(`CSP connect-src does not allow ${apiOrigin}`);
   }
   if (!/max-age=\d{7,}/.test(page.get('strict-transport-security') ?? '')) problems.push('HSTS missing or short');
   if ((page.get('x-content-type-options') ?? '').toLowerCase() !== 'nosniff') problems.push('X-Content-Type-Options is not nosniff');
@@ -46,6 +53,46 @@ export function pageProblems({ console: errors, pageErrors, failed }) {
   return out.map((m) => m.slice(0, 300));
 }
 
+const API_GATEWAY_ORIGIN = /^https:\/\/[a-z0-9]+\.execute-api\.[a-z0-9-]+\.amazonaws\.com\/?$/;
+
+/**
+ * Where the API is. `--api` wins. Otherwise the env file's VITE_API_URL counts when it is an API Gateway URL, which is
+ * what an Amplify build has. Anything else (the CloudFront build, a local stand-in) keeps the old rule: the site URL.
+ */
+export function resolveApiBase({ siteUrl, envUrl, api }) {
+  const pick = (u) => new URL(u).origin;
+  if (api) {
+    const origin = pick(api);
+    if (!origin.startsWith('https://') && !/^http:\/\/127\.0\.0\.1(:\d+)?$/.test(origin)) throw new Error('--api must be an https URL');
+    return origin;
+  }
+  return envUrl && API_GATEWAY_ORIGIN.test(envUrl.trim()) ? pick(envUrl) : siteUrl;
+}
+
+const SIGV4_HEADERS = ['content-type', 'authorization', 'x-amz-date', 'x-amz-security-token'];
+
+/**
+ * What a browser needs from API Gateway to call it from `site`. `preflight` and `actual` are `{ status, headers }` for an
+ * OPTIONS request and a GET /health, both sent with `Origin: site`. `foreign` is the preflight answer for another origin.
+ */
+export function corsProblems({ site, preflight, actual, foreign }) {
+  const problems = [];
+  const list = (h, name) => (h.get(name) ?? '').toLowerCase().split(/\s*,\s*/).filter(Boolean);
+  if (preflight.status !== 200 && preflight.status !== 204) problems.push(`preflight answered HTTP ${preflight.status}`);
+  if (preflight.headers.get('access-control-allow-origin') !== site) problems.push(`preflight does not allow the site origin (${preflight.headers.get('access-control-allow-origin') ?? 'no header'})`);
+  const allowedHeaders = list(preflight.headers, 'access-control-allow-headers');
+  for (const h of SIGV4_HEADERS) if (!allowedHeaders.includes(h) && !allowedHeaders.includes('*')) problems.push(`preflight does not allow the ${h} header`);
+  if (!list(preflight.headers, 'access-control-allow-methods').some((m) => m === 'post' || m === '*')) problems.push('preflight does not allow POST');
+  if (actual.headers.get('access-control-allow-origin') !== site) problems.push('a normal response carries no Access-Control-Allow-Origin for the site');
+  const exposed = list(actual.headers, 'access-control-expose-headers');
+  for (const h of ['x-word-times', 'x-audio-ms']) if (!exposed.includes(h)) problems.push(`${h} is not exposed, so the browser cannot read the voice timing`);
+  // The origin list must be exact. Reflecting any origin would be an open door.
+  const other = foreign.headers.get('access-control-allow-origin');
+  if (other && other !== 'null' && other !== site) problems.push(`another origin was allowed too (${other})`);
+  if (other === '*') problems.push('any origin is allowed');
+  return problems;
+}
+
 function withTimeout(promise, label) {
   let timer;
   const timeout = new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`${label} took more than ${CHECK_TIMEOUT_MS / 1000} s`)), CHECK_TIMEOUT_MS)));
@@ -62,16 +109,17 @@ async function loadWebModules() {
 }
 
 function parseArgs(argv) {
-  const opts = { url: undefined, env: join(repoRoot, 'web', '.env.production'), browser: true, local: false };
+  const opts = { url: undefined, env: join(repoRoot, 'web', '.env.production'), browser: true, local: false, api: undefined };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--env') opts.env = argv[++i];
+    else if (a === '--api') opts.api = argv[++i];
     else if (a === '--no-browser') opts.browser = false;
     else if (a === '--local') opts.local = true;
     else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
     else opts.url = a;
   }
-  if (!opts.url) throw new Error('usage: npm run smoke -- <site url> [--env file] [--no-browser] [--local]');
+  if (!opts.url) throw new Error('usage: npm run smoke -- <site url> [--env file] [--api url] [--no-browser] [--local]');
   const url = new URL(opts.url);
   if (url.protocol !== 'https:' && !(opts.local && url.hostname === '127.0.0.1')) throw new Error('the site URL must be https');
   opts.url = url.origin;
@@ -107,7 +155,12 @@ async function pageLoad(url) {
 export async function runSmoke(argv) {
   const opts = parseArgs(argv);
   const web = await loadWebModules();
-  const cfg = web.readConfig({ ...(existsSync(opts.env) ? parseDotenv(readFileSync(opts.env, 'utf8')) : {}), VITE_API_URL: opts.url });
+  const env = existsSync(opts.env) ? parseDotenv(readFileSync(opts.env, 'utf8')) : {};
+  const apiBase = resolveApiBase({ siteUrl: opts.url, envUrl: env.VITE_API_URL, api: opts.api });
+  const crossOrigin = apiBase !== opts.url;
+  // Guests sign for the host in the URL when the API is called directly. A host left over from a CloudFront build would break that.
+  if (crossOrigin) delete env.VITE_API_SIGN_HOST;
+  const cfg = web.readConfig({ ...env, VITE_API_URL: apiBase });
   if (!cfg.cognito && !opts.local) throw new Error(`${opts.env} has no Cognito settings. Run npm run deploy first, or pass --env.`);
   const auth = cfg.cognito ? web.createCognitoAuth(cfg.cognito) : web.createLocalAuth();
   const ai = web.createAiClient({ apiBase: cfg.apiBase, auth, timeoutMs: CHECK_TIMEOUT_MS });
@@ -128,9 +181,9 @@ export async function runSmoke(argv) {
     console.log(`${r.ok ? 'ok  ' : r.level === 'warn' ? 'warn' : 'FAIL'} ${name.padEnd(8)} ${String(r.ms).padStart(6)} ms  ${r.note}`);
   };
 
-  console.log(`smoke ${opts.url}`);
+  console.log(`smoke ${opts.url}${crossOrigin ? `, API ${apiBase} (cross origin)` : ''}`);
   await check('health', 'fail', async () => {
-    const res = await fetch(`${opts.url}/health`, { cache: 'no-store' });
+    const res = await fetch(`${apiBase}/health`, { cache: 'no-store' });
     const body = await res.json().catch(() => undefined);
     if (res.status !== 200 || JSON.stringify(body) !== '{"ok":true}') throw new Error(`HTTP ${res.status} ${JSON.stringify(body)?.slice(0, 80)}`);
   });
@@ -140,9 +193,27 @@ export async function runSmoke(argv) {
     const html = await page.text();
     const asset = /\/assets\/[^"']+\.js/.exec(html)?.[0];
     const assetRes = asset ? await fetch(`${opts.url}${asset}`, { method: 'HEAD' }) : undefined;
-    const problems = headerProblems(page.headers, assetRes?.headers);
+    const problems = headerProblems(page.headers, assetRes?.headers, crossOrigin ? { apiOrigin: apiBase } : {});
     if (problems.length) throw new Error(problems.join('; '));
   });
+
+  if (crossOrigin) {
+    await check('cors', 'fail', async () => {
+      const preflightFor = (origin) =>
+        fetch(`${apiBase}/guest/api/lesson/outline`, {
+          method: 'OPTIONS',
+          headers: { origin, 'access-control-request-method': 'POST', 'access-control-request-headers': SIGV4_HEADERS.join(',') },
+        });
+      const [preflight, foreign, actual] = await Promise.all([
+        preflightFor(opts.url),
+        preflightFor('https://not-the-site.example'),
+        fetch(`${apiBase}/health`, { headers: { origin: opts.url }, cache: 'no-store' }),
+      ]);
+      const problems = corsProblems({ site: opts.url, preflight, actual, foreign });
+      if (problems.length) throw new Error(problems.join('; '));
+      return 'site origin allowed, others refused';
+    });
+  }
 
   await check('outline', 'fail', async () => {
     const r = await ai.outline(topic);
