@@ -64,14 +64,19 @@
           "offset": 0.2
         },
         {
-          "text": "When she talks about the rocket, it is right there on the table, a real 3D model. She lights the engine, and drops the first stage right on cue.",
+          "text": "Here comes the rocket, a real 3D model on the table. She counts down, and lights the engine.",
           "mark": "ignite",
-          "offset": -7.2
+          "offset": -5.4
         },
         {
           "text": "The camera moves like a film, and pushes in when she gets excited.",
           "mark": "excited",
-          "offset": 1.8
+          "offset": 1.0
+        },
+        {
+          "text": "Then the first stage drops away.",
+          "mark": "excited",
+          "offset": 5.6
         },
         {
           "text": "Lost? Interrupt her. She stops, answers, and then carries on with the lesson.",

@@ -69,8 +69,8 @@ const rocket = {
   ],
   doubt: {
     lines: [
-      line('Good question! Fuel is heavy, and an empty tank is weight you would carry for nothing.', 'happy', 'explain', 'student'),
-      line('So the rocket drops it mid-flight, and everything left speeds up much faster.', 'focused', 'point_equipment', 'equipment', { equipment: [{ action: 'highlight', part: 'first_stage' }] }),
+      line('Good question! Fuel is heavy, and an empty tank is weight you would carry for nothing.', 'happy', 'explain', 'student', { shot: 'ots_tool' }),
+      line('So the rocket drops it mid-flight, and everything left speeds up much faster.', 'focused', 'point_equipment', 'equipment', { shot: 'ots_tool' }),
     ],
   },
 };

@@ -4,6 +4,7 @@
 //   --force          record again even when a cached clip matches
 //   --no-assemble    stop after the clips
 //   --window a,b     with --only <scene>: draw only seconds a to b of the scene, written to assets-src/video/preview, not cached
+//   --splice <clip>  with --window a,b: join the first a seconds of an earlier clip of the scene with the new window and cache the result
 //   --dry            play the recipes of the app scenes without drawing and print their marks, no clips are written
 // Order: narration (cached by text hash) -> clips (cached by recipe hash) -> timeline check -> mix -> captions and poster.
 import { createHash } from 'node:crypto';
@@ -17,8 +18,10 @@ import { recordAppScene } from './lib/record-scene.mjs';
 import { scriptSchema, wordCount } from './lib/script.mjs';
 import { cuesFor, toSrt } from './lib/srt.mjs';
 import { check, layout } from './lib/timeline.mjs';
+import { lessonFor } from './fixtures/lessons.mjs';
 import { ensureVite, startStatic } from './lib/servers.mjs';
 import { chooseVoice, narrate, readKey } from './lib/tts.mjs';
+import { splice } from './lib/splice.mjs';
 import { verify } from './lib/verify.mjs';
 import { ensureMusic } from './lib/music.mjs';
 
@@ -33,7 +36,10 @@ const log = (m) => console.log(m);
 
 const script = scriptSchema.parse(JSON.parse(readFileSync(scriptFile, 'utf8')));
 const clipDir = join(cacheDir, preview ? 'preview-clips' : 'clips');
+// Only the video, poster and captions go to media/. Snapshots and windows stay in the cache.
 const outDir = preview ? join(cacheDir, 'preview') : mediaDir;
+const workDir = join(cacheDir, preview ? 'preview' : 'final');
+mkdirSync(workDir, { recursive: true });
 mkdirSync(clipDir, { recursive: true });
 mkdirSync(outDir, { recursive: true });
 
@@ -41,9 +47,15 @@ const sourceHash = (files) => createHash('sha1').update(files.map((f) => readFil
 // Cards depend on their own files, app scenes on the recorder and the fixtures. A change to one does not redo the other.
 const codeHashes = {
   card: sourceHash([join(videoDir, 'lib', 'cards.mjs'), join(videoDir, 'cards', 'card.js'), join(videoDir, 'cards', 'card.css')]),
-  app: sourceHash([join(videoDir, 'lib', 'recorder.mjs'), join(videoDir, 'lib', 'record-scene.mjs'), join(videoDir, 'fixtures', 'lessons.mjs')]),
+  app: sourceHash([join(videoDir, 'lib', 'recorder.mjs'), join(videoDir, 'lib', 'record-scene.mjs')]),
 };
-const sceneHash = (s, seconds) => createHash('sha1').update(JSON.stringify({ s: { ...s, narration: undefined }, seconds, preview, code: codeHashes[s.kind === 'card' ? 'card' : 'app'], w: script.width, h: script.height })).digest('hex').slice(0, 12);
+// An app scene depends on the recorded lesson its typed topic selects, not on the other lessons in the fixtures.
+const fixtureOf = (s) => {
+  const typed = s.steps.find((x) => x.do === 'type')?.text;
+  const lesson = typed && s.app !== 'viewer' ? lessonFor(typed) : undefined;
+  return lesson ? { ...lesson, match: String(lesson.match) } : undefined;
+};
+const sceneHash = (s, seconds) => createHash('sha1').update(JSON.stringify({ s: { ...s, narration: undefined }, seconds, preview, code: codeHashes[s.kind === 'card' ? 'card' : 'app'], fixture: fixtureOf(s), w: script.width, h: script.height })).digest('hex').slice(0, 12);
 
 // ---- narration ----
 log(`narration: ${wordCount(script)} words`);
@@ -100,9 +112,18 @@ try {
       if (!wanted(s) || s.kind === 'card') continue;
       const server = await serverFor(s);
       browser ??= await launchBrowser();
-      const file = join(outDir, `${s.id}-window.mp4`);
-      const r = await recordAppScene({ browser, base: server.url, scene: s, script, out: file, preview, snapDir: join(outDir, 'snaps'), log, only: only_window });
+      const file = join(workDir, `${s.id}-window.mp4`);
+      const r = await recordAppScene({ browser, base: server.url, scene: s, script, out: file, preview, snapDir: join(workDir, 'snaps'), log, only: only_window });
       log(`${s.id}: ${r.frames} frames from seconds ${only_window.join(' to ')} written to ${file}`);
+      const from = value('splice');
+      if (from) {
+        // The earlier take's marks stay valid: the changed part of the recipe comes after them.
+        const before = JSON.parse(readFileSync(`${from}.json`, 'utf8'));
+        const target = join(clipDir, `${s.id}-${sceneHash(s, seconds[s.id])}.mp4`);
+        await splice(from, file, only_window[0], target);
+        writeFileSync(`${target}.json`, JSON.stringify({ ...before, frames: Math.round(only_window[0] * 30) + r.frames, seconds: only_window[0] + r.frames / 30 }, null, 2));
+        log(`${s.id}: spliced into ${target}`);
+      }
       continue;
     }
     const hash = sceneHash(s, seconds[s.id]);
@@ -117,6 +138,7 @@ try {
       continue;
     }
     if (!wanted(s)) {
+      log(`${s.id}: no clip for this recipe (${file})`);
       if (flag('no-assemble')) continue;
       throw new Error(`${s.id} has no cached clip for this recipe, include it in --only`);
     }
@@ -131,7 +153,7 @@ try {
       result = { frames, seconds: frames / 30, marks: {} };
     } else {
       const server = await serverFor(s);
-      result = await recordAppScene({ browser, base: server.url, scene: s, script, out: file, preview, snapDir: join(outDir, 'snaps'), log });
+      result = await recordAppScene({ browser, base: server.url, scene: s, script, out: file, preview, snapDir: join(workDir, 'snaps'), log });
     }
     writeFileSync(meta, JSON.stringify(result, null, 2));
     seconds[s.id] = result.seconds;

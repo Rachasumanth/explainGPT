@@ -19,10 +19,13 @@ npm run video -w tools                      # full rebuild, cached clips are reu
 npm run video -w tools -- --preview         # half size, cheapest render tier, output in assets-src/video/preview
 npm run video -w tools -- --dry --only lesson   # play the steps without drawing: checks them and prints the marks in a minute
 npm run video -w tools -- --only heart --force  # record one scene again
+npm run video -w tools -- --only lesson --window 30,45 --splice <old clip>   # draw only seconds 30 to 45 and join them to the earlier take
 npm run video -w tools -- --no-assemble     # clips only
 ```
 
-Clips are cached in `assets-src/video/clips/` by a hash of the scene recipe and of the recorder, fixtures and card files. A change in `web/src` is not in the hash, so use `--force --only <scene>` after changing the app.
+Clips are cached in `assets-src/video/clips/` by a hash of the scene recipe, the recorded lesson it types, and the recorder and card files. A change in `web/src` is not in the hash, so use `--force --only <scene>` after changing the app.
+
+`--window` plays the whole recipe but draws only a stretch of it, which is how a change late in a scene is checked or re-recorded in minutes instead of an hour. `--splice` joins the new stretch to the first part of an earlier clip with a quarter second dissolve. Capture mode seeds `Math.random`, so a clean rebuild repeats the same takes, but a splice is only needed when the recipe changes after the start of a long scene.
 
 ## Cost
 

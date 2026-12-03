@@ -97,6 +97,15 @@ describe('captions', () => {
     expect(chunks.join(' ').replace(/\s+/g, ' ')).toBe(text);
   });
 
+  it('keeps a title with its name and joins very short sentences', () => {
+    expect(captionChunks('Type any topic, and Ms. Nova says hello and gets started.')).toEqual(['Type any topic, and Ms. Nova says hello and gets started.']);
+    expect(captionChunks('So you ask a chatbot. You get a wall of text. No board. No pictures. Nothing to look at.')).toEqual([
+      'So you ask a chatbot. You get a wall of text.',
+      'No board. No pictures. Nothing to look at.',
+    ]);
+    expect(captionChunks('Lost? Interrupt her. She stops, answers, and then carries on with the lesson.')).toHaveLength(1);
+  });
+
   it('spreads the cues over the audio without gaps', () => {
     const cues = cuesFor('One. Two two. Three three three.', 10, 6);
     expect(cues[0].start).toBe(10);
