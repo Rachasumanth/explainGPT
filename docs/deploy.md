@@ -111,9 +111,20 @@ Behaviour you should know about:
 - The voice license requires crediting the voice as "Jenny (Dioco)". The settings status block shows it as "Voice credit" while the cloud or local voice is the engine, read from `/tts/health`.
 - piper-tts is GPL-3.0. It runs in its own function behind HTTP, as it does locally (`docs/voice.md`).
 
+## Per-IP rate limit behind CloudFront
+
+API Gateway's `sourceIp` is the CloudFront edge server, so the per-IP budget needs the viewer's address from somewhere else (SEC-002).
+
+- A CloudFront Function (`VIEWER_IP_FUNCTION_CODE` in `infra/lib/web.ts`) runs on every API behavior and sets `x-viewer-ip` to `event.viewer.ip`. It overwrites whatever the viewer sent.
+- The API origin also gets a custom header, `x-origin-verify`, whose value is a secret that Secrets Manager generates on the first deploy (`DataOriginVerify...` in the stack). The template holds a `{{resolve:secretsmanager:...}}` reference, not the value. CloudFormation resolves it when it creates the distribution and the Lambdas, so the deploying profile needs `secretsmanager:GetSecretValue` on it (an admin profile has it). The value is then in the distribution config and in the `ORIGIN_VERIFY_SECRET` environment variable of the `ai`, `sessions` and `media` functions, so it is visible to anyone who can read those. It is a separate secret from `explaingpt/providers` because `deploy:secrets` replaces that one whole.
+- `backend/src/lib/client-ip.ts` uses `x-viewer-ip` only when `x-origin-verify` equals `ORIGIN_VERIFY_SECRET` (timing safe, and the secret must be at least 16 characters). In every other case it uses API Gateway's `sourceIp`. A direct call to the API URL, as in local development, therefore still works and gets the normal per-IP limit. A request that sends the header with the wrong value is logged as `origin_verify_mismatch` (no values).
+- Why not `CloudFront-Viewer-Address` with the `AllViewerAndCloudFrontHeaders-2022-06` policy: that policy forwards the viewer's `Host`, and API Gateway answers 403 to any `Host` but its own. A custom allow list that carries the CloudFront header cannot carry `Authorization` (CloudFront only forwards it through the cache policy, and CDK refuses it in an origin request policy). The API behaviors keep `AllViewerExceptHostHeader`, which was already in place, and the function supplies the address.
+- Rotating the value: replace the secret value (or delete the secret and redeploy). Both CloudFront and the Lambdas pick the value up only on a deploy, and during the gap the backend falls back to the edge IP.
+
+Not verified against a real distribution from here. Check after the first deploy: `npm run smoke` must still pass `outline` (that proves `Authorization` and the SigV4 headers still arrive), and the CloudWatch lines of the `ai` function should not show `origin_verify_mismatch`. To see the address in use, call `/api/lesson/outline` from two networks and look at the `RateLimit` table keys (`lesson#ip#...`): they should be the two client addresses, not a CloudFront one. If the header does not reach the API, nothing breaks: the backend falls back to the edge IP.
+
 ## Known limits
 
-- **Per-IP rate limit.** The backend takes the caller's IP from API Gateway's `sourceIp`. Behind CloudFront that is the edge server, not the visitor, so the per-IP budget is shared by everyone who reaches the same edge IP. Per-identity limits and the API Gateway throttles still work. The backend should read the viewer address instead (for example `X-Forwarded-For` from CloudFront, which needs a check of what API Gateway appends before it is trusted). This is not changed here, since `backend/` belongs to someone else.
 - **Route throttles are global.** API Gateway route throttling is shared by all callers, so it is a cost cap, not a fairness limit.
 - Bucket and secret use `RETAIN`. `cdk destroy` leaves them, and so the user pool and the sessions table.
 - No custom domain: the TLS floor stays at CloudFront's default for `*.cloudfront.net`.
