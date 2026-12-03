@@ -307,11 +307,12 @@ async function main() {
     if (end.probe.audio.length > 1) problems.push(`${end.probe.audio.length} audio contexts were created`);
     if (end.probe.rejections.length) problems.push(`${end.probe.rejections.length} unhandled promise rejections: ${end.probe.rejections.slice(0, 5).join(' | ')}`);
 
-    // Four different objects were shown, the cache keeps three. If nothing were let go, lesson E would add a whole object on top of C.
+    // Four different objects were shown (rocket, volcano, heart, battery) and the cache keeps three. The rocket is the biggest and the
+    // oldest, so with the cache working E has less geometry than C. If nothing were let go, E would have the battery on top of C.
     const gC = snapC.probe.gpu;
     const gE = snapE.probe.gpu;
     if (gC && gE) {
-      if (gE.geometries > gC.geometries + 25) problems.push(`geometries grew from ${gC.geometries} after lesson C to ${gE.geometries} after lesson E, the cache is not letting objects go`);
+      if (gE.geometries > gC.geometries + 5) problems.push(`geometries grew from ${gC.geometries} after lesson C to ${gE.geometries} after lesson E, the cache is not letting objects go`);
       if (gE.textures > gC.textures + 5) problems.push(`textures grew from ${gC.textures} after lesson C to ${gE.textures} after lesson E`);
     }
     const gEnd = end.probe.gpu;
