@@ -93,9 +93,14 @@ Order comes from `PROVIDER_ORDER`, default `groq,google,cohere,openrouter,nvidia
 Providers without keys are skipped. Cloudflare also needs `CLOUDFLARE_ACCOUNT_ID`.
 
 - Keys rotate round robin inside a provider. State is per process, so each Lambda container has its own.
-- 429: the key cools down 2 min and one more key of the same provider is tried. 401/403: 5 min, same. A timeout, a 5xx or a 404 cools every key of that provider for 2 min and moves to the next provider.
+- 429: the key cools down 2 min and one more key of the same provider is tried. 401, 402 and 403: 5 min, same. A cooldown never shortens a longer one that is already running.
+- A 5xx, a network error, or a timeout that had at least 75% of the normal attempt time cools every key of that provider for 2 min and moves to the next provider. A timeout that the call budget cut short does not count.
+- A 404 skips that model for 10 min (so a removed strong-tier model does not take the fast tier with it) and moves on. The keys stay in use.
+- An empty answer, an unreadable body, invalid output and an answer over 100 000 characters move to the next provider and cool nothing, because one odd prompt must not park a provider for every other student in the container.
+- The secret is re-read every 5 min. The cascade, with its cooldown state, is rebuilt only when the keys in it changed.
 - Each attempt times out at 12 s. The whole cascade stops at 26 s because API Gateway cuts off at 30 s. Agent calls pass their own limits (6 s per attempt, 8 s per call).
 - If the output does not parse or fails the schema, the same provider gets one retry with the error attached. After that it counts as a failure.
+- Output that stops in the middle (a token limit) is not played as if it were whole. For lists (beats, lines) the item that was cut is dropped. For a single spoken answer (`answer`, `text`) it fails and goes through the retry above.
 - Failure reasons are status codes only (`http 429`, `timeout`, `invalid output`). Provider response bodies are never logged or returned.
 
 Default models (checked against each provider's model list endpoint on 2026-12-01, override with `*_MODEL`):
@@ -128,7 +133,7 @@ object using the same names as `.env.example`:
 aws secretsmanager put-secret-value --secret-id explaingpt/providers --secret-string file://providers.json
 ```
 
-Keep `providers.json` outside the repo. Add `UNSPLASH_ACCESS_KEYS` to the same JSON. The `ai` and `media` functions read it once per cold start. The media function needs it for the Unsplash keys, and IAM cannot read only part of a secret, so it can read the provider keys too. Splitting the Unsplash keys into their own secret would fix that.
+Keep `providers.json` outside the repo. Add `UNSPLASH_ACCESS_KEYS` to the same JSON. The `ai` and `media` functions read it at cold start and again every 5 minutes (a failed refresh keeps the last good copy). The media function needs it for the Unsplash keys, and IAM cannot read only part of a secret, so it can read the provider keys too. Splitting the Unsplash keys into their own secret would fix that.
 
 Things worth knowing:
 
