@@ -23,7 +23,10 @@ export function dynamoCounter(table: string, client = DynamoDBDocumentClient.fro
           ReturnValues: 'UPDATED_NEW',
         }),
       );
-      return Number(res.Attributes?.count ?? 1);
+      // No count back means the update did not do what we think. Counting it as 1 would let the request through.
+      const count = Number(res.Attributes?.count);
+      if (!Number.isInteger(count) || count < 1) throw new Error('rate limit counter returned no count');
+      return count;
     },
   };
 }
@@ -65,6 +68,9 @@ export async function enforceRate(counter: Counter, scope: string, who: Identity
       counter.hit(`${scope}#id#${who.userId}`, 60, nowMs),
       counter.hit(`${scope}#ip#${who.ip}`, 60, nowMs),
     ]);
+    // A counter that answers with something that is not a count is as bad as one that is down, and NaN
+    // would compare as "under the limit".
+    if (![identityCount, ipCount].every((n) => Number.isFinite(n) && n >= 1)) throw new Error('bad count');
   } catch {
     throw new HttpError(503, 'rate_limit_unavailable', 'Try again in a moment.');
   }

@@ -82,3 +82,13 @@ describe('enforceRate invariants', () => {
     await expect(enforceRate(broken, 's', who('u'), { identityPerMin: 5, ipPerMin: 5 }, T0)).rejects.toMatchObject({ status: 503 });
   });
 });
+
+describe('enforceRate with a misbehaving counter (SEC-013)', () => {
+  it('refuses with 503 for any answer that is not a count of at least one', async () => {
+    const bad = fc.oneof(fc.constant(NaN), fc.constant(Infinity), fc.constant(0), fc.integer({ max: -1 }), fc.constant(undefined as unknown as number));
+    await fc.assert(fc.asyncProperty(bad, fc.boolean(), async (answer, onIp) => {
+      const counter = { hit: async (key: string) => (key.includes('#ip#') === onIp ? answer : 1) };
+      await expect(enforceRate(counter, 's', who('u'), { identityPerMin: 5, ipPerMin: 5 }, T0)).rejects.toMatchObject({ status: 503 });
+    }));
+  });
+});
