@@ -25,7 +25,7 @@ import {
 import { createPicker, EMOTION_REACTIONS, pickExpression, planGesture, type ClipMeta, type Rng } from './intents';
 import { pickBodyClip } from './perform';
 import { createBoneFrames } from './bone-frame';
-import { latchSide, limitsOf, planGaze, splitTurn, type GazeMode } from './gaze-turn';
+import { latchSide, planGaze, splitWithClip, type GazeMode } from './gaze-turn';
 import { createRelaxedHands } from './relaxed-hands';
 import type { LipSyncSession, LipTimeline } from './lipsync';
 
@@ -349,8 +349,7 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
     const clipHead = headNow === null ? bodyOffset : wrapPi(headNow - base);
     const clipTwist = frames.twist('spine_05', 'head') ?? 0;
     const rest = wanted - clipHead;
-    const room = limitsOf(mode).headOnChest - Math.sign(rest) * clipTwist;
-    const split = splitTurn(rest, mode, room);
+    const split = splitWithClip(rest, mode, clipTwist);
     const k = 1 - Math.exp(-dt * (glance ? GLANCE_FOLLOW_RATE : HEAD_FOLLOW_RATE));
     turn.spine_03 += (split.spine03 - turn.spine_03) * k;
     turn.spine_05 += (split.spine05 - turn.spine_05) * k;

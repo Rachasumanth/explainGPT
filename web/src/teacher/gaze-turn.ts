@@ -104,6 +104,22 @@ export function splitTurn(rest: number, mode: GazeMode, headRoom = Infinity): Ga
   };
 }
 
+/**
+ * The split for a turn when the animation has already turned the head `clipTwist` against the chest. The head never ends up
+ * further than the limit from the chest: past it, the head is brought back toward the chest and the spine turns for it.
+ */
+export function splitWithClip(rest: number, mode: GazeMode, clipTwist: number): GazeSplit {
+  const cap = LIMITS[mode].headOnChest;
+  const excess = Math.abs(clipTwist) - cap;
+  const pull = excess > 0 ? -Math.sign(clipTwist) * excess : 0;
+  const after = clipTwist + pull;
+  const need = rest - pull;
+  const split = splitTurn(need, mode, cap - Math.sign(need) * after);
+  // The head leads when it is brought back, like it does when it turns.
+  const neckShare = SHARES.neck / (SHARES.neck + SHARES.head);
+  return { ...split, neck: split.neck + pull * neckShare, head: split.head + pull * (1 - neckShare) };
+}
+
 export interface GazePlan {
   /** Yaw the body turns toward the target, on top of the way she faces. */
   body: number;

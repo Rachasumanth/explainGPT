@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyTurn, headOnChest, latchSide, limitsOf, OPEN_STANCE_MAX, planGaze, splitSum, splitTurn } from './gaze-turn';
+import { bodyTurn, headOnChest, latchSide, limitsOf, OPEN_STANCE_MAX, planGaze, splitSum, splitTurn, splitWithClip } from './gaze-turn';
 
 const deg = (d: number) => (d * Math.PI) / 180;
 const toDeg = (r: number) => (r * 180) / Math.PI;
@@ -73,6 +73,32 @@ describe('split of a turn', () => {
     const r = splitTurn(deg(-55), 'board');
     expect(r.head).toBeCloseTo(-l.head);
     expect(r.spine05).toBeCloseTo(-l.spine05);
+  });
+});
+
+describe('split with the clip\'s own head turn', () => {
+  it('leaves a clip that is inside the limit alone', () => {
+    const s = splitWithClip(deg(10), 'face', deg(5));
+    expect(toDeg(headOnChest(s))).toBeLessThanOrEqual(17 + 1e-9);
+    expect(splitSum(s)).toBeCloseTo(deg(10));
+  });
+
+  it('brings a head that a gesture turned 35 degrees back to the limit and lets the spine turn for it', () => {
+    // The target sits where the head already looks: no extra turn is asked for, yet the head is 13 degrees too far round.
+    const s = splitWithClip(0, 'face', deg(35));
+    expect(toDeg(deg(35) + headOnChest(s))).toBeCloseTo(22, 5);
+    expect(s.spine03 + s.spine05).toBeGreaterThan(0);
+    expect(splitSum(s)).toBeCloseTo(0);
+  });
+
+  it('does the same on the other side', () => {
+    const s = splitWithClip(0, 'face', deg(-35));
+    expect(toDeg(deg(-35) + headOnChest(s))).toBeCloseTo(-22, 5);
+  });
+
+  it('does not touch a glance, which may swing the head to 40', () => {
+    const s = splitWithClip(0, 'glance', deg(35));
+    expect(headOnChest(s)).toBe(0);
   });
 });
 

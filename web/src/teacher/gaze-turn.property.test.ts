@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { bodyTurn, headOnChest, limitsOf, planGaze, splitSum, splitTurn, type GazeMode } from './gaze-turn';
+import { bodyTurn, headOnChest, limitsOf, planGaze, splitSum, splitTurn, splitWithClip, type GazeMode } from './gaze-turn';
 
 const MODES: GazeMode[] = ['face', 'glance', 'board'];
 const modeArb = fc.constantFrom(...MODES);
@@ -28,6 +28,17 @@ describe('gaze split invariants', () => {
         const s = splitTurn(wanted, mode, room);
         expect(Math.abs(headOnChest(s))).toBeLessThanOrEqual(Math.max(0, room) + EPS);
         expect(splitSum(s)).toBeCloseTo(wanted, 9);
+      }),
+    );
+  });
+
+  it('keeps the head within the limit of the chest whatever the clip did, and still adds up', () => {
+    fc.assert(
+      fc.property(yawArb, modeArb, fc.double({ min: -Math.PI / 2, max: Math.PI / 2, noNaN: true }), (rest, mode, clip) => {
+        const s = splitWithClip(rest, mode, clip);
+        const lim = limitsOf(mode);
+        expect(Math.abs(clip + headOnChest(s))).toBeLessThanOrEqual(lim.headOnChest + EPS);
+        expect(splitSum(s)).toBeCloseTo(rest, 9);
       }),
     );
   });
