@@ -84,6 +84,16 @@ function install(): void {
   }
   window.Date = VirtualDate as unknown as DateConstructor;
 
+  // ---- randomness ----
+  // Idle variants, blinks and camera drift draw on Math.random. A seeded generator makes two takes of one recipe play alike.
+  let seed = 0x2545f491;
+  Math.random = () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let x = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+
   // ---- timers ----
   const addTimer = (fn: TimerHandler, ms: number | undefined, every: boolean, args: unknown[]): number => {
     const id = nextId++;
