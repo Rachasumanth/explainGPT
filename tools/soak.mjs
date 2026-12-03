@@ -259,6 +259,16 @@ async function main() {
     await sleep(6000);
     const snapC = await snapshot('after lesson C');
 
+    // ---- E: a fourth object, so the equipment cache has to let the oldest one go -----------------------------------------
+    mark('E: battery lesson, the fourth object');
+    await click('Stop lesson').catch(() => undefined);
+    await ready();
+    await send('Explain how batteries work');
+    await beat(1);
+    await waitUi(`!!window.__explain.equipment.current('primary')`, 'the battery on the table');
+    await sleep(6000);
+    const snapE = await snapshot('after lesson E');
+
     // ---- D: a stop while planning, the outline lands afterwards -----------------------------------------------------------
     mark('D: start magnets, stop while planning');
     await click('Stop lesson').catch(() => undefined);
@@ -297,19 +307,18 @@ async function main() {
     if (end.probe.audio.length > 1) problems.push(`${end.probe.audio.length} audio contexts were created`);
     if (end.probe.rejections.length) problems.push(`${end.probe.rejections.length} unhandled promise rejections: ${end.probe.rejections.slice(0, 5).join(' | ')}`);
 
-    // Lesson C used the same kind of object as B, so a per-lesson leak shows as growth from B to C.
-    const gB = snapB.probe.gpu;
+    // Four different objects were shown, the cache keeps three. If nothing were let go, lesson E would add a whole object on top of C.
     const gC = snapC.probe.gpu;
-    if (gB && gC) {
-      if (gC.geometries > gB.geometries + 25) problems.push(`geometries grew from ${gB.geometries} to ${gC.geometries} between lesson B and C`);
-      if (gC.textures > gB.textures + 5) problems.push(`textures grew from ${gB.textures} to ${gC.textures} between lesson B and C`);
+    const gE = snapE.probe.gpu;
+    if (gC && gE) {
+      if (gE.geometries > gC.geometries + 25) problems.push(`geometries grew from ${gC.geometries} after lesson C to ${gE.geometries} after lesson E, the cache is not letting objects go`);
+      if (gE.textures > gC.textures + 5) problems.push(`textures grew from ${gC.textures} after lesson C to ${gE.textures} after lesson E`);
     }
-    const gBase = base.probe.gpu;
     const gEnd = end.probe.gpu;
-    if (gBase && gEnd) {
-      // With the table cleared only what the equipment cache keeps should be left over.
-      if (gEnd.geometries > gBase.geometries + 120) problems.push(`geometries ${gBase.geometries} at start, ${gEnd.geometries} with the table cleared at the end`);
-      if (gEnd.textures > gBase.textures + 10) problems.push(`textures ${gBase.textures} at start, ${gEnd.textures} with the table cleared at the end`);
+    if (gE && gEnd) {
+      // Clearing the table and waiting must not add anything, and the cache is what is left of the extra geometry.
+      if (gEnd.geometries > gE.geometries + 5) problems.push(`geometries ${gE.geometries} after lesson E, ${gEnd.geometries} at the end`);
+      if (gEnd.textures > gE.textures + 5) problems.push(`textures ${gE.textures} after lesson E, ${gEnd.textures} at the end`);
     }
     if (end.probe.sceneObjects > base.probe.sceneObjects + 10) problems.push(`scene objects ${base.probe.sceneObjects} at start, ${end.probe.sceneObjects} at the end`);
     if (end.heap > base.heap * 1.6 + 20e6) problems.push(`js heap ${(base.heap / 1e6).toFixed(0)} MB at start, ${(end.heap / 1e6).toFixed(0)} MB at the end`);
@@ -327,7 +336,7 @@ async function main() {
       pageErrors,
       badResponses,
       rejections: end.probe.rejections,
-      snapshots: [base, snapA, snapB, snapC, end].map((s) => ({ name: s.name, gpu: s.probe.gpu, sceneObjects: s.probe.sceneObjects, domNodes: s.probe.domNodes, heapMB: Math.round(s.heap / 1e6), equipment: s.equipment })),
+      snapshots: [base, snapA, snapB, snapC, snapE, end].map((s) => ({ name: s.name, gpu: s.probe.gpu, sceneObjects: s.probe.sceneObjects, domNodes: s.probe.domNodes, heapMB: Math.round(s.heap / 1e6), equipment: s.equipment })),
       leftover: { intervals: end.probe.intervals, longTimers: summarizeTimers(end.probe), listeners: end.probe.listeners, frames: end.probe.frames, audioContexts: end.probe.audio },
       served,
       timeline,

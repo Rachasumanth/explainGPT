@@ -20,6 +20,7 @@ const OBJECTS = [
   { match: /rocket/i, id: 'rocket', action: 'ignite', part: 'part_pad' },
   { match: /volcano/i, id: 'volcano', action: 'erupt', part: 'part_terrain' },
   { match: /heart/i, id: 'heart', action: 'beat', part: 'part_left_atrium' },
+  { match: /batter/i, id: 'battery', action: 'discharge', part: 'part_can' },
 ];
 
 const BEAT_TITLES = ['The big idea', 'How it works inside', 'Seen up close', 'Putting it together'];
