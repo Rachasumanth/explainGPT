@@ -100,6 +100,7 @@ function setup(extra: Partial<Parameters<typeof createDirector>[0]> = {}) {
     equipment: { show: ReturnType<typeof vi.fn>; act: ReturnType<typeof vi.fn>; showById: ReturnType<typeof vi.fn>; effect: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn>; current: ReturnType<typeof vi.fn> };
     cameraDirector: { go: ReturnType<typeof vi.fn>; setOrbit: ReturnType<typeof vi.fn>; setHandheld: ReturnType<typeof vi.fn> };
     setLighting: ReturnType<typeof vi.fn>;
+    setMood: ReturnType<typeof vi.fn>;
   };
 
   const teacher = {
@@ -736,8 +737,10 @@ describe('director: what a stopped lesson leaves behind', () => {
     await playing(t);
     t.teacher.lookAt.mockClear();
     t.scene.setLighting.mockClear();
+    t.scene.setMood.mockClear();
     t.scene.cameraDirector.setHandheld.mockClear();
     t.director.stop();
+    expect(t.scene.setMood).toHaveBeenLastCalledWith('neutral');
     expect(t.teacher.lookAt).toHaveBeenLastCalledWith('student');
     expect(t.scene.setLighting).toHaveBeenLastCalledWith('classroom_day');
     expect(t.scene.cameraDirector.setHandheld).toHaveBeenLastCalledWith(false);

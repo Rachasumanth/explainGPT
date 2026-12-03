@@ -585,12 +585,13 @@ export function createDirector(deps: DirectorDeps): Director {
     if (id === run) publish();
   }
 
-  /** A stopped lesson leaves the room as it was: eyes on the student, neutral light, no handheld drift from a close shot. */
+  /** A stopped lesson leaves the room as it was: eyes on the student, neutral light and mood, no handheld drift from a close shot. */
   function settleRoom() {
     teacher.lookAt('student');
     operator.reset();
     scene.cameraDirector.setHandheld?.(false);
     try {
+      scene.setMood('neutral');
       scene.setLighting?.('classroom_day');
     } catch {
       // Lighting is staging. A rig that refuses a preset must not break the stop.
