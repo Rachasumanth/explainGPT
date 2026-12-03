@@ -182,6 +182,15 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
   let sampleFrames = 0;
   let sampleTime = 0;
   let raf = 0;
+  let frameFailures = 0;
+  const guarded = (step: () => void) => {
+    try {
+      step();
+    } catch (e) {
+      // Named once in a while, not on every frame, so a broken step does not bury the console.
+      if (frameFailures++ % 300 === 0) console.error('frame step failed', e instanceof Error ? e.name : 'error');
+    }
+  };
   const tick = () => {
     raf = requestAnimationFrame(tick);
     const rawDt = clock.getDelta();
@@ -206,11 +215,12 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
       stats.pixelRatio = quality.pixelRatio;
       stats.tier = tierLabel(quality, limits);
     }
-    director.update(wallDt);
-    teacher.update(wallDt);
-    board.update(wallDt);
-    equipment.update(wallDt, time);
-    for (const cb of frameCbs) cb({ dt: wallDt, time });
+    // One update that throws must not skip the draw below, or the stage freezes on its last picture for good (PR-7).
+    guarded(() => director.update(wallDt));
+    guarded(() => teacher.update(wallDt));
+    guarded(() => board.update(wallDt));
+    guarded(() => equipment.update(wallDt, time));
+    for (const cb of frameCbs) guarded(() => cb({ dt: wallDt, time }));
     chest.set(teacher.root.position.x, teacher.root.position.y + 1.3, teacher.root.position.z);
     tuneNewEquipment();
     lights.update(dt, camera);
