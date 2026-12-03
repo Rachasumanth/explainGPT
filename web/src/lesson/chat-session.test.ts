@@ -36,6 +36,7 @@ function setup(words?: (word: string) => readonly string[]) {
     startShowcase: vi.fn(),
     playReply: vi.fn(),
     clearTarget: vi.fn(() => set({ target: undefined })),
+    dismissProblem: vi.fn(() => set({ problem: undefined })),
   } satisfies ChatDirector;
   const chat = vi.fn();
   const saved: Array<{ id: string; body: SessionBody; title?: string }> = [];
@@ -164,8 +165,138 @@ describe('when the chat route is unreachable (UI-27)', () => {
     await flush();
     expect(t.session.get().thinking).toBe(false);
     expect(t.session.get().telemetry).toMatchObject({ kind: 'offline' });
-    expect(t.session.get().messages.at(-1)?.paragraphs[0]).toContain('cannot reach');
+    expect(t.session.get().messages.at(-1)?.paragraphs[0]).toContain("can't reach my AI helpers");
     expect(t.director.playReply).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('friendly errors with a retry (PR-7)', () => {
+  it('shows a calm notice and a retry for a chat call that cannot be reached', async () => {
+    const t = setup();
+    t.chat.mockResolvedValue(fail('network'));
+    t.session.submit('what is the capital of peru');
+    await flush();
+    const v = t.session.get();
+    const last = v.messages.at(-1)!;
+    expect(last).toMatchObject({ role: 'teacher', kind: 'notice', pending: false });
+    expect(last.paragraphs).toEqual(["I can't reach my AI helpers right now. Check your connection and try again."]);
+    expect(v.problem).toEqual({ message: last.paragraphs[0], messageId: last.id });
+    expect(v.thinking).toBe(false);
+  });
+
+  it('asks for the wait the server named when the chat call is rate limited', async () => {
+    const t = setup();
+    t.chat.mockResolvedValue({ ok: false, error: { kind: 'rate_limited', message: 'x', status: 429, retryAfterSec: 20 } });
+    t.session.submit('what is the capital of peru');
+    await flush();
+    expect(t.session.get().messages.at(-1)!.paragraphs[0]).toBe("I'm a bit busy right now, give me 20 seconds.");
+    expect(t.session.get().problem?.message).toBe("I'm a bit busy right now, give me 20 seconds.");
+  });
+
+  it('sends the same message again on retry without a second student bubble, and clears the offer', async () => {
+    const t = setup();
+    t.chat.mockResolvedValueOnce(fail('timeout')).mockResolvedValueOnce(ok('Lima.'));
+    t.session.submit('capital of peru');
+    await flush();
+    t.session.retry();
+    expect(t.chat).toHaveBeenCalledTimes(2);
+    expect(t.chat.mock.calls[1]![0]).toMatchObject({ message: 'capital of peru' });
+    expect(t.session.get().problem).toBeUndefined();
+    await flush();
+    const v = t.session.get();
+    expect(v.messages.filter((m) => m.role === 'student')).toHaveLength(1);
+    expect(v.messages.at(-1)!.paragraphs).toEqual(['Lima.']);
+    expect(v.telemetry).toMatchObject({ kind: 'ai' });
+  });
+
+  it('keeps the offer when the retry fails again, on the newest message', async () => {
+    const t = setup();
+    t.chat.mockResolvedValue(fail('network'));
+    t.session.submit('capital of peru');
+    await flush();
+    const first = t.session.get().problem!.messageId;
+    t.session.retry();
+    await flush();
+    expect(t.session.get().problem).toBeDefined();
+    expect(t.session.get().problem!.messageId).not.toBe(first);
+  });
+
+  it('still answers the starters locally, with no problem to retry', async () => {
+    const t = setup();
+    t.chat.mockResolvedValue({ ok: false, error: { kind: 'rate_limited', message: 'x', retryAfterSec: 20 } });
+    t.session.submit('Say hi & tell a fun joke');
+    await flush();
+    expect(t.session.get().problem).toBeUndefined();
+    expect(t.director.playReply).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the offer when the student sends something else, starts a new chat or dismisses it', async () => {
+    const t = setup();
+    t.chat.mockResolvedValue(fail('network'));
+    t.session.submit('capital of peru');
+    await flush();
+    t.chat.mockResolvedValue(ok('Fine.'));
+    t.session.submit('hello there');
+    expect(t.session.get().problem).toBeUndefined();
+    await flush();
+
+    t.chat.mockResolvedValue(fail('network'));
+    t.session.submit('capital of chile');
+    await flush();
+    expect(t.session.get().problem).toBeDefined();
+    t.session.dismissProblem();
+    expect(t.session.get().problem).toBeUndefined();
+    expect(t.director.dismissProblem).toHaveBeenCalled();
+
+    t.session.submit('capital of cuba');
+    await flush();
+    expect(t.session.get().problem).toBeDefined();
+    t.session.newChat();
+    expect(t.session.get().problem).toBeUndefined();
+  });
+
+  it('does nothing on retry when there is nothing to retry', () => {
+    const t = setup();
+    t.session.retry();
+    expect(t.chat).not.toHaveBeenCalled();
+    expect(t.director.start).not.toHaveBeenCalled();
+    expect(t.director.ask).not.toHaveBeenCalled();
+  });
+
+  it('shows a failed lesson plan once, and starts the same topic again on retry', () => {
+    const t = setup();
+    t.session.submit('Explain gravity');
+    const problem = { id: 1, doing: 'lesson' as const, topic: 'gravity', message: 'I cannot reach my AI helpers right now. A built-in lesson is playing in the meantime.' };
+    t.set({ state: playing(), problem });
+    t.set({ state: playing(), problem });
+    const notices = t.session.get().messages.filter((m) => m.kind === 'notice');
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.paragraphs).toEqual([problem.message]);
+    expect(t.session.get().problem).toEqual({ message: problem.message, messageId: notices[0]!.id });
+    t.director.start.mockClear();
+    t.session.retry();
+    expect(t.director.start).toHaveBeenCalledWith('gravity');
+  });
+
+  it('shows a failed doubt once, although the director also sets it as a notice, and asks it again on retry', () => {
+    const t = setup();
+    t.set({ state: playing() });
+    const message = "I'm a bit busy right now, give me 20 seconds.";
+    const paused = reduce(reduce(playing(), { type: 'pause', spokenChars: 0 }), { type: 'ask', question: 'why?' });
+    t.set({ state: reduce(paused, { type: 'answerFailed', seq: (paused as { seq: number }).seq, message }), notice: message, problem: { id: 1, doing: 'doubt', question: 'why?', message } });
+    const notices = t.session.get().messages.filter((m) => m.kind === 'notice');
+    expect(notices.map((m) => m.paragraphs[0])).toEqual([message]);
+    expect(t.session.get().problem?.messageId).toBe(notices[0]!.id);
+    t.session.retry();
+    expect(t.director.ask).toHaveBeenCalledWith('why?');
+  });
+
+  it('hides the offer once the director no longer has the problem', () => {
+    const t = setup();
+    t.set({ state: playing(), problem: { id: 1, doing: 'lesson', topic: 'gravity', message: 'Something went wrong on my side. Try again in a moment.' } });
+    expect(t.session.get().problem).toBeDefined();
+    t.set({ problem: undefined });
+    expect(t.session.get().problem).toBeUndefined();
   });
 });
 

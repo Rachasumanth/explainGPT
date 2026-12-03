@@ -5,6 +5,7 @@ import type { AiClient } from '../ai/client';
 import { cleanTitle, newSessionId, type ThreadMeta, type ThreadStore } from '../ai/sessions';
 import { LESSON_MIN_BEATS, type ChatReply, type Lesson, type SessionBody, type Slide } from '../lib/schema';
 import type { Director, DirectorView } from './director';
+import { friendlyMessage } from './friendly';
 import { isLessonRequest, lessonTopic } from './request-kind';
 import { CHAT_OFFLINE_REPLY, localStarterReply } from './starters';
 import { statusFromFailure, statusFromLocal, statusFromMeta, type StatusInfo } from './status';
@@ -43,11 +44,13 @@ export interface ChatView {
   canNext: boolean;
   /** Clicked 3D part, shown as a chip in the composer. */
   target?: string;
+  /** A call failed and can be tried again. The chat shows the button on the message with this id, the stage shows it as a banner. */
+  problem?: { message: string; messageId: number };
 }
 
 export type ChatDirector = Pick<
   Director,
-  'get' | 'subscribe' | 'start' | 'ask' | 'pause' | 'resume' | 'stop' | 'next' | 'startShowcase' | 'playReply' | 'clearTarget'
+  'get' | 'subscribe' | 'start' | 'ask' | 'pause' | 'resume' | 'stop' | 'next' | 'startShowcase' | 'playReply' | 'clearTarget' | 'dismissProblem'
 >;
 
 export interface ChatSessionDeps {
@@ -66,6 +69,10 @@ export interface ChatSession {
   submit(text: string): void;
   pauseOrResume(): void;
   resume(): void;
+  /** Tries the failed call again: the chat message, the lesson topic or the doubt. */
+  retry(): void;
+  /** Hides the retry offer without trying again. */
+  dismissProblem(): void;
   newChat(): void;
   openThread(id: string): Promise<void>;
   /** The thread list changed elsewhere (rename or delete). Keeps the title of the open thread in step. */
@@ -158,6 +165,10 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
   let lastFinishedSeq = -1;
   let lastPlanSeq = -1;
   let wasActive = false;
+  // A failed chat call, with what it takes to send the same message again.
+  let chatProblem: { messageId: number; message: string; run: () => void } | undefined;
+  // The message that shows a lesson or doubt problem of the director, by the problem's id.
+  let directorProblem: { id: number; messageId: number } | undefined;
 
   function compute(): ChatView {
     const d = director.get();
@@ -178,7 +189,14 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       canPause: phase === 'playing',
       canNext: phase === 'playing' || waiting,
       target: d.target,
+      problem: problemView(d),
     };
+  }
+
+  function problemView(d: DirectorView): ChatView['problem'] {
+    if (chatProblem) return { message: chatProblem.message, messageId: chatProblem.messageId };
+    if (d.problem && directorProblem?.id === d.problem.id) return { message: d.problem.message, messageId: directorProblem.messageId };
+    return undefined;
   }
 
   function emit() {
@@ -279,7 +297,14 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       persist();
     }
 
-    const notice = d.notice;
+    const problem = d.problem;
+    if (problem && directorProblem?.id !== problem.id) {
+      const msg = addMessage({ role: 'teacher', paragraphs: [problem.message], kind: 'notice' });
+      directorProblem = { id: problem.id, messageId: msg.id };
+    }
+
+    // A doubt that failed sets the notice and the problem to the same words, and one message says it.
+    const notice = d.notice && d.notice !== problem?.message ? d.notice : undefined;
     if (notice) {
       const key = `${'seq' in s ? s.seq : 0}|${notice}`;
       if (key !== lastNoticeKey) {
@@ -311,6 +336,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
   }
 
   function route(text: string, record: boolean) {
+    if (record) chatProblem = undefined;
     const d = director.get();
     const phase = d.state.phase;
     if (phase === 'playing' || phase === 'paused' || phase === 'answered') {
@@ -376,6 +402,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
 
   async function chat(text: string) {
     const seq = ++chatSeq;
+    chatProblem = undefined;
     const d = director.get();
     const target = d.target;
     const pending = addMessage({ role: 'teacher', paragraphs: [], kind: 'say', pending: true });
@@ -392,7 +419,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     if (seq !== chatSeq) {
       // A newer message replaced this one while it was out. Keep the words, skip the performance.
       if (result.ok) patch(pending.id, (m) => ({ ...m, paragraphs: [result.reply.text], pending: false }));
-      else patch(pending.id, (m) => ({ ...m, paragraphs: [CHAT_OFFLINE_REPLY.text], pending: false }));
+      else patch(pending.id, (m) => ({ ...m, paragraphs: [friendlyMessage(result.error, 'chat')], kind: 'notice', pending: false }));
       emit();
       return;
     }
@@ -405,10 +432,18 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       telemetry = statusFromMeta(result.meta);
       applyReply(result.reply, pending.id, performs);
     } else {
-      // Every failure, a missing route included, ends in a local reply. The telemetry line says so.
+      // Every failure, a missing route included, ends in a reply. The starters have local ones (UI-27), anything else
+      // gets a calm line with a retry. The telemetry line says what really happened.
       const local = localStarterReply(text, localCount++);
       telemetry = local ? statusFromLocal(result.error) : statusFromFailure(result.error);
-      applyReply(local ?? CHAT_OFFLINE_REPLY, pending.id, performs);
+      if (local) {
+        applyReply(local, pending.id, performs);
+      } else {
+        const message = friendlyMessage(result.error, 'chat');
+        applyReply({ ...CHAT_OFFLINE_REPLY, text: message }, pending.id, performs);
+        patch(pending.id, (m) => ({ ...m, kind: 'notice' }));
+        chatProblem = { messageId: pending.id, message, run: () => route(text, false) };
+      }
     }
     emit();
   }
@@ -422,6 +457,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     messages = [];
     chatChips = [];
     chatPending = 0;
+    chatProblem = undefined;
     lessonMsgId = undefined;
     lastBeatKey = '';
     telemetry = director.get().status.kind === 'none' ? { kind: 'none' } : telemetry;
@@ -456,6 +492,27 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       director.resume();
     },
 
+    retry() {
+      const own = chatProblem;
+      if (own) {
+        chatProblem = undefined;
+        own.run();
+        return;
+      }
+      const problem = director.get().problem;
+      if (!problem) return;
+      chatChips = [];
+      // Both clear the problem themselves: a new lesson starts clean and a doubt in flight is not a failed one.
+      if (problem.doing === 'lesson') director.start(problem.topic);
+      else director.ask(problem.question);
+    },
+
+    dismissProblem() {
+      chatProblem = undefined;
+      director.dismissProblem();
+      emit();
+    },
+
     newChat: startNewChat,
 
     async openThread(id) {
@@ -474,6 +531,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       }
       chatChips = [];
       chatPending = 0;
+      chatProblem = undefined;
       lessonMsgId = undefined;
       emit();
     },
