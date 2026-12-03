@@ -121,6 +121,8 @@ export function createDirector(deps: DirectorDeps): Director {
   let caption = '';
   let captionSentence = '';
   let target: string | undefined;
+  // The part outlined on the table after a click. It lasts for the doubt, not for the rest of the lesson.
+  let outlined: string | undefined;
   let notice: string | undefined;
   let turns: Turn[] = [];
   let view: DirectorView = snapshot();
@@ -585,6 +587,17 @@ export function createDirector(deps: DirectorDeps): Director {
     if (id === run) publish();
   }
 
+  function clearOutline() {
+    if (outlined === undefined) return;
+    const node = outlined;
+    outlined = undefined;
+    try {
+      scene.equipment.highlight(false, { node });
+    } catch {
+      // The object may be gone already (a new beat cleared the table). There is nothing left to outline.
+    }
+  }
+
   /** A stopped lesson leaves the room as it was: eyes on the student, neutral light and mood, no handheld drift from a close shot. */
   function settleRoom() {
     teacher.lookAt('student');
@@ -615,6 +628,7 @@ export function createDirector(deps: DirectorDeps): Director {
         caption = '';
         captionSentence = '';
         scene.cameraDirector.setOrbit(false);
+        clearOutline();
         settleRoom();
         return;
       case 'planning':
@@ -627,6 +641,7 @@ export function createDirector(deps: DirectorDeps): Director {
         scene.cameraDirector.setOrbit(false);
         if (enteringBeat) {
           notice = undefined;
+          clearOutline();
           if (prev.phase === 'planning' || prev.phase === 'playing') save();
           background(playBeat(next.lesson, next.beat, next.playKey), 'beat');
         }
@@ -690,13 +705,16 @@ export function createDirector(deps: DirectorDeps): Director {
 
   function pick(nodeName: string) {
     target = nodeName.slice(0, 100);
+    clearOutline();
     scene.equipment.highlight(true, { node: nodeName });
+    outlined = nodeName;
     if (state.phase === 'playing') pause();
     else publish();
   }
 
   function begin(topic: string) {
     target = undefined;
+    clearOutline();
     turns = [];
     requestAt = clock();
     firstWordMs = undefined;
@@ -728,6 +746,7 @@ export function createDirector(deps: DirectorDeps): Director {
 
     clearTarget() {
       target = undefined;
+      clearOutline();
       publish();
     },
 

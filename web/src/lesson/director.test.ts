@@ -97,7 +97,7 @@ function setup(extra: Partial<Parameters<typeof createDirector>[0]> = {}) {
     setLighting: vi.fn(),
   } as unknown as DirectorScene & {
     board: { show: ReturnType<typeof vi.fn>; setImage: ReturnType<typeof vi.fn> };
-    equipment: { show: ReturnType<typeof vi.fn>; act: ReturnType<typeof vi.fn>; showById: ReturnType<typeof vi.fn>; effect: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn>; current: ReturnType<typeof vi.fn> };
+    equipment: { show: ReturnType<typeof vi.fn>; highlight: ReturnType<typeof vi.fn>; act: ReturnType<typeof vi.fn>; showById: ReturnType<typeof vi.fn>; effect: ReturnType<typeof vi.fn>; reset: ReturnType<typeof vi.fn>; current: ReturnType<typeof vi.fn> };
     cameraDirector: { go: ReturnType<typeof vi.fn>; setOrbit: ReturnType<typeof vi.fn>; setHandheld: ReturnType<typeof vi.fn> };
     setLighting: ReturnType<typeof vi.fn>;
     setMood: ReturnType<typeof vi.fn>;
@@ -764,5 +764,29 @@ describe('director: what a stopped lesson leaves behind', () => {
     await settle();
     expect(t.lines.length).toBe(count);
     expect(t.director.get().state.phase).toBe('paused');
+  });
+
+  it('takes the outline off a clicked part when the lesson goes on, and when the question is dropped', async () => {
+    const t = setup();
+    await playing(t);
+    t.director.pick('part_bob');
+    expect(t.scene.equipment.highlight).toHaveBeenLastCalledWith(true, { node: 'part_bob' });
+    t.director.resume();
+    await settle();
+    expect(t.scene.equipment.highlight).toHaveBeenLastCalledWith(false, { node: 'part_bob' });
+
+    t.director.pick('part_rod');
+    t.director.clearTarget();
+    expect(t.scene.equipment.highlight).toHaveBeenLastCalledWith(false, { node: 'part_rod' });
+  });
+
+  it('outlines one clicked part at a time and clears it when the lesson stops', async () => {
+    const t = setup();
+    await playing(t);
+    t.director.pick('part_a');
+    t.director.pick('part_b');
+    expect(t.scene.equipment.highlight.mock.calls.slice(-3)).toEqual([[true, { node: 'part_a' }], [false, { node: 'part_a' }], [true, { node: 'part_b' }]]);
+    t.director.stop();
+    expect(t.scene.equipment.highlight).toHaveBeenLastCalledWith(false, { node: 'part_b' });
   });
 });
