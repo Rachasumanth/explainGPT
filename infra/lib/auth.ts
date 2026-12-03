@@ -60,7 +60,7 @@ export class Auth extends Construct {
     });
   }
 
-  allowGuestInvoke(executeApiArn: string): void {
-    this.guestRole.addToPolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ['execute-api:Invoke'], resources: [executeApiArn] }));
+  allowGuestInvoke(executeApiArns: string[]): void {
+    this.guestRole.addToPolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ['execute-api:Invoke'], resources: executeApiArns }));
   }
 }

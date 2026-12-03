@@ -1,4 +1,4 @@
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
@@ -13,7 +13,7 @@ let json: Record<string, any>;
 beforeAll(() => {
   // An empty list skips esbuild bundling, which `npm run synth` already exercises.
   const app = new App({ context: { 'aws:cdk:bundling-stacks': [] } });
-  template = Template.fromStack(new ExplainGptStack(app, 'Test', { repoRoot }));
+  template = Template.fromStack(new ExplainGptStack(app, 'Test', { repoRoot, voiceBuildDir: join(repoRoot, 'infra/test/no-voice-build') }));
   json = template.toJSON();
   // Synthesising the stack takes about 6 s alone and over 10 s when the machine is busy.
 }, 60_000);
@@ -30,6 +30,8 @@ describe('api routes', () => {
         'GET /health',
         'POST /api/lesson', 'POST /api/lesson/outline', 'POST /api/lesson/beat', 'POST /api/doubt', 'POST /api/chat', 'GET /api/media', 'GET /api/sessions/{id}', 'PUT /api/sessions/{id}',
         'POST /guest/api/lesson', 'POST /guest/api/lesson/outline', 'POST /guest/api/lesson/beat', 'POST /guest/api/doubt', 'POST /guest/api/chat', 'GET /guest/api/media', 'GET /guest/api/sessions/{id}', 'PUT /guest/api/sessions/{id}',
+        'GET /tts/health', 'GET /tts/voices', 'POST /tts/synthesize',
+        'GET /guest/tts/health', 'GET /guest/tts/voices', 'POST /guest/tts/synthesize',
       ].sort(),
     );
   });
@@ -41,26 +43,23 @@ describe('api routes', () => {
 
   it('uses the JWT authorizer on /api and IAM on /guest/api', () => {
     for (const r of routes()) {
-      if (r.RouteKey.includes(' /guest/api/')) expect(r.AuthorizationType).toBe('AWS_IAM');
-      else if (r.RouteKey.includes(' /api/')) expect(r.AuthorizationType).toBe('JWT');
+      if (/ \/guest\/(api|tts)\//.test(r.RouteKey)) expect(r.AuthorizationType).toBe('AWS_IAM');
+      else if (/ \/(api|tts)\//.test(r.RouteKey)) expect(r.AuthorizationType).toBe('JWT');
     }
   });
 
-  it('allows only the CloudFront site and the local dev origin for CORS', () => {
+  // SEC-011: the site reaches the API through CloudFront on its own origin, so only the dev server needs CORS.
+  it('allows only the local dev origin for CORS, since production is same origin', () => {
     const [api] = resources('AWS::ApiGatewayV2::Api');
-    const origins = api.Properties.CorsConfiguration.AllowOrigins as unknown[];
-    expect(origins).toHaveLength(2);
-    expect(origins).toContain('http://localhost:5173');
-    expect(JSON.stringify(origins)).toContain('DomainName');
-    expect(origins).not.toContain('*');
+    expect(api.Properties.CorsConfiguration.AllowOrigins).toEqual(['http://localhost:5173']);
   });
 
   it('throttles the default stage and each guest route harder than its user twin', () => {
     const [stage] = resources('AWS::ApiGatewayV2::Stage');
     expect(stage.Properties.DefaultRouteSettings.ThrottlingRateLimit).toBeGreaterThan(0);
     const settings = stage.Properties.RouteSettings as Record<string, { ThrottlingRateLimit: number }>;
-    for (const path of ['/api/lesson', '/api/lesson/outline', '/api/lesson/beat', '/api/doubt', '/api/chat', '/api/media']) {
-      const method = path.endsWith('media') ? 'GET' : 'POST';
+    for (const path of ['/api/lesson', '/api/lesson/outline', '/api/lesson/beat', '/api/doubt', '/api/chat', '/api/media', '/tts/health', '/tts/voices', '/tts/synthesize']) {
+      const method = path.endsWith('media') || path.endsWith('health') || path.endsWith('voices') ? 'GET' : 'POST';
       expect(settings[`${method} /guest${path}`]!.ThrottlingRateLimit).toBeLessThan(settings[`${method} ${path}`]!.ThrottlingRateLimit);
     }
   });
@@ -154,11 +153,11 @@ describe('iam', () => {
       .map(([, r]) => r);
   const statements = () => ours('AWS::IAM::Policy').flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
 
-  it('has one execution role per function', () => {
-    const fns = ours('AWS::Lambda::Function').filter((f) => f.Properties.Handler === 'index.handler');
-    expect(fns).toHaveLength(4);
+  it('has one execution role per function, and nothing else uses them', () => {
+    const fns = ours('AWS::Lambda::Function');
+    expect(fns).toHaveLength(5);
     const roles = new Set(fns.map((f) => JSON.stringify(f.Properties.Role)));
-    expect(roles.size).toBe(4);
+    expect(roles.size).toBe(5);
   });
 
   it('never grants a wildcard resource or wildcard action to a function', () => {
@@ -169,14 +168,23 @@ describe('iam', () => {
     }
   });
 
-  it('confines the CDK helper wildcard to CloudFront invalidation', () => {
-    const helperStatements = Object.entries(json.Resources as Record<string, any>)
-      .filter(([id, r]) => r.Type === 'AWS::IAM::Policy' && isCdkHelper(id))
-      .flatMap(([, p]) => p.Properties.PolicyDocument.Statement as any[])
-      .filter((s) => JSON.stringify(s.Resource) === '"*"');
-    for (const s of helperStatements) {
-      expect(([] as string[]).concat(s.Action).every((a) => a.startsWith('cloudfront:') && a.endsWith('Invalidation'))).toBe(true);
-    }
+  // The site is uploaded by tools/deploy, so the stack has no BucketDeployment helper with its wildcard statements.
+  it('has no CDK helper functions or wildcard resources at all', () => {
+    const helpers = Object.keys(json.Resources as Record<string, any>).filter(isCdkHelper);
+    expect(helpers).toEqual([]);
+    const all = Object.values(json.Resources as Record<string, any>)
+      .filter((r) => r.Type === 'AWS::IAM::Policy')
+      .flatMap((p) => p.Properties.PolicyDocument.Statement as any[]);
+    expect(all.filter((s) => JSON.stringify(s.Resource) === '"*"')).toEqual([]);
+  });
+
+  it('gives the voice function no permissions beyond its own logs', () => {
+    const voice = Object.entries(json.Resources as Record<string, any>).find(([, r]) => r.Type === 'AWS::Lambda::Function' && r.Properties.Runtime === 'python3.12')!;
+    const roleId = (voice[1].Properties.Role['Fn::GetAtt'] as string[])[0]!;
+    const policies = resources('AWS::IAM::Policy').filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId));
+    expect(policies).toEqual([]);
+    const role = json.Resources[roleId];
+    expect(JSON.stringify(role.Properties.ManagedPolicyArns)).toContain('AWSLambdaBasicExecutionRole');
   });
 
   const writers = (table: string) =>
@@ -205,7 +213,10 @@ describe('iam', () => {
   it('lets guests invoke only guest routes', () => {
     const invoke = statements().filter((s) => s.Action === 'execute-api:Invoke');
     expect(invoke).toHaveLength(1);
-    expect(JSON.stringify(invoke[0].Resource)).toContain('/guest/api/*');
+    const resourcesText = JSON.stringify(invoke[0].Resource);
+    expect(resourcesText).toContain('/guest/api/*');
+    expect(resourcesText).toContain('/guest/tts/*');
+    expect(resourcesText.replace(/\/guest\/(api|tts)\/\*/g, '')).not.toMatch(/\/api|\/tts/);
   });
 
   it('enables guest identities and keeps classic flow off', () => {
@@ -229,9 +240,95 @@ describe('logging and hosting', () => {
     });
   });
 
-  it('exports only public identifiers', () => {
+  it('exports only public identifiers, and every one the web build and deploy scripts read', () => {
     expect(Object.keys(json.Outputs).sort()).toEqual(
-      ['ApiUrl', 'DistributionId', 'IdentityPoolId', 'ProvidersSecretName', 'SiteBucket', 'SiteUrl', 'UserPoolClientId', 'UserPoolId'],
+      ['ApiHost', 'ApiUrl', 'DistributionId', 'IdentityPoolId', 'ProvidersSecretName', 'Region', 'SiteBucket', 'SiteUrl', 'UserPoolClientId', 'UserPoolId'],
     );
+  });
+});
+
+describe('runtimes (PR-2)', () => {
+  it('runs every Node function on Node.js 22', () => {
+    const node = resources('AWS::Lambda::Function').filter((f) => String(f.Properties.Runtime).startsWith('nodejs'));
+    expect(node).toHaveLength(4);
+    for (const f of node) expect(f.Properties.Runtime).toBe('nodejs22.x');
+  });
+
+  it('runs the voice on Python 3.12 for x86_64, because its wheels are built for manylinux x86_64', () => {
+    const [voice] = resources('AWS::Lambda::Function').filter((f) => f.Properties.Runtime === 'python3.12');
+    expect(voice.Properties.Architectures).toEqual(['x86_64']);
+    expect(voice.Properties.MemorySize).toBe(1536);
+    expect(voice.Properties.Timeout).toBeLessThanOrEqual(29);
+  });
+});
+
+describe('cloudfront (PR-1, PR-5)', () => {
+  const dist = () => resources('AWS::CloudFront::Distribution')[0].Properties.DistributionConfig;
+  const behaviors = () => [dist().DefaultCacheBehavior, ...(dist().CacheBehaviors as any[])];
+  const policyOf = (id: string) => json.Resources[id].Properties;
+  const refId = (v: any) => v.Ref as string;
+
+  it('is the only distribution, and sends API and voice paths to API Gateway on the same origin', () => {
+    expect(resources('AWS::CloudFront::Distribution')).toHaveLength(1);
+    const patterns = (dist().CacheBehaviors as any[]).map((b) => b.PathPattern).sort();
+    expect(patterns).toEqual(['/api/*', '/guest/api/*', '/guest/tts/*', '/health', '/tts/*']);
+    const apiOrigin = (dist().Origins as any[]).find((o) => o.CustomOriginConfig);
+    expect(JSON.stringify(apiOrigin.DomainName)).toContain('execute-api');
+    expect(apiOrigin.CustomOriginConfig.OriginProtocolPolicy).toBe('https-only');
+    for (const b of dist().CacheBehaviors as any[]) expect(b.TargetOriginId).toBe(apiOrigin.Id);
+  });
+
+  it('never caches API calls and never forwards the viewer Host header to API Gateway', () => {
+    const [disabled, allViewerExceptHost] = ['4135ea2d-6df8-44a3-9df3-4b5a84be39ad', 'b689b0a8-53d0-40ab-baf2-68738e2966ac'];
+    for (const b of dist().CacheBehaviors as any[]) {
+      expect(b.CachePolicyId).toBe(disabled);
+      expect(b.OriginRequestPolicyId).toBe(allViewerExceptHost);
+      expect(b.ViewerProtocolPolicy).toBe('https-only');
+    }
+    const byPath = Object.fromEntries((dist().CacheBehaviors as any[]).map((b) => [b.PathPattern, b]));
+    expect(byPath['/api/*'].AllowedMethods).toContain('POST');
+    expect(byPath['/api/*'].AllowedMethods).toContain('PUT');
+    expect(byPath['/health'].AllowedMethods).toEqual(['GET', 'HEAD']);
+  });
+
+  it('serves the site from the private bucket with a cache that holds untagged files for 60 s at most', () => {
+    const def = dist().DefaultCacheBehavior;
+    expect(def.ViewerProtocolPolicy).toBe('redirect-to-https');
+    const cache = policyOf(refId(def.CachePolicyId)).CachePolicyConfig;
+    expect(cache.DefaultTTL).toBe(60);
+    expect(cache.MaxTTL).toBe(365 * 24 * 3600);
+    expect(resources('AWS::CloudFront::OriginAccessControl')).toHaveLength(1);
+  });
+
+  it('sends the same security headers on every behavior', () => {
+    const ids = new Set(behaviors().map((b) => JSON.stringify(b.ResponseHeadersPolicyId)));
+    expect(ids.size).toBe(1);
+    const cfg = policyOf(refId(behaviors()[0].ResponseHeadersPolicyId)).ResponseHeadersPolicyConfig;
+    const sec = cfg.SecurityHeadersConfig;
+    expect(sec.StrictTransportSecurity.AccessControlMaxAgeSec).toBeGreaterThanOrEqual(31536000);
+    expect(sec.ContentTypeOptions.Override).toBe(true);
+    expect(sec.ReferrerPolicy.ReferrerPolicy).toBe('strict-origin-when-cross-origin');
+    expect(sec.FrameOptions.FrameOption).toBe('DENY');
+  });
+
+  it('limits the Content-Security-Policy to self, Cognito, Unsplash and Wikimedia, with no framing and no eval', () => {
+    const cfg = policyOf(refId(behaviors()[0].ResponseHeadersPolicyId)).ResponseHeadersPolicyConfig;
+    const csp = JSON.stringify(cfg.SecurityHeadersConfig.ContentSecurityPolicy.ContentSecurityPolicy);
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain('https://images.unsplash.com');
+    expect(csp).toContain('https://upload.wikimedia.org');
+    expect(csp).toContain('cognito-identity.');
+    expect(csp).toContain('cognito-idp.');
+    expect(csp).toContain("object-src 'none'");
+    // Every https host named in the policy, which is how a stray CDN or analytics host would show up.
+    const hosts = [...csp.matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1]);
+    expect(hosts.sort()).toEqual(['cognito-identity.', 'cognito-idp.', 'images.unsplash.com', 'upload.wikimedia.org']);
+    const script = csp.match(/script-src ([^;"]*)/)![1]!;
+    expect(script).not.toMatch(/'unsafe-inline'|'unsafe-eval'|https?:|\*/);
+  });
+
+  it('keeps the CSP out of the old BucketDeployment path: the site is uploaded by the deploy script', () => {
+    expect(resources('Custom::CDKBucketDeployment')).toHaveLength(0);
   });
 });

@@ -1,21 +1,21 @@
 import { join } from 'node:path';
-import { Duration, RemovalPolicy } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import { CfnStage, CorsHttpMethod, HttpApi, HttpMethod, HttpNoneAuthorizer, HttpRoute, HttpRouteKey } from 'aws-cdk-lib/aws-apigatewayv2';
 import { HttpIamAuthorizer, HttpJwtAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import { Table } from 'aws-cdk-lib/aws-dynamodb';
 import { Effect, PolicyStatement } from 'aws-cdk-lib/aws-iam';
-import { Architecture, Runtime } from 'aws-cdk-lib/aws-lambda';
+import { Architecture, type IFunction, Runtime } from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { ISecret } from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import { Auth } from './auth';
+import { Voice } from './voice';
 
 export const LOCAL_ORIGIN = 'http://localhost:5173';
-// Steering pins Node 20. AWS deprecated it on 2026-04-30 and blocks new functions from 2027-07-29,
-// so move this to NODEJS_22_X or NODEJS_24_X before then.
-export const LAMBDA_RUNTIME = Runtime.NODEJS_20_X;
+// PR-2: Node 20 is deprecated by AWS, so the functions run Node 22. The esbuild target below must match.
+export const LAMBDA_RUNTIME = Runtime.NODEJS_22_X;
 
 interface ApiProps {
   repoRoot: string;
@@ -24,11 +24,11 @@ interface ApiProps {
   rateLimit: Table;
   mediaCache: Table;
   providersSecret: ISecret;
-  // CORS allows exactly the CloudFront site and the local Vite dev server.
-  siteOrigin: string;
+  // Used only to find the voice package. Tests point it at a fixture.
+  voiceBuildDir?: string;
 }
 
-type Group = 'ai' | 'sessions' | 'media' | 'health';
+type Group = 'ai' | 'sessions' | 'media' | 'health' | 'voice';
 
 interface RouteDef {
   method: HttpMethod;
@@ -52,10 +52,17 @@ const ROUTES: RouteDef[] = [
   { method: HttpMethod.GET, path: '/api/media', group: 'media', user: { rate: 10, burst: 20 }, guest: { rate: 3, burst: 6 } },
   { method: HttpMethod.GET, path: '/api/sessions/{id}', group: 'sessions', user: { rate: 10, burst: 20 }, guest: { rate: 3, burst: 6 } },
   { method: HttpMethod.PUT, path: '/api/sessions/{id}', group: 'sessions', user: { rate: 10, burst: 20 }, guest: { rate: 3, burst: 6 } },
+  // The Piper voice (Python). Same auth as every other route, so the web app signs these requests like the rest.
+  // The throttle is per route and shared by all callers, so it caps the cost of the 1.5 GB function.
+  { method: HttpMethod.GET, path: '/tts/health', group: 'voice', user: { rate: 10, burst: 20 }, guest: { rate: 5, burst: 10 } },
+  { method: HttpMethod.GET, path: '/tts/voices', group: 'voice', user: { rate: 5, burst: 10 }, guest: { rate: 2, burst: 4 } },
+  { method: HttpMethod.POST, path: '/tts/synthesize', group: 'voice', user: { rate: 10, burst: 20 }, guest: { rate: 5, burst: 10 } },
 ];
 
 export class Api extends Construct {
   readonly httpApi: HttpApi;
+  readonly voice: Voice;
+  readonly host: string;
 
   constructor(scope: Construct, id: string, props: ApiProps) {
     super(scope, id);
@@ -63,7 +70,7 @@ export class Api extends Construct {
     const entry = (name: string) => join(props.repoRoot, 'backend/src/entry', `${name}.ts`);
     const common = { env: { NODE_ENV: 'production' } };
 
-    const fn = (name: Group, opts: { memory: number; timeout: Duration; env?: Record<string, string> }) => {
+    const fn = (name: Exclude<Group, 'voice'>, opts: { memory: number; timeout: Duration; env?: Record<string, string> }) => {
       const logGroup = new LogGroup(this, `${name}Logs`, { retention: RetentionDays.TWO_WEEKS, removalPolicy: RemovalPolicy.DESTROY });
       return new NodejsFunction(this, `${name}Fn`, {
         entry: entry(name),
@@ -76,7 +83,7 @@ export class Api extends Construct {
         timeout: opts.timeout,
         logGroup,
         environment: { ...common.env, ...opts.env },
-        bundling: { minify: true, target: 'node20', sourceMap: false },
+        bundling: { minify: true, target: 'node22', sourceMap: false },
       });
     };
 
@@ -86,6 +93,7 @@ export class Api extends Construct {
     const sessions = fn('sessions', { memory: 256, timeout: Duration.seconds(10), env: { SESSIONS_TABLE: props.sessions.tableName, RATELIMIT_TABLE: props.rateLimit.tableName } });
     const media = fn('media', { memory: 256, timeout: Duration.seconds(10), env: { RATELIMIT_TABLE: props.rateLimit.tableName, ...mediaEnv } });
     const health = fn('health', { memory: 128, timeout: Duration.seconds(3) });
+    this.voice = new Voice(this, 'Voice', { repoRoot: props.repoRoot, buildDir: props.voiceBuildDir });
 
     // One role per function, scoped to the named table or secret and to the calls it makes.
     const allow = (f: NodejsFunction, actions: string[], resources: string[]) =>
@@ -105,8 +113,10 @@ export class Api extends Construct {
     this.httpApi = new HttpApi(this, 'Http', {
       apiName: 'explaingpt',
       description: 'explainGPT backend',
+      // In production the browser reaches the API through CloudFront on the site's own origin, so CORS is not involved.
+      // It stays open for the Vite dev server, which can point at a deployed API.
       corsPreflight: {
-        allowOrigins: [props.siteOrigin, LOCAL_ORIGIN],
+        allowOrigins: [LOCAL_ORIGIN],
         allowMethods: [CorsHttpMethod.GET, CorsHttpMethod.POST, CorsHttpMethod.PUT, CorsHttpMethod.OPTIONS],
         // The SigV4 headers are what guest (IAM) requests carry.
         allowHeaders: ['content-type', 'authorization', 'x-amz-date', 'x-amz-security-token', 'x-amz-content-sha256'],
@@ -120,7 +130,7 @@ export class Api extends Construct {
     });
     const iam = new HttpIamAuthorizer();
 
-    const handlers: Record<Group, NodejsFunction> = { ai, sessions, media, health };
+    const handlers: Record<Group, IFunction> = { ai, sessions, media, health, voice: this.voice.fn };
     // CloudFormation takes RouteSettings as raw JSON, so CDK does not fix the casing. PascalCase is required.
     const routeSettings: Record<string, { ThrottlingRateLimit: number; ThrottlingBurstLimit: number }> = {};
 
@@ -148,7 +158,13 @@ export class Api extends Construct {
       authorizer: new HttpNoneAuthorizer(),
     });
 
-    props.auth.allowGuestInvoke(this.httpApi.arnForExecuteApi('*', '/guest/api/*', '*'));
+    props.auth.allowGuestInvoke([
+      this.httpApi.arnForExecuteApi('*', '/guest/api/*', '*'),
+      this.httpApi.arnForExecuteApi('*', '/guest/tts/*', '*'),
+    ]);
+
+    // Host that API Gateway sees. CloudFront sends it as Host, and guest requests are signed for it (see docs/deploy.md).
+    this.host = `${this.httpApi.apiId}.execute-api.${Stack.of(this).region}.${Stack.of(this).urlSuffix}`;
 
     const accessLogs = new LogGroup(this, 'AccessLogs', { retention: RetentionDays.TWO_WEEKS, removalPolicy: RemovalPolicy.DESTROY });
     const stage = this.httpApi.defaultStage!.node.defaultChild as CfnStage;
