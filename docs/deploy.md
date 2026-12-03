@@ -1,8 +1,23 @@
 # Deploying to AWS
 
-One stack (`ExplainGptStack`, us-east-1) with one CloudFront distribution in front of everything. Nothing in this repo deploys by itself: you run the commands below with your own credentials. Spec: `.kiro/specs/production-release/`.
+One stack (`ExplainGptStack`, us-east-1). Nothing in this repo deploys by itself: you run the commands below with your own credentials. Spec: `.kiro/specs/production-release/`.
 
-## What gets created
+## Hosting modes
+
+The stack has two ways to serve the web app. The API, auth, tables, secret and voice are the same in both.
+
+| | CloudFront (default) | Amplify Hosting |
+| --- | --- | --- |
+| Command | `npm run deploy` | `npm run deploy -- --hosting amplify --amplify-app <app id>` |
+| Site served by | CloudFront and a private S3 bucket, created by the stack | an Amplify app that already exists, `<branch>.<app id>.amplifyapp.com` |
+| Browser calls the API at | the site's own origin (CloudFront routes `/api/*` and the others to API Gateway) | the API Gateway URL, across origins |
+| CORS on API Gateway | `http://localhost:5173` only | the site origin and `http://localhost:5173` |
+| Per-IP rate limit | viewer address from a CloudFront Function, trusted through a secret origin header | API Gateway's own `sourceIp`, which is the caller |
+| Security and cache headers | CloudFront response headers policy and cache policy | the Amplify app's custom headers, set by the deploy |
+
+**CloudFront needs account verification.** A new AWS account has to be verified before it can create CloudFront resources. Until then `cdk deploy` fails with `Your account must be verified before you can add new CloudFront resources`. That is fixed by AWS Support (open a case, it can take days) and nothing in this repo can speed it up. Use the Amplify mode in the meantime. The CloudFront mode stays the default and is what you switch back to once the account is verified (see "Switching modes").
+
+## What gets created (CloudFront mode)
 
 ```
 browser ──https──> CloudFront ─┬─ /*                                 -> S3 (private bucket, origin access control)
@@ -13,6 +28,67 @@ browser ──https──> CloudFront ─┬─ /*                              
 
 Plus Cognito (user pool and identity pool for guests), three DynamoDB tables, the empty `explaingpt/providers` secret and 14 day log groups. The browser only ever talks to the CloudFront domain, so there is no CORS in production. API Gateway still allows `http://localhost:5173` so a local dev server can call a deployed API.
 
+## Amplify Hosting mode
+
+Use this when CloudFront is not available to the account yet. You create the Amplify app once (a manual deployment app, with no Git repository, in us-east-1). The deploy publishes to it. This account's app is `explaingpt`, id `d2xkym054aq3dw`, default domain `d2xkym054aq3dw.amplifyapp.com`.
+
+```
+browser ──https──> Amplify Hosting (main.d2xkym054aq3dw.amplifyapp.com)      static files only
+   │
+   └──https, cross origin──> API Gateway HTTP API -> Lambdas                  /api/* /guest/api/* /tts/* /guest/tts/* /health
+```
+
+```
+AWS_PROFILE=<profile> npm run deploy -- --hosting amplify --amplify-app d2xkym054aq3dw --approve
+AWS_PROFILE=<profile> npm run deploy:secrets
+npm run smoke -- https://main.d2xkym054aq3dw.amplifyapp.com
+```
+
+`--approve` is the same as in the CloudFront mode: read `npm exec -w infra -- cdk diff -c hosting=amplify -c siteOrigin=https://main.d2xkym054aq3dw.amplifyapp.com` first, because it lets CDK widen IAM without asking. Other flags: `--branch <name>` (default `main`), `--site-origin <https origin>` (default `https://<branch>.<app id>.amplifyapp.com`, only needed with a custom domain), `--dry-run`, `--skip-tests`, `--reuse-voice`.
+
+Steps, in order. Each stops the deploy on failure.
+
+1. `aws amplify get-app` checks that the app exists, has no Git repository (manual deployments need that) and has the default domain `<app id>.amplifyapp.com`. It runs first, so a wrong profile or app id shows up before the slow steps.
+2. Backend typecheck and tests, then the voice package, as in the CloudFront mode.
+3. `cdk synth` and `cdk deploy` with `-c hosting=amplify -c siteOrigin=<origin>`. The stack has no distribution, no site bucket and no origin secret. API Gateway answers CORS for exactly the site origin and `http://localhost:5173`, and exposes `x-word-times`, `x-audio-ms`, `x-preset` and `retry-after` so the browser can read the voice timing. Stack outputs: `ApiUrl`, `ApiHost`, `SiteUrl` (the site origin), `HostingMode` and the Cognito and secret names.
+4. `web/.env.production` is written from the outputs: `VITE_API_URL` is `ApiUrl`, and there is no `VITE_API_SIGN_HOST`, because guests sign for the host in the URL they call. The deploy refuses to continue if the outputs file is from a CloudFront deploy, or if the stack allows a different origin than the one being published.
+5. `npm run build -w web`.
+6. `aws amplify update-app` sets the custom headers and the rewrite rule (below).
+7. `aws amplify list-branches`, and `create-branch` for the branch if it is missing (stage `PRODUCTION`).
+8. `web/dist` is zipped to `infra/cdk.out/explaingpt-web.zip` (a small writer in `tools/deploy/zip.mjs`, no `zip` binary needed, `index.html` at the root of the zip).
+9. `aws amplify create-deployment` returns a job id and a one-time upload URL. The zip is sent to that URL with a `PUT`, then `aws amplify start-deployment` starts the job.
+10. `aws amplify get-job` is polled every 5 s, up to 10 minutes, until the status is `SUCCEED`. `FAILED` or `CANCELLED` stops the deploy with an error.
+
+The upload URL is a bearer credential. It is kept in memory and never printed, and errors from the upload never include it.
+
+### Headers
+
+Amplify has no response headers policy, so the deploy writes the app's `customHeaders` (YAML) from `tools/deploy/amplify.mjs`:
+
+- `**/*`: the same Content-Security-Policy as CloudFront, except that `connect-src` also lists the API Gateway origin (the browser calls it directly, so `'self'` is not enough), HSTS (one year), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` (CSP `frame-ancestors 'none'` is there too) and the `Permissions-Policy` that leaves the microphone. A test compares the CSP with `infra/lib/csp.ts`.
+- `Cache-Control`: `/index.html` `max-age=60`, `/assets/**` a year and immutable, `/anim/**`, `/env/**` and `/models/**` a day. The patterns do not overlap, because Amplify does not say which rule wins for the same header. A test keeps the directory list equal to `web/public`.
+
+`update-app` replaces the app's custom headers and rewrite rules, so anything set by hand in the console for this app is overwritten.
+
+I could not try these patterns against a real Amplify app from here. If the smoke `headers` check reports a wrong `Cache-Control` or a missing header, the pattern syntax is the first suspect: Amplify's documentation shows `**/*` and path patterns like `/path/*`, and the leading slash and `**` forms used here follow that, but are unconfirmed.
+
+### Single page rewrite
+
+One rewrite rule sends every path without a file extension, or with an extension that is not on the list, to `/index.html` with status 200 (the form from the Amplify docs). The list is the extensions of the files in `web/dist` plus a base list (`BASE_EXTENSIONS`: css, js, json, glb, hdr, woff2, wasm, images, audio and so on). It has to cover every file type the app loads, because a type that is missing would come back as HTML with status 200. The deploy builds the list from the real build, and a test checks `web/public` and `web/dist` against it.
+
+### Cross origin
+
+The web app needed no code change for this, only configuration. `createAuthedFetch` puts every request, the voice at `/tts` included, on `VITE_API_URL`, so the voice engine calls `<ApiUrl>/guest/tts/...` and `<ApiUrl>/tts/...`. Guest requests are signed for the API host. `web/src/ai/cross-origin.test.ts` pins that. The health check in the settings uses `cache: 'no-store'`, which does not trigger a preflight in Chrome (checked in headless Chrome).
+
+Two limits of the direct route:
+
+- Per-IP limiting uses API Gateway's `sourceIp`, which is the real caller here. The backend only reads `x-viewer-ip` when the request also carries the origin secret, and this mode has none (no env var, no header), so a client cannot spoof its address by sending that header.
+- API Gateway matches CORS origins exactly. If the site is later served from a custom domain, deploy again with `--site-origin https://that.domain` (and set the domain on the app).
+
+### Smoke test
+
+`npm run smoke -- https://main.d2xkym054aq3dw.amplifyapp.com` reads `web/.env.production`. When `VITE_API_URL` there is an API Gateway URL, the API checks (`health`, `outline`, `beat`, `media`, `voice`) go to it, and the site URL is used for `headers` and the headless `page` check. Two things are added for this layout: `headers` also requires the API origin in the CSP `connect-src`, and a `cors` check sends preflights and a plain request with `Origin: <site>` and fails unless the site origin is allowed with the SigV4 headers and POST, the voice timing headers are exposed, and a foreign origin is not allowed. `--api <url>` sets the API origin by hand.
+
 ## Before the first deploy
 
 - AWS CLI v2 and a profile that can create IAM roles, Lambda, API Gateway, CloudFront, S3, Cognito, DynamoDB and Secrets Manager (an admin profile is the simple way).
@@ -22,7 +98,7 @@ Plus Cognito (user pool and identity pool for guests), three DynamoDB tables, th
 - CDK bootstrap, once per account and region: `AWS_PROFILE=<profile> npx cdk bootstrap aws://<account-id>/us-east-1` (run it in `infra/`).
 - Chrome for the smoke test comes with puppeteer. On a headless server it needs the usual shared libraries.
 
-## Deploy
+## Deploy (CloudFront mode)
 
 ```
 AWS_PROFILE=<profile> npm run deploy
@@ -38,13 +114,13 @@ npm run smoke -- https://<SiteUrl from the deploy output>
 4. `web`: writes `web/.env.production` from the outputs, then `npm run build -w web`.
 5. Uploads `web/dist` to the bucket and invalidates `/*`.
 
-`npm run deploy -- --dry-run` prints every command and runs none. Without a terminal (CI, a remote shell) CDK cannot ask about IAM changes; read `npm exec -w infra -- cdk diff` first, then use `npm run deploy -- --approve`. The region is fixed to us-east-1 and `AWS_PROFILE` is required.
+`npm run deploy -- --dry-run` prints every command and runs none (add the hosting flags to see the Amplify ones). Without a terminal (CI, a remote shell) CDK cannot ask about IAM changes; read `npm exec -w infra -- cdk diff` first, then use `npm run deploy -- --approve`. The region is fixed to us-east-1 and `AWS_PROFILE` is required.
 
 `deploy:secrets` reads `.env.local` and writes the provider keys and `UNSPLASH_ACCESS_KEYS` into the `explaingpt/providers` secret. The JSON goes to `aws secretsmanager put-secret-value` on stdin (`file:///dev/stdin`), so it is not in the process list, a file or the output. It prints key names and counts only. It replaces the whole secret, so `.env.local` is the source of truth, and `ELEVENLABS_API_KEY` is not copied. Lambdas read the secret once per cold start, so warm ones keep the old values until they are recycled (a deploy that changes the functions does it, or just wait). `--dry-run` shows what it would write, by name. The names are checked against `backend/src/lib/env.ts` by a test.
 
 `npm run smoke -- <url>` runs the app's own auth and API client against the site: `/health`, response headers (CSP, HSTS, cache control), outline, beat, media, the voice, and a headless page load that must show the stage with zero console errors. The voice check only warns, because the app speaks with the browser voice when the cloud voice is down. `--no-browser` skips the page load. It needs `web/.env.production` (written by the deploy) for the Cognito ids.
 
-## Cache rules and headers
+## Cache rules and headers (CloudFront mode)
 
 | Path | Cache-Control | Why |
 | --- | --- | --- |
@@ -123,6 +199,14 @@ API Gateway's `sourceIp` is the CloudFront edge server, so the per-IP budget nee
 
 Not verified against a real distribution from here. Check after the first deploy: `npm run smoke` must still pass `outline` (that proves `Authorization` and the SigV4 headers still arrive), and the CloudWatch lines of the `ai` function should not show `origin_verify_mismatch`. To see the address in use, call `/api/lesson/outline` from two networks and look at the `RateLimit` table keys (`lesson#ip#...`): they should be the two client addresses, not a CloudFront one. If the header does not reach the API, nothing breaks: the backend falls back to the edge IP.
 
+## Switching modes
+
+The mode is a property of the stack, so switching it changes resources, and `cdk diff` shows how.
+
+- **Amplify, then CloudFront once the account is verified.** Deploy without the hosting flags (`npm run deploy`). The stack gains the distribution, the bucket and the origin secret, and the Lambdas get `ORIGIN_VERIFY_SECRET`. CORS goes back to localhost only. Nothing else changes, and users' sessions stay in the tables. The Amplify app keeps serving until you delete it or point your own domain elsewhere.
+- **CloudFront to Amplify.** Deploy with the Amplify flags. CloudFormation deletes the distribution and the CloudFront function and policies. The site bucket has a `RETAIN` policy, so it stays behind with its files. Delete it by hand if you want it gone.
+- `cdk deploy` of a stack whose first creation failed (`ROLLBACK_COMPLETE`) deletes it and creates it again. Resources with a retain policy are kept by the rollback, and the providers secret has a fixed name, so the retry can stop with a message that `explaingpt/providers` already exists. Remove the leftover once, and only if you have not stored keys in it: `aws secretsmanager delete-secret --secret-id explaingpt/providers --force-delete-without-recovery`. A leftover user pool and sessions table are harmless, they have generated names and the new stack makes its own. Delete them in the console if you want them gone.
+
 ## Known limits
 
 - **Route throttles are global.** API Gateway route throttling is shared by all callers, so it is a cost cap, not a fairness limit.
@@ -131,13 +215,20 @@ Not verified against a real distribution from here. Check after the first deploy
 
 ## Troubleshooting
 
+- `Your account must be verified before you can add new CloudFront resources`: the account needs verification by AWS Support (days). Deploy with `--hosting amplify` meanwhile.
+- Amplify mode, `get-app` fails: wrong `AWS_PROFILE`, a region other than us-east-1, or an app id that is not in the account. `NotFoundException` means the id is wrong.
+- Amplify mode, `the Amplify app ... is connected to a Git repository`: `create-deployment` only works on apps made for manual deployments. Create one in the console (Deploy without Git) and use its id.
+- Amplify mode, the browser shows CORS errors but `smoke` `cors` passes: the page was built against another API URL. Look at `web/.env.production` and rebuild with `npm run deploy -- --hosting amplify --amplify-app <id> --reuse-voice --skip-tests`.
+- Amplify mode, `smoke` `cors` fails with `site origin`: the stack allows another origin than the site's. The deploy checks this against `SiteUrl`, so it usually means the site is served from a custom domain. Pass `--site-origin`.
+- Amplify mode, files load as HTML (a model or the HDRI fails to parse): the rewrite rule's extension list lacks the file type. Add it to `BASE_EXTENSIONS` in `tools/deploy/amplify.mjs` and deploy again.
+
 - `outline` fails with 401 or 403 and `health` passes: the guest signature does not match. Check that `web/.env.production` has `VITE_API_SIGN_HOST` equal to the stack output `ApiHost`, and that CloudFront forwards `Authorization` and the `x-amz-*` headers (`AllViewerExceptHostHeader` does). Calling the API URL directly with the same signing (no `VITE_API_SIGN_HOST`) tells you whether CloudFront is the cause.
 - `outline` works but returns template lessons (`rules`): run `npm run deploy:secrets`, then wait for cold starts or deploy again.
 - Console error naming `Content-Security-Policy`: the page asked for a host that is not in the policy above. Add it in `infra/lib/web.ts` and `infra/test/stack.test.ts`, which pins the host list.
 - Voice warns with 503 `voice package not built`: the stack was deployed from a synth without `voice/build/lambda`. Run `npm run deploy` (it builds first).
 - Voice warns with a timeout: a cold start on a busy minute. Run the smoke test again; if it repeats, raise the memory.
-- A bucket upload that went wrong: run `npm run deploy -- --reuse-voice --skip-tests` again, it is idempotent.
+- A bucket upload that went wrong: run `npm run deploy -- --reuse-voice --skip-tests` again, it is idempotent. An Amplify job that failed can be run again the same way.
 
 ## Local dry runs that were done
 
-No AWS call was made while writing this. Checked locally: `npm run synth -w infra` with and without the voice package, the infra tests, the voice build and its self test, the Lambda handler with test events (`voice/tests/test_lambda.py`), the web production build against fake stack outputs, the production build under the exact CSP in headless Chrome, `npm run deploy -- --dry-run`, `deploy:secrets --dry-run --from <file>`, and `npm run smoke` against a local stand-in that serves the build with the CloudFront headers and forwards to the dev backend and the voice handler.
+No AWS call was made while writing this. Checked locally: `npm run synth -w infra` with and without the voice package, the infra tests, the voice build and its self test, the Lambda handler with test events (`voice/tests/test_lambda.py`), the web production build against fake stack outputs, the production build under the exact CSP in headless Chrome, `npm run deploy -- --dry-run` (both modes), `deploy:secrets --dry-run --from <file>`, and `npm run smoke` against a local stand-in that serves the build with the CloudFront headers and forwards to the dev backend and the voice handler. For the Amplify mode: stack tests for both modes, `cdk synth` with and without the context, the deploy and smoke helpers under test with a fake `aws`, a real zip checked with `unzip -t`, a smoke run against a local site and API on two ports (health, headers and cors passed there), and headless Chrome checking that the health fetch needs no preflight. Not checked: anything against a real Amplify app or API Gateway CORS.

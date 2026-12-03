@@ -51,7 +51,7 @@ Specs, steering, hooks and agents are checked in. Read [KIRO_WORKFLOW.md](KIRO_W
 
 ## Deploying
 
-`AWS_PROFILE=<profile> npm run deploy` builds, deploys the stack, builds the web app against the stack outputs and uploads it. `npm run deploy:secrets` stores the provider keys and `npm run smoke -- <url>` checks the site. Steps, what each one does and the known limits are in [docs/deploy.md](docs/deploy.md).
+`AWS_PROFILE=<profile> npm run deploy` builds, deploys the stack, builds the web app against the stack outputs and uploads it. `npm run deploy:secrets` stores the provider keys and `npm run smoke -- <url>` checks the site. If CloudFront is not available to the account yet, `npm run deploy -- --hosting amplify --amplify-app <app id>` publishes to an existing Amplify Hosting app instead. Steps, what each one does and the known limits are in [docs/deploy.md](docs/deploy.md).
 
 ## License
 
