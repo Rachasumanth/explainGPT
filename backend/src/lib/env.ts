@@ -1,4 +1,5 @@
 import { GetSecretValueCommand, SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
+import { logEvent } from './http';
 
 // Only these names may come from the secret, so a bad secret cannot override unrelated config.
 const SECRET_KEYS = new Set([
@@ -20,24 +21,54 @@ export function parseSecretJson(raw: string): Env {
   return out;
 }
 
-let cached: Promise<Env> | undefined;
+// A container can live for hours. Reading the secret once at cold start meant keys written by `deploy:secrets`, or
+// a first read that happened before they were there, never reached a warm container.
+export const SECRET_REFRESH_MS = 5 * 60_000;
+// After a failed refresh the last good copy keeps serving and the next try comes sooner.
+const SECRET_RETRY_MS = 30_000;
 
-// Read once per container at cold start. A failed read is not cached so the next request retries.
-export function loadProviderEnv(base: Env = process.env, client?: Pick<SecretsManagerClient, 'send'>): Promise<Env> {
+interface Loaded {
+  env: Env;
+  fingerprint: string;
+  at: number;
+}
+
+let loaded: Loaded | undefined;
+let inflight: Promise<Env> | undefined;
+
+// Returns the same object while the content is unchanged, so callers can tell "new keys" from "same keys" by identity.
+export function loadProviderEnv(base: Env = process.env, client?: Pick<SecretsManagerClient, 'send'>, now: () => number = Date.now): Promise<Env> {
   const secretId = base.PROVIDERS_SECRET_ID;
   if (!secretId) return Promise.resolve(base);
-  cached ??= (async () => {
+  if (loaded && now() - loaded.at < SECRET_REFRESH_MS) return Promise.resolve(loaded.env);
+
+  inflight ??= (async () => {
     const sm = client ?? new SecretsManagerClient({});
     const res = await sm.send(new GetSecretValueCommand({ SecretId: secretId }));
     return { ...base, ...parseSecretJson(res.SecretString ?? '{}') };
-  })().catch((err) => {
-    cached = undefined;
-    // The SDK error message names the secret, which is fine, but never the value.
-    throw new Error(`could not read provider secret: ${(err as Error).name}`);
-  });
-  return cached;
+  })()
+    .then(
+      (env) => {
+        const fingerprint = JSON.stringify(Object.entries(env).sort(([a], [b]) => (a < b ? -1 : 1)));
+        loaded = loaded?.fingerprint === fingerprint ? { ...loaded, at: now() } : { env, fingerprint, at: now() };
+        return loaded.env;
+      },
+      (err: unknown) => {
+        // The SDK error message names the secret, which is fine, but never the value.
+        const name = err instanceof Error ? err.name : 'error';
+        if (!loaded) throw new Error(`could not read provider secret: ${name}`);
+        logEvent('secret_refresh_failed', { name });
+        loaded = { ...loaded, at: now() - SECRET_REFRESH_MS + SECRET_RETRY_MS };
+        return loaded.env;
+      },
+    )
+    .finally(() => {
+      inflight = undefined;
+    });
+  return inflight;
 }
 
 export function resetEnvCache(): void {
-  cached = undefined;
+  loaded = undefined;
+  inflight = undefined;
 }

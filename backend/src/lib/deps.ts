@@ -22,7 +22,7 @@ export interface Deps {
 // local development leaves them out and gets in-memory stand-ins.
 export function createDeps(env: Env = process.env, overrides: Partial<Deps> = {}): Deps {
   const dev = env.NODE_ENV === 'development';
-  let cascade: Promise<Cascade> | undefined;
+  let built: { env: Env; cascade: Cascade } | undefined;
 
   // Each Lambda only gets the tables it uses (the ai function has no SESSIONS_TABLE, sessions has no secret), so a
   // table is resolved on first use. Resolving all of them up front made every ai and media request fail with 500.
@@ -56,12 +56,12 @@ export function createDeps(env: Env = process.env, overrides: Partial<Deps> = {}
     now,
     cascade:
       overrides.cascade ??
-      (() => {
-        cascade ??= loadProviderEnv(env).then((full) => createCascade({ env: full, fetch: overrides.fetch })).catch((err) => {
-          cascade = undefined;
-          throw err;
-        });
-        return cascade;
+      (async () => {
+        const full = await loadProviderEnv(env);
+        // loadProviderEnv hands back the same object until the secret changes, so a warm container keeps its
+        // cooldown state while the keys are the same and starts clean when they are not.
+        if (built?.env !== full) built = { env: full, cascade: createCascade({ env: full, fetch: overrides.fetch }) };
+        return built.cascade;
       }),
   };
 }
