@@ -19,4 +19,10 @@ describe('correctTopic', () => {
       expect(correctTopic(t, () => ['rocket'])).toEqual({ topic: t, changed: false });
     }
   });
+
+  it('leaves the plural or the singular of a known word alone', () => {
+    for (const [t, known] of [['how rockets work', 'rocket'], ['volcanoes', 'volcano'], ['batteries', 'battery'], ['magnet', 'magnets'], ['magnets', 'magnet']] as const) {
+      expect(correctTopic(t, () => [known])).toEqual({ topic: t, changed: false });
+    }
+  });
 });

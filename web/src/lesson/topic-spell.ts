@@ -17,6 +17,15 @@ export type WordSource = (word: string) => readonly string[];
 
 const wordsOf = (text: string): string[] => text.toLowerCase().match(/[a-z]+/g) ?? [];
 
+/** The word with its plural or its singular, so "rockets" is known when "rocket" is and the other way round. */
+function inflections(w: string): string[] {
+  const out = [`${w}s`, `${w}es`];
+  if (w.endsWith('ies')) out.push(`${w.slice(0, -3)}y`);
+  if (w.endsWith('es')) out.push(w.slice(0, -2));
+  if (w.endsWith('s')) out.push(w.slice(0, -1));
+  return out;
+}
+
 const TEMPLATE_WORDS = new Set(TEMPLATE_TOPICS.flatMap((t) => [t.title, ...t.keywords].flatMap(wordsOf)).filter((w) => w.length >= 4));
 
 // Edit distance, or max + 1 when it is larger.
@@ -39,6 +48,8 @@ export function correctTopic(topic: string, more: WordSource = () => []): TopicF
     const w = word.toLowerCase();
     const extra = more(w).flatMap(wordsOf);
     if (TEMPLATE_WORDS.has(w) || extra.includes(w)) return word;
+    // A plural or singular of a known word is spelled right. Turning "rockets" into "rocket" would change what was asked.
+    if (inflections(w).some((f) => TEMPLATE_WORDS.has(f) || extra.includes(f))) return word;
     const max = w.length >= 9 ? 2 : 1;
     let bestD = max + 1;
     let best: string[] = [];
