@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
+import { LineSchema, OutlineBeatSchema } from './direction';
 import {
   CAMERA_SHOTS, CHAT_MAX_WORDS, CHAT_QUERY_MAX, ChatReplySchema, ChatRequestSchema, EMOTIONS, LIGHTING_MOODS,
   DOUBT_MAX_WORDS, DoubtAnswerSchema, DoubtRequestSchema, LESSON_MAX_BEATS, LESSON_MIN_BEATS, LessonRequestSchema,
@@ -191,5 +192,44 @@ describe('chat schema', () => {
     const out = ChatReplySchema.parse(JSON.parse('{"text":"hi there","action":{"__proto__":{"polluted":true},"constructor":{"x":1},"bodyQuery":"wave"}}'));
     expect(out.action).toEqual({ bodyQuery: 'wave' });
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+});
+
+describe('values that are missing stay missing', () => {
+  const junk = fc.oneof(fc.constant(''), fc.constant(' '), fc.constant(null), fc.constant(false), fc.constant(true), fc.constant([]), fc.constant({}), fc.constant('abc'));
+
+  it('chart values that are not numbers drop the point instead of becoming 0', () => {
+    fc.assert(fc.property(junk, (value) => {
+      expect(SlideSchema.parse({ title: 't', chartData: [{ label: 'a', value }] }).chartData).toEqual([]);
+    }));
+  });
+
+  it('chart values given as numbers or numeric strings are kept', () => {
+    fc.assert(fc.property(fc.double({ noNaN: true, noDefaultInfinity: true }).map((x) => (x === 0 ? 0 : x)), (n) => {
+      expect(SlideSchema.parse({ title: 't', chartData: [{ label: 'a', value: n }, { label: 'b', value: ` ${n} ` }] }).chartData.map((p) => p.value)).toEqual([n, n]);
+    }));
+  });
+
+  it('an empty level is the same as no level', () => {
+    expect(LessonRequestSchema.parse({ topic: 'x', level: '  ' }).level).toBeUndefined();
+    expect(LessonRequestSchema.parse({ topic: 'x', level: 'grade 4' }).level).toBe('grade 4');
+  });
+});
+
+describe('lists over their limit keep their first items', () => {
+  it('an outline beat with any number of key points keeps the first five usable ones', () => {
+    fc.assert(fc.property(fc.array(fc.string({ minLength: 1, maxLength: 20 }).filter((s) => s.trim() !== '' && !/[<>]/.test(s)), { maxLength: 12 }), (points) => {
+      const beat = OutlineBeatSchema.parse({ title: 't', keyPoints: points });
+      expect(beat.keyPoints).toEqual(points.slice(0, 5).map((p) => p.replace(/\s+/g, ' ').trim()));
+    }));
+  });
+
+  it('one bad key point does not remove the others', () => {
+    expect(OutlineBeatSchema.parse({ title: 't', keyPoints: ['a', 7, null, 'b', '   '] }).keyPoints).toEqual(['a', 'b']);
+  });
+
+  it('a line with four equipment cues keeps the first three', () => {
+    const cues = ['a', 'b', 'c', 'd'].map((action) => ({ action }));
+    expect(LineSchema.parse({ text: 'hello there', equipment: cues }).equipment.map((c) => c.action)).toEqual(['a', 'b', 'c']);
   });
 });

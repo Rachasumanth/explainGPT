@@ -3,7 +3,7 @@
 // Everything a model names (shot, lighting, object, action, part, clip query) is checked against a fixed
 // premade library here or in the validator, so a bad answer degrades to a default instead of breaking a beat.
 import { z } from 'zod';
-import { EMOTIONS, GESTURES, ZONES, SlideSchema, safeSlice, stripHtml } from './schema';
+import { EMOTIONS, GESTURES, ZONES, SlideSchema, lenientArray, safeSlice, stripHtml } from './schema';
 
 export const SHOTS = [
   'wide', 'overview', 'two_shot', 'front', 'hero_angle', 'teacher_close', 'face_closeup',
@@ -29,7 +29,8 @@ const opt = <T extends z.ZodType>(s: T) => z.preprocess((v) => (v === null ? und
 export const OutlineBeatSchema = z.object({
   title: clean(80).pipe(z.string().min(1)),
   goal: clean(200).default(''),
-  keyPoints: z.array(clean(120)).max(5).catch([]),
+  // Over the limit or one bad item must not wipe the list: keep the first five usable points.
+  keyPoints: lenientArray(clean(120).pipe(z.string().min(1)), 5),
   visual: pick(VISUAL_KINDS, 'none'),
   /** Plain words for the object finder. The finder decides if anything in the catalog really is that. */
   objectQuery: opt(clean(60)),
@@ -70,7 +71,7 @@ export const LineSchema = z.object({
   shot: opt(pick(SHOTS, 'front')),
   look: opt(z.enum(['student', 'board', 'equipment'])),
   zone: opt(pick(ZONES, 'home')),
-  equipment: z.array(EquipmentCueSchema).max(3).catch([]),
+  equipment: lenientArray(EquipmentCueSchema, 3),
   /** Index of a board bullet to highlight while this line plays. */
   highlight: opt(z.number().int().min(0).max(20)),
 });

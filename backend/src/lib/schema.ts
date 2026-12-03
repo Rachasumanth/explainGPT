@@ -99,6 +99,13 @@ function stripMarkdown(input: string): string {
 
 const nullToUndefined = (v: unknown) => (v === null ? undefined : v);
 
+// z.coerce.number() turns "", null, [], false and " " into 0, which then looks like a real value. A model that
+// sends no number gets no number: only a number, or a string that is one, comes through.
+const looseNumber = z.preprocess(
+  (v) => (typeof v === 'string' && v.trim() !== '' ? Number(v) : v),
+  z.number().finite(),
+);
+
 function text(max: number) {
   return z.string().transform((s) => safeSlice(stripHtml(s), max));
 }
@@ -112,7 +119,7 @@ function optional<T extends z.ZodType>(schema: T) {
 }
 
 // Keeps valid items and drops the rest, for lists where one bad row should not sink the slide.
-function lenientArray<T extends z.ZodType>(item: T, max: number) {
+export function lenientArray<T extends z.ZodType>(item: T, max: number) {
   return z.preprocess(
     (v) => (Array.isArray(v) ? v : []),
     z.array(z.unknown()).transform((items) => {
@@ -159,7 +166,7 @@ export const SlideSchema = z
     tableRows: lenientArray(z.array(cell).transform((r) => r.slice(0, 6)), 8),
     chartType: z.preprocess(nullToUndefined, z.enum(CHART_TYPES).optional().catch(undefined)),
     chartData: lenientArray(
-      z.object({ label: text(30), value: z.coerce.number().finite() }),
+      z.object({ label: text(30), value: looseNumber }),
       12,
     ),
     imageKeyword: optional(text(60)),
@@ -208,7 +215,7 @@ export const BeatSchema = z.object({
     nullToUndefined,
     z
       .object({
-        speakingRate: z.coerce.number().min(0.7).max(1.3).catch(1),
+        speakingRate: looseNumber.pipe(z.number().min(0.7).max(1.3)).catch(1),
         mood: text(30).default('neutral'),
       })
       .optional()
@@ -294,7 +301,8 @@ const userText = (max = PROMPT_MAX_CHARS) => z.string().trim().min(1).max(max);
 
 export const LessonRequestSchema = z.object({
   topic: userText(500),
-  level: z.string().trim().max(30).optional(),
+  // An empty level means "not given", so the prompt keeps its default instead of sending an empty one.
+  level: z.string().trim().max(30).transform((v) => v || undefined).optional(),
 });
 
 export const DoubtRequestSchema = z.object({
