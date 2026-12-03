@@ -51,6 +51,14 @@ describe('local auth', () => {
 });
 
 describe('guest', () => {
+  it('signs for the configured API host while the request goes to the site (CloudFront)', async () => {
+    const identity = identityFake();
+    const a = createCognitoAuth({ ...cfg, signHost: 'abc123.execute-api.us-east-1.amazonaws.com' }, { identity, idp: { send: vi.fn() }, local: storage(), session: storage(), sign });
+    const r = await a.forRequest({ ...spec(), apiBase: 'https://site.example', path: '/tts/synthesize' });
+    expect(sign).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://site.example/guest/tts/synthesize', host: 'abc123.execute-api.us-east-1.amazonaws.com' }));
+    expect(r.url).toBe('https://site.example/guest/tts/synthesize');
+  });
+
   it('gets an identity, signs the request and uses the /guest routes', async () => {
     const identity = identityFake();
     const local = storage();

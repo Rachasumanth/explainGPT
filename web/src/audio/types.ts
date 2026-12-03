@@ -58,6 +58,8 @@ export interface SpeechStatus {
   /** Voice the user asked for in Settings. `local` still falls back when the service is down. */
   voice: 'local' | 'browser';
   localReachable: boolean;
+  /** Credit line of the local voice, when the service reported one. */
+  voiceName?: string;
   browserAvailable: boolean;
   muted: boolean;
 }

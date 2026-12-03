@@ -14,6 +14,8 @@ export interface SignInput {
   body?: string;
   credentials: AwsCredentials;
   region: string;
+  /** Sign for this host instead of the URL's. See `CognitoConfig.signHost`. */
+  host?: string;
   /** For tests, so the signature is stable. */
   date?: Date;
 }
@@ -26,11 +28,11 @@ export async function signRequest(input: SignInput): Promise<Record<string, stri
   const request = new HttpRequest({
     method: input.method,
     protocol: url.protocol,
-    hostname: url.hostname,
-    port: url.port ? Number(url.port) : undefined,
+    hostname: input.host ?? url.hostname,
+    port: input.host ? undefined : url.port ? Number(url.port) : undefined,
     path: url.pathname,
     query,
-    headers: { host: url.host, ...(input.body ? { 'content-type': 'application/json' } : {}) },
+    headers: { host: input.host ?? url.host, ...(input.body ? { 'content-type': 'application/json' } : {}) },
     body: input.body,
   });
   const signer = new SignatureV4({

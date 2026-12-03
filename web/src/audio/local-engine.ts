@@ -42,6 +42,8 @@ export interface LocalDeps {
   fetch?: typeof fetch;
   createContext?: () => AudioContextLike;
   now?: () => number;
+  /** The cloud voice can be cold, so its health check gets longer than the local one. */
+  pingTimeoutMs?: number;
   /** Where to listen for the first user gesture. `null` turns the unlock listeners off. */
   gestureTarget?: Pick<EventTarget, 'addEventListener' | 'removeEventListener'> | null;
 }
@@ -49,6 +51,8 @@ export interface LocalDeps {
 export interface LocalEngine extends SpeechEngine {
   /** True when the service answers /health. */
   ping(): Promise<boolean>;
+  /** Credit line of the voice (the Jenny license asks for it), from the last good /health. */
+  voiceName(): string | undefined;
   unlock(): void;
   setMuted(muted: boolean): void;
   dispose(): void;
@@ -64,7 +68,8 @@ const LEAD_S = 0.03;
 const GESTURES = ['pointerdown', 'pointerup', 'keydown', 'touchend'] as const;
 
 const wordTimesSchema = z.array(z.tuple([z.number().int().min(0), z.number().min(0)])).max(4000);
-const healthSchema = z.object({ ok: z.literal(true) });
+// The credit is shown in the settings, as text only.
+const healthSchema = z.object({ ok: z.literal(true), voiceName: z.string().trim().min(1).max(80).optional() });
 
 function parseWordTimes(header: string | null, textLength: number): Array<[number, number]> | null {
   if (!header || header.length > 64_000) return null;
@@ -109,6 +114,7 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
   let muted = false;
   let active: EngineLine | null = null;
   let disposed = false;
+  let credit: string | undefined;
 
   function context(): AudioContextLike {
     if (ctx) return ctx;
@@ -173,10 +179,13 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
 
   async function ping(): Promise<boolean> {
     const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), PING_TIMEOUT_MS);
+    const timer = setTimeout(() => ac.abort(), deps.pingTimeoutMs ?? PING_TIMEOUT_MS);
     try {
       const res = await fetchFn(`${base}/health`, { signal: ac.signal });
-      return res.ok && healthSchema.safeParse(await res.json()).success;
+      if (!res.ok) return false;
+      const health = healthSchema.safeParse(await res.json());
+      if (health.success) credit = health.data.voiceName;
+      return health.success;
     } catch {
       return false;
     } finally {
@@ -330,6 +339,7 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
     name: 'local',
     speak,
     ping,
+    voiceName: () => credit,
     unlock,
     setMuted(m) {
       muted = m;

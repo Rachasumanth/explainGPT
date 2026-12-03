@@ -2,6 +2,11 @@ export interface CognitoConfig {
   region: string;
   identityPoolId: string;
   userPoolClientId: string;
+  /**
+   * Host API Gateway sees when the site reaches it through CloudFront. Guest requests are signed for this host, because
+   * CloudFront replaces the Host header with the API origin's. Empty when the browser calls the API directly.
+   */
+  signHost?: string;
 }
 
 export interface AiConfig {
@@ -22,7 +27,8 @@ export function readConfig(env: Env): AiConfig {
   const identityPoolId = env.VITE_IDENTITY_POOL_ID?.trim();
   const userPoolClientId = env.VITE_USER_POOL_CLIENT_ID?.trim();
   if (apiBase && region && identityPoolId && userPoolClientId) {
-    return { apiBase, cognito: { region, identityPoolId, userPoolClientId } };
+    const signHost = env.VITE_API_SIGN_HOST?.trim();
+    return { apiBase, cognito: { region, identityPoolId, userPoolClientId, ...(signHost ? { signHost } : {}) } };
   }
   return { apiBase };
 }

@@ -64,6 +64,7 @@ export function createSpeech(deps: SpeechDeps = {}): VoiceSpeech {
     engine: activeEngine ?? order()[0]!.name,
     voice,
     localReachable: localUp === true,
+    voiceName: localUp === true ? local?.voiceName() : undefined,
     browserAvailable: browser.available,
     muted,
   });

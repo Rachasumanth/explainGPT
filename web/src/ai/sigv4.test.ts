@@ -37,4 +37,13 @@ describe('signRequest', () => {
     const b = await signRequest({ ...base, method: 'GET', body: undefined, url: `${base.url}?q=b` });
     expect(a['authorization']).not.toBe(b['authorization']);
   });
+
+  // Through CloudFront the browser talks to the site host, but API Gateway receives its own host and verifies the signature against that.
+  it('signs for the host override, as if the request went straight to API Gateway', async () => {
+    const direct = await signRequest(base);
+    const viaCdn = await signRequest({ ...base, url: 'https://d111111abcdef8.cloudfront.net/guest/api/lesson', host: 'abc123.execute-api.us-east-1.amazonaws.com' });
+    expect(viaCdn['authorization']).toBe(direct['authorization']);
+    const wrongHost = await signRequest({ ...base, url: 'https://d111111abcdef8.cloudfront.net/guest/api/lesson' });
+    expect(wrongHost['authorization']).not.toBe(direct['authorization']);
+  });
 });

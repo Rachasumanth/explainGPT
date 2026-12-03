@@ -219,7 +219,7 @@ export function createCognitoAuth(cfg: CognitoConfig, deps: AuthDeps = {}): Auth
       if (token) return { url: `${apiBase}${path}`, headers: { authorization: token } };
       const c = await guestCreds();
       const url = `${apiBase}/guest${path}`;
-      const headers = await sign({ method, url, body, credentials: c, region: cfg.region });
+      const headers = await sign({ method, url, body, credentials: c, region: cfg.region, host: cfg.signHost });
       return { url, headers };
     },
 

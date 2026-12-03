@@ -16,6 +16,7 @@ function fakeLocal(up = true) {
   const state = { up, pings: 0, muted: false, unlocked: 0, lines: [] as FakeLine[] };
   const engine: LocalEngine = {
     name: 'local',
+    voiceName: () => 'Test Voice (Lab)',
     ping: async () => {
       state.pings++;
       return state.up;
@@ -86,6 +87,17 @@ describe('createSpeech engine selection', () => {
     state.lines[0]!.end('ended');
     await expect(line.done).resolves.toBe('ended');
     speech.dispose();
+  });
+
+  it('reports the credit of the local voice only while the service is reachable', async () => {
+    const up = fakeLocal(true);
+    const speech = make(up.engine);
+    await flush();
+    expect(speech.status().voiceName).toBe('Test Voice (Lab)');
+    speech.dispose();
+    const down = make(fakeLocal(false).engine);
+    await flush();
+    expect(down.status().voiceName).toBeUndefined();
   });
 
   it('goes straight to browser speech when the service is down', async () => {

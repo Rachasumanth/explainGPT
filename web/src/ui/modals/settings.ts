@@ -96,6 +96,7 @@ export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps
       const backend = h('dd', { class: 'wait' }, 'checking…');
       const provider = h('dd', {});
       const engine = h('dd', {});
+      const credit = h('dd', {});
       const quality = h('dd', {});
       body.append(
         h(
@@ -104,6 +105,7 @@ export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps
           h('dt', {}, 'Backend reachable'), backend,
           h('dt', {}, 'Provider'), provider,
           h('dt', {}, 'Voice engine'), engine,
+          h('dt', {}, 'Voice credit'), credit,
           h('dt', {}, 'Render quality'), quality,
         ),
       );
@@ -112,6 +114,8 @@ export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps
         provider.textContent = deps.lastProvider() ?? 'none yet';
         const s = voice.status();
         engine.textContent = s.detail ? `${s.engine} (${s.detail})` : s.engine;
+        // The voice license requires this credit wherever the voice speaks.
+        credit.textContent = s.credit ?? 'none';
         quality.textContent = deps.renderQuality?.() ?? 'unknown';
       }
       refreshStatus();

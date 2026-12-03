@@ -10,7 +10,7 @@ export interface VoiceEngineOption {
 // status, so a change to the voice engine only touches that function.
 export interface VoiceHook {
   /** Which engine speaks right now, for the status block. */
-  status(): { engine: string; detail?: string };
+  status(): { engine: string; detail?: string; /** The voice's credit, shown while the local voice speaks. */ credit?: string };
   /** Plays a short sample through the same path the lessons use. */
   preview(): void;
   engines(): readonly VoiceEngineOption[];
@@ -27,7 +27,7 @@ export function voiceHookFor(speech: VoiceSpeech): VoiceHook {
       const s = speech.status();
       const detail =
         s.engine === 'timer' ? 'no audio output' : s.voice === 'local' && !s.localReachable && s.engine === 'browser' ? 'local service not reachable' : s.muted ? 'muted' : undefined;
-      return { engine: ENGINE_LABEL[s.engine], detail };
+      return { engine: ENGINE_LABEL[s.engine], detail, credit: s.engine === 'local' ? s.voiceName : undefined };
     },
     preview() {
       speech.speak(SAMPLE, { emotion: 'warm' });

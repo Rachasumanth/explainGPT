@@ -283,6 +283,12 @@ describe('local engine', () => {
       const { engine } = setup();
       await expect(engine.ping()).resolves.toBe(true);
     });
+    it('keeps the voice credit that /health reports', async () => {
+      const engine = createLocalEngine({ fetch: (async () => new Response('{"ok":true,"voiceName":"Jenny (Dioco)"}')) as typeof fetch, gestureTarget: null });
+      expect(engine.voiceName()).toBeUndefined();
+      await engine.ping();
+      expect(engine.voiceName()).toBe('Jenny (Dioco)');
+    });
     it('is false when the service is down', async () => {
       const engine = createLocalEngine({
         fetch: (async () => {

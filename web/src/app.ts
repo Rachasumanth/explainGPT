@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { createCognitoAuth, createLocalAuth } from './ai/auth';
 import { createAiClient } from './ai/client';
+import { createAuthedFetch } from './ai/authed-fetch';
 import { readConfig } from './ai/config';
 import { createThreadStore } from './ai/sessions';
 import { createSpeech } from './audio/speech';
@@ -31,6 +32,8 @@ export interface App {
 // Eye height of a seated student, for the teacher's look-at. The anchor itself is on the floor.
 const STUDENT_EYE_HEIGHT = 1.1;
 const HEALTH_TIMEOUT_MS = 4000;
+// A cold voice Lambda needs a moment to answer its first health check.
+const CLOUD_PING_TIMEOUT_MS = 5000;
 
 function safeStorage(): Storage | null {
   try {
@@ -52,7 +55,8 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
   const threads = createThreadStore(ai, safeStorage(), identityKey());
 
   // Voice hook: the settings modal and the mute and voice prefs go through `speech` and `voiceHookFor` only.
-  const speech = createSpeech();
+  // The voice at /tts is an API route like the others, so its requests carry the token or guest signature too (PR-4).
+  const speech = createSpeech({ localDeps: { fetch: createAuthedFetch(auth, config.apiBase), pingTimeoutMs: config.cognito ? CLOUD_PING_TIMEOUT_MS : undefined } });
   const voice = voiceHookFor(speech);
   const applySpeechPrefs = () => {
     const p = prefs.get();

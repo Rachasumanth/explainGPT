@@ -121,11 +121,11 @@ describe('lesson library (UI-20)', () => {
 });
 
 describe('settings (UI-22)', () => {
-  function setup() {
+  function setup(status: ReturnType<VoiceHook['status']> = { engine: 'browser voice', detail: 'local service not reachable', credit: undefined }) {
     const mem: Record<string, string> = {};
     const prefs = createPrefs({ getItem: (k) => mem[k] ?? null, setItem: (k, v) => void (mem[k] = v) });
     const voice: VoiceHook = {
-      status: () => ({ engine: 'browser voice', detail: 'local service not reachable' }),
+      status: () => status,
       preview: vi.fn(),
       engines: () => [{ id: 'local', label: 'Local voice (not reachable)', available: false }, { id: 'browser', label: 'Browser voice', available: true }],
       choose: vi.fn(),
@@ -163,14 +163,22 @@ describe('settings (UI-22)', () => {
     setup();
     await flush();
     const dd = [...root.querySelectorAll('.status-block dd')].map((e) => e.textContent);
-    expect(dd).toEqual(['yes', 'groq', 'browser voice (local service not reachable)', 'high']);
+    expect(dd).toEqual(['yes', 'groq', 'browser voice (local service not reachable)', 'none', 'high']);
+  });
+
+  // The Jenny (Dioco) voice license asks for this credit wherever the voice speaks. It is text, never markup.
+  it('credits the voice in the status block while the local voice is the engine', () => {
+    setup({ engine: 'local voice', credit: 'Jenny (Dioco)' });
+    const rows = Object.fromEntries([...root.querySelectorAll('.status-block dt')].map((dt) => [dt.textContent, dt.nextElementSibling!.textContent]));
+    expect(rows['Voice credit']).toBe('Jenny (Dioco)');
+    expect(rows['Voice engine']).toBe('local voice');
   });
 
   it('follows the render quality tier while open and stops when closed', () => {
     vi.useFakeTimers();
     try {
       const { tier } = setup();
-      const shown = () => root.querySelectorAll('.status-block dd')[3]!.textContent;
+      const shown = () => root.querySelectorAll('.status-block dd')[4]!.textContent;
       tier.value = 'low shadows, scaled 0.7x';
       expect(shown()).toBe('high');
       vi.advanceTimersByTime(1000);
