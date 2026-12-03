@@ -242,8 +242,16 @@ describe('logging and hosting', () => {
 
   it('exports only public identifiers, and every one the web build and deploy scripts read', () => {
     expect(Object.keys(json.Outputs).sort()).toEqual(
-      ['ApiHost', 'ApiUrl', 'DistributionId', 'IdentityPoolId', 'ProvidersSecretName', 'Region', 'SiteBucket', 'SiteUrl', 'UserPoolClientId', 'UserPoolId'],
+      ['ApiHost', 'ApiUrl', 'DistributionId', 'HostingMode', 'IdentityPoolId', 'ProvidersSecretName', 'Region', 'SiteBucket', 'SiteUrl', 'UserPoolClientId', 'UserPoolId'],
     );
+  });
+});
+
+describe('hosting mode, default', () => {
+  it('is CloudFront unless the app is told otherwise, and says so in the outputs', () => {
+    expect(json.Outputs.HostingMode.Value).toBe('cloudfront');
+    expect(resources('AWS::CloudFront::Distribution')).toHaveLength(1);
+    expect(resources('AWS::S3::Bucket')).toHaveLength(1);
   });
 });
 

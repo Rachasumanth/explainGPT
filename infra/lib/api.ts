@@ -24,8 +24,10 @@ interface ApiProps {
   rateLimit: Table;
   mediaCache: Table;
   providersSecret: ISecret;
-  /** Dynamic reference to the value CloudFront sends as `x-origin-verify`. See `Data.originVerifyValue`. */
-  originVerifyValue: string;
+  /** Dynamic reference to the value CloudFront sends as `x-origin-verify`. See `Data.originVerifyValue`. Unset without CloudFront. */
+  originVerifyValue?: string;
+  /** Browser origins API Gateway answers CORS for. Behind CloudFront only the dev server needs one. */
+  corsOrigins: string[];
   // Used only to find the voice package. Tests point it at a fixture.
   voiceBuildDir?: string;
 }
@@ -72,7 +74,8 @@ export class Api extends Construct {
     const entry = (name: string) => join(props.repoRoot, 'backend/src/entry', `${name}.ts`);
     // The per-IP rate limit trusts CloudFront-Viewer-Address only on requests that carry this value (SEC-002).
     const common = { env: { NODE_ENV: 'production' } };
-    const originEnv = { ORIGIN_VERIFY_SECRET: props.originVerifyValue };
+    // Without the secret the backend never believes x-viewer-ip and uses API Gateway's sourceIp, which is the caller.
+    const originEnv: Record<string, string> = props.originVerifyValue ? { ORIGIN_VERIFY_SECRET: props.originVerifyValue } : {};
 
     const fn = (name: Exclude<Group, 'voice'>, opts: { memory: number; timeout: Duration; env?: Record<string, string> }) => {
       const logGroup = new LogGroup(this, `${name}Logs`, { retention: RetentionDays.TWO_WEEKS, removalPolicy: RemovalPolicy.DESTROY });
@@ -117,13 +120,16 @@ export class Api extends Construct {
     this.httpApi = new HttpApi(this, 'Http', {
       apiName: 'explaingpt',
       description: 'explainGPT backend',
-      // In production the browser reaches the API through CloudFront on the site's own origin, so CORS is not involved.
-      // It stays open for the Vite dev server, which can point at a deployed API.
+      // Behind CloudFront the browser reaches the API on the site's own origin, so only the Vite dev server needs CORS.
+      // Without CloudFront the site origin is listed too and the browser calls this API cross origin (SEC-011).
       corsPreflight: {
-        allowOrigins: [LOCAL_ORIGIN],
+        allowOrigins: props.corsOrigins,
         allowMethods: [CorsHttpMethod.GET, CorsHttpMethod.POST, CorsHttpMethod.PUT, CorsHttpMethod.OPTIONS],
         // The SigV4 headers are what guest (IAM) requests carry.
         allowHeaders: ['content-type', 'authorization', 'x-amz-date', 'x-amz-security-token', 'x-amz-content-sha256'],
+        // A cross origin page can only read these. The voice sends word times and duration in headers, and the client
+        // honours retry-after on a 429.
+        exposeHeaders: ['x-word-times', 'x-audio-ms', 'x-preset', 'retry-after'],
         maxAge: Duration.hours(1),
       },
     });
