@@ -6,7 +6,7 @@ A browser app where a 3D teacher explains any topic in a virtual classroom. You 
 
 ```
 web/      Vite + TypeScript + Three.js app: classroom scene, teacher, lesson state machine, HUD
-backend/  Lambda handlers (Node 20): /api/lesson, /api/lesson/outline, /api/lesson/beat, /api/doubt, /api/media, /api/sessions, provider cascade
+backend/  Lambda handlers (Node 22): /api/lesson, /api/lesson/outline, /api/lesson/beat, /api/doubt, /api/media, /api/sessions, provider cascade
 infra/    AWS CDK v2 stack: Cognito, API Gateway, Lambda, DynamoDB, Secrets Manager, S3 + CloudFront
 tools/    node scripts that generate everything in web/public: equipment, converted models, animation clips
 docs/     backend notes, rig and animation pipeline, equipment catalog, asset licenses
@@ -51,7 +51,7 @@ Specs, steering, hooks and agents are checked in. Read [KIRO_WORKFLOW.md](KIRO_W
 
 ## Deploying
 
-Nothing is deployed from this repo yet. `infra/` synthesizes a stack. After a deploy, fill the `explaingpt/providers` secret by hand and put the stack outputs in `web/.env.local`. Details are in [docs/backend.md](docs/backend.md).
+`AWS_PROFILE=<profile> npm run deploy` builds, deploys the stack, builds the web app against the stack outputs and uploads it. `npm run deploy:secrets` stores the provider keys and `npm run smoke -- <url>` checks the site. Steps, what each one does and the known limits are in [docs/deploy.md](docs/deploy.md).
 
 ## License
 

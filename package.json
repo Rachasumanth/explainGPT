@@ -8,7 +8,11 @@
     "test": "npm run test --workspaces --if-present",
     "scan": "node tools/scan-secrets.mjs",
     "voice": "bash voice/start.sh",
-    "voice:test": "cd voice && .venv/bin/python -m unittest discover -s tests -t ."
+    "voice:test": "cd voice && .venv/bin/python -m unittest discover -s tests -t .",
+    "voice:build": "node tools/deploy/build-voice.mjs",
+    "deploy": "node tools/deploy/deploy.mjs",
+    "deploy:secrets": "node tools/deploy/secrets.mjs",
+    "smoke": "node --import tsx tools/deploy/smoke.mjs"
   },
   "engines": { "node": ">=20" }
 }

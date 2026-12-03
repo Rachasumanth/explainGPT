@@ -50,6 +50,10 @@ An emotion maps to a preset by name or alias. Unknown names use `warm`. Piper ge
 
 Word times come from Piper's phoneme alignments (needs the `onnx` package). When the number of words Piper speaks differs from the words in the text (numbers, abbreviations), the times are interpolated over the word index.
 
+## In the cloud
+
+The same service runs as a Python Lambda behind `/tts/*` in production, built by `npm run voice:build`. The handler is `voice_service/lambda_handler.py`, the request rules shared with the local server are in `voice_service/core.py`. `GET /health` also returns `voiceName` ("Jenny (Dioco)"), which the settings status block shows as the voice credit. See [deploy.md](deploy.md) for size, limits and cold starts. `bash voice/start.sh --setup` only prepares `voice/.venv`.
+
 ## Web side
 
 `web/src/audio/`:

@@ -1,4 +1,4 @@
-import { KeyPool, COOLDOWN_AUTH_MS, COOLDOWN_TRANSIENT_MS, parseKeyList } from './key-pool';
+import { KeyPool, COOLDOWN_AUTH_MS, COOLDOWN_NETWORK_MS, COOLDOWN_TRANSIENT_MS, parseKeyList } from './key-pool';
 import { ADAPTERS, DEFAULT_ORDER } from './adapters';
 import { modelFor, parseAgentModels, type ModelTier } from './model-routing';
 import {
@@ -237,7 +237,8 @@ export function createCascade(config: CascadeConfig): Cascade {
               // Provider-wide trouble, so move to the next provider instead of spending another 12 s on a
               // sibling key, and cool every key: the next call would only repeat the same wait on key 2.
               // A timeout only counts when the attempt had its normal time (see FAIR_ATTEMPT_SHARE).
-              if (e.reason !== 'timeout' || given >= timeoutMs * FAIR_ATTEMPT_SHARE) entry.pool.coolAll(COOLDOWN_TRANSIENT_MS);
+              if (e.reason === 'network error') entry.pool.coolAll(COOLDOWN_NETWORK_MS);
+              else if (e.reason !== 'timeout' || given >= timeoutMs * FAIR_ATTEMPT_SHARE) entry.pool.coolAll(COOLDOWN_TRANSIENT_MS);
               break;
             }
             break; // other 4xx: the request itself is the likely cause, try the next provider

@@ -33,7 +33,8 @@ Checks: `npm run typecheck && npm test`. One real provider call: `RUN_LIVE=1 npm
 | `POST /api/doubt` with `mode: "direction"` | JWT | the old doubt body plus `mode: "direction"` and optional `objectId`, returns `{ direction, meta }` with 1 to 3 lines, an optional slide and no lighting |
 | `GET /api/media?q=` | JWT | returns `{ image }`, a `BoardImage` or `null`. Unsplash first, Wikimedia Commons second, hosts allow-listed, cached 24 h |
 | `GET/PUT /api/sessions/{id}` | JWT | stored under the caller's identity, 30 day TTL |
-| `/guest/api/...` | IAM | same routes for anonymous visitors |
+| `GET /tts/health`, `GET /tts/voices`, `POST /tts/synthesize` | JWT | the Piper voice, a Python Lambda, see [deploy.md](deploy.md). Same body and answers as the local voice service in [voice.md](voice.md) |
+| `/guest/api/...`, `/guest/tts/...` | IAM | same routes for anonymous visitors |
 
 `POST /api/stt` from the spec is not implemented. It was marked optional.
 
@@ -94,7 +95,7 @@ Providers without keys are skipped. Cloudflare also needs `CLOUDFLARE_ACCOUNT_ID
 
 - Keys rotate round robin inside a provider. State is per process, so each Lambda container has its own.
 - 429: the key cools down 2 min and one more key of the same provider is tried. 401, 402 and 403: 5 min, same. A cooldown never shortens a longer one that is already running.
-- A 5xx, a network error, or a timeout that had at least 75% of the normal attempt time cools every key of that provider for 2 min and moves to the next provider. A timeout that the call budget cut short does not count.
+- A 5xx, or a timeout that had at least 75% of the normal attempt time, cools every key of that provider for 2 min and moves to the next provider. A timeout that the call budget cut short does not count. A network error (refused, reset, DNS) cools for 15 s only.
 - A 404 skips that model for 10 min (so a removed strong-tier model does not take the fast tier with it) and moves on. The keys stay in use.
 - An empty answer, an unreadable body, invalid output and an answer over 100 000 characters move to the next provider and cool nothing, because one odd prompt must not park a provider for every other student in the container.
 - The secret is re-read every 5 min. The cascade, with its cooldown state, is rebuilt only when the keys in it changed.

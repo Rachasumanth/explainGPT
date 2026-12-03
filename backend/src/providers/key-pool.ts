@@ -1,5 +1,8 @@
 export const COOLDOWN_TRANSIENT_MS = 2 * 60_000; // 429, 5xx, timeouts
-export const COOLDOWN_AUTH_MS = 5 * 60_000; // 401, 403
+export const COOLDOWN_AUTH_MS = 5 * 60_000; // 401, 402, 403
+// A refused or reset connection is more often a blip in this container's network than a dead provider, and when every
+// provider fails that way at once the whole cascade would otherwise be parked for 2 minutes after one bad second.
+export const COOLDOWN_NETWORK_MS = 15_000;
 
 export interface PooledKey {
   value: string;

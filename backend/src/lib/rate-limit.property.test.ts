@@ -92,3 +92,28 @@ describe('enforceRate with a misbehaving counter (SEC-013)', () => {
     }));
   });
 });
+
+describe('counter keys (INV-RL-3)', () => {
+  const scope = fc.constantFrom('lesson', 'beat', 'doubt', 'chat', 'media', 'sessions');
+  const userId = fc.stringMatching(/^(user|guest):[a-zA-Z0-9:_.|-]{3,12}$/);
+  const ip = fc.oneof(fc.ipV4(), fc.ipV6(), fc.constant('unknown'));
+
+  async function keysOf(s: string, id: string, address: string): Promise<string[]> {
+    const seen: string[] = [];
+    await enforceRate({ hit: async (key) => (seen.push(key), 1) }, s, who(id, address), { identityPerMin: 5, ipPerMin: 5 }, T0);
+    return seen;
+  }
+
+  it('never gives two different callers or scopes the same counter, and never lets an identity share an ip counter', async () => {
+    await fc.assert(fc.asyncProperty(fc.tuple(scope, userId, ip), fc.tuple(scope, userId, ip), async ([s1, u1, a1], [s2, u2, a2]) => {
+      const [id1, ip1] = await keysOf(s1, u1, a1);
+      const [id2, ip2] = await keysOf(s2, u2, a2);
+      expect(id1).not.toBe(ip1);
+      expect(id2).not.toBe(ip2);
+      expect(id1 === id2).toBe(s1 === s2 && u1 === u2);
+      expect(ip1 === ip2).toBe(s1 === s2 && a1 === a2);
+      expect(id1 === ip2).toBe(false);
+      expect(id2 === ip1).toBe(false);
+    }), { numRuns: 400 });
+  });
+});

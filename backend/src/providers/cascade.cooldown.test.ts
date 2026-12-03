@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { COOLDOWN_AUTH_MS, COOLDOWN_TRANSIENT_MS, KeyPool } from './key-pool';
+import { COOLDOWN_AUTH_MS, COOLDOWN_NETWORK_MS, COOLDOWN_TRANSIENT_MS, KeyPool } from './key-pool';
 import { MAX_OUTPUT_CHARS, createCascade, wellFormedRequest } from './cascade';
 import type { ChatRequest } from './types';
 
@@ -84,6 +84,23 @@ describe('what parks a provider for everyone in a warm container', () => {
     const c = createCascade({ env: { GROQ_API_KEYS: 'k1', MISTRAL_API_KEYS: 'm1' }, fetch: m.fn, now: t.now });
     await c.run(req, parseObj);
     t.advance(10 * 60_000 + 1);
+    expect((await c.run(req, parseObj)).meta.provider).toBe('groq');
+  });
+
+  it('parks a provider for 15 seconds after a network error, not two minutes', async () => {
+    const t = clock();
+    let down = true;
+    const m = mock((call) => {
+      if (call.url.includes(GROQ) && down) throw new TypeError('fetch failed');
+      return ok('{"ok":true}');
+    });
+    const c = createCascade({ env: { GROQ_API_KEYS: 'k1' }, fetch: m.fn, now: t.now });
+    await expect(c.run(req, parseObj)).rejects.toThrow();
+    // Everything is parked now, so the next request does not even try.
+    await expect(c.run(req, parseObj)).rejects.toMatchObject({ fallbackFrom: [{ provider: 'groq', reason: 'cooling down' }] });
+    expect(m.groq()).toBe(1);
+    down = false;
+    t.advance(COOLDOWN_NETWORK_MS + 1);
     expect((await c.run(req, parseObj)).meta.provider).toBe('groq');
   });
 

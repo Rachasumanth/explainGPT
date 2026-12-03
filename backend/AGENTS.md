@@ -1,6 +1,6 @@
 # backend/
 
-Lambda handlers and provider cascade. Node 20, TypeScript strict, zod, vitest.
+Lambda handlers and provider cascade. Node 22 in Lambda (Node 20 or newer locally), TypeScript strict, zod, vitest.
 
 - `src/handlers/` one file per route group. Handlers parse with the schemas in `src/lib/schema.ts`, enforce rate limits, then call the cascade.
 - `src/providers/` adapters and the cascade. Adapters know one provider's HTTP shape and nothing about lessons.
