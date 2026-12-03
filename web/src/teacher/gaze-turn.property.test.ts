@@ -22,6 +22,16 @@ describe('gaze split invariants', () => {
     );
   });
 
+  it('never lets the head pass the room it was given, and still adds up', () => {
+    fc.assert(
+      fc.property(yawArb, modeArb, fc.double({ min: -0.5, max: 1, noNaN: true }), (wanted, mode, room) => {
+        const s = splitTurn(wanted, mode, room);
+        expect(Math.abs(headOnChest(s))).toBeLessThanOrEqual(Math.max(0, room) + EPS);
+        expect(splitSum(s)).toBeCloseTo(wanted, 9);
+      }),
+    );
+  });
+
   it('adds up to the turn that was asked for, body included', () => {
     fc.assert(
       fc.property(yawArb, modeArb, (wanted, mode) => {

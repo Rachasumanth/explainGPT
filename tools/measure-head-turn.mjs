@@ -87,6 +87,20 @@ const PAGE_SAMPLER = () => {
     const rootQ = worldQ(root);
     return new Vec(0, 0, 1).applyQuaternion(rootQ).applyQuaternion(delta);
   };
+  // Twist of the head against the chest about the chest's own up axis: a leaning chest or a nodding head do not count as a turn.
+  const headTwistOnChest = () => {
+    const chestW = worldQ(bone('spine_05'));
+    const headW = worldQ(bone('head'));
+    const r = chestW.clone().invert().multiply(headW);
+    const r0 = bind.spine_05.clone().invert().multiply(bind.head);
+    const delta = r.multiply(r0.invert());
+    const up = new Vec(0, 1, 0).applyQuaternion(bind.spine_05.clone().invert());
+    const along = delta.x * up.x + delta.y * up.y + delta.z * up.z;
+    let a = 2 * Math.atan2(along, delta.w);
+    if (a > Math.PI) a -= 2 * Math.PI;
+    if (a < -Math.PI) a += 2 * Math.PI;
+    return a;
+  };
   const yawOf = (v) => Math.atan2(v.x, v.z);
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const DEG = 180 / Math.PI;
@@ -119,7 +133,8 @@ const PAGE_SAMPLER = () => {
       shot: state.shot,
       walking: state.walking,
       rootYawDeg: root.rotation.y * DEG,
-      headVsChestDeg: wrap(yawOf(headF) - yawOf(chest)) * DEG,
+      headVsChestDeg: headTwistOnChest() * DEG,
+      headVsChestFlatDeg: wrap(yawOf(headF) - yawOf(chest)) * DEG,
       chestVsRootDeg: wrap(yawOf(chest) - root.rotation.y) * DEG,
       faceToCameraDeg: wrap(yawOf(headF) - yawOf(want)) * DEG,
       beat: document.querySelector('.transport-label')?.textContent ?? '',

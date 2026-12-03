@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyTurn, headOnChest, limitsOf, OPEN_STANCE_MAX, planGaze, splitSum, splitTurn } from './gaze-turn';
+import { bodyTurn, headOnChest, latchSide, limitsOf, OPEN_STANCE_MAX, planGaze, splitSum, splitTurn } from './gaze-turn';
 
 const deg = (d: number) => (d * Math.PI) / 180;
 const toDeg = (r: number) => (r * 180) / Math.PI;
@@ -48,6 +48,20 @@ describe('split of a turn', () => {
     expect(toDeg(s.spine03)).toBeLessThanOrEqual(8 + 1e-9);
   });
 
+  it('turns the head less when the animation has already turned it, and the spine takes more', () => {
+    const free = splitTurn(deg(40), 'face');
+    const tight = splitTurn(deg(40), 'face', deg(10));
+    expect(toDeg(headOnChest(tight))).toBeLessThanOrEqual(10 + 1e-9);
+    expect(tight.spine03 + tight.spine05).toBeGreaterThan(free.spine03 + free.spine05);
+    expect(splitSum(tight)).toBeCloseTo(deg(40));
+  });
+
+  it('keeps the head still when it has no room left', () => {
+    const s = splitTurn(deg(40), 'face', 0);
+    expect(headOnChest(s)).toBe(0);
+    expect(splitSum(s)).toBeCloseTo(deg(40));
+  });
+
   it('hands what no bone can take to the eyes', () => {
     const s = splitTurn(deg(170), 'face');
     expect(s.eyes).toBeGreaterThan(0);
@@ -72,5 +86,20 @@ describe('plan for the board behind her right shoulder', () => {
     expect(Math.abs(p.split.head)).toBeLessThanOrEqual(lim.head + 1e-9);
     expect(Math.abs(headOnChest(p.split))).toBeLessThanOrEqual(lim.headOnChest + 1e-9);
     expect(p.body + splitSum(p.split)).toBeCloseTo(deg(135));
+  });
+});
+
+describe('turn side', () => {
+  it('takes the side of a target that is clearly to one side', () => {
+    expect(latchSide(deg(-90), 1)).toEqual({ wanted: deg(-90), side: -1 });
+    expect(latchSide(deg(30), -1)).toEqual({ wanted: deg(30), side: 1 });
+  });
+
+  it('keeps its side for a target almost straight behind, even when the angle flips sign', () => {
+    const first = latchSide(deg(-175), 0);
+    expect(first.side).toBe(-1);
+    const flipped = latchSide(deg(178), first.side);
+    expect(flipped.side).toBe(-1);
+    expect(flipped.wanted).toBeCloseTo(deg(-178));
   });
 });

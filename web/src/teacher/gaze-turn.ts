@@ -28,11 +28,12 @@ interface Limits {
   headOnChest: number;
 }
 
-// A held look keeps the head within 25 degrees of the chest and lets the spine twist for the rest. A glance may swing the head
-// further because it is over in a second and the spine stays put.
+// A held look keeps the head within 25 degrees of the chest and lets the spine twist for the rest. The limit here is 22: the
+// layer turns about the vertical axis and a leaning chest reads a couple of degrees more against its own axis. A glance may
+// swing the head further because it is over in a second and the spine stays put.
 const LIMITS: Record<GazeMode, Limits> = {
-  face: { spine03: rad(28), spine05: rad(28), neck: rad(25), head: rad(40), headOnChest: rad(25) },
-  board: { spine03: rad(28), spine05: rad(28), neck: rad(25), head: rad(40), headOnChest: rad(25) },
+  face: { spine03: rad(28), spine05: rad(28), neck: rad(22), head: rad(40), headOnChest: rad(22) },
+  board: { spine03: rad(28), spine05: rad(28), neck: rad(22), head: rad(40), headOnChest: rad(22) },
   glance: { spine03: rad(8), spine05: rad(8), neck: rad(25), head: rad(40), headOnChest: rad(40) },
 };
 
@@ -65,11 +66,14 @@ function fill(values: number[], rooms: number[], amount: number): number {
   return Math.max(0, left);
 }
 
-/** Shares `rest` (what is left after the body turn) over the bones. The sum of the result is `rest`. */
-export function splitTurn(rest: number, mode: GazeMode): GazeSplit {
+/**
+ * Shares `rest` (what is left after the body turn) over the bones. The sum of the result is `rest`. `headRoom` is how much the
+ * head may still turn against the chest, when the animation has already turned it some: it can only lower the mode's limit.
+ */
+export function splitTurn(rest: number, mode: GazeMode, headRoom = Infinity): GazeSplit {
   const sign = rest < 0 ? -1 : 1;
   const a = Math.abs(rest);
-  const lim = LIMITS[mode];
+  const lim = { ...LIMITS[mode], headOnChest: Math.min(LIMITS[mode].headOnChest, Math.max(0, headRoom)) };
   let neck = Math.min(SHARES.neck * a, lim.neck);
   let head = Math.min(SHARES.head * a, lim.head);
   if (neck + head > lim.headOnChest) {
@@ -115,3 +119,15 @@ export function planGaze(wanted: number, mode: GazeMode): GazePlan {
 export const splitSum = (s: GazeSplit): number => s.spine03 + s.spine05 + s.neck + s.head + s.eyes;
 /** The angle of the head against the chest. */
 export const headOnChest = (s: GazeSplit): number => s.neck + s.head;
+
+/** A target within this of straight behind her has no clear side. She keeps the side she was turning to. */
+const BEHIND = rad(140);
+
+/**
+ * Turning toward something almost straight behind her would flip between left and right with every small change of the angle.
+ * `side` is the last side (-1, 0 or 1). A target well to one side sets it, and a target near behind keeps it.
+ */
+export function latchSide(wanted: number, side: number): { wanted: number; side: number } {
+  if (Math.abs(wanted) < BEHIND || side === 0) return { wanted, side: Math.sign(wanted) || side };
+  return { wanted: side * Math.abs(wanted), side };
+}

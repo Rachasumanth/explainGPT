@@ -24,7 +24,8 @@ import {
 } from './face';
 import { createPicker, EMOTION_REACTIONS, pickExpression, planGesture, type ClipMeta, type Rng } from './intents';
 import { pickBodyClip } from './perform';
-import { splitTurn, planGaze, type GazeMode } from './gaze-turn';
+import { createBoneFrames } from './bone-frame';
+import { latchSide, limitsOf, planGaze, splitTurn, type GazeMode } from './gaze-turn';
 import { createRelaxedHands } from './relaxed-hands';
 import type { LipSyncSession, LipTimeline } from './lipsync';
 
@@ -131,6 +132,7 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
   const head = root.getObjectByName('head') ?? null;
   const turnBones = (['spine_03', 'spine_05', 'neck_01', 'head'] as const).map((name) => ({ name, bone: root.getObjectByName(name) ?? null }));
   const hands = createRelaxedHands(root);
+  const frames = createBoneFrames(root, ['spine_05', 'head']);
 
   const meshes: SkinnedMesh[] = [];
   root.traverse((o) => {
@@ -170,6 +172,8 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
   let headPitch = 0;
   // How far the body is turned off the way she was standing (zone yaw), for a held look at the board.
   let bodyOffset = 0;
+  // Which way she turns for a target that is almost straight behind her, kept so she does not flip sides.
+  let turnSide = 0;
   // Local rotation of each turned bone before and after the layer, so a bone the clip does not key is put back before the next frame.
   const layered: Array<{ bone: Object3D; pre: Quaternion; post: Quaternion }> = [];
   let applied = new Set<string>();
@@ -329,14 +333,24 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
       wanted = wrapPi(Math.atan2(d.x, d.z) - (root.rotation.y - bodyOffset));
       pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
     }
+    const latched = latchSide(wanted, turnSide);
+    wanted = latched.wanted;
+    turnSide = latched.side;
     // A walk turns her itself and ends with her at the zone's yaw, so the stance is dropped and the walk unwinds it.
     const bodyGoal = walk ? 0 : planGaze(wanted, mode).body;
     const nextOffset = bodyOffset + (bodyGoal - bodyOffset) * (1 - Math.exp(-dt * BODY_TURN_RATE));
     root.rotation.y += nextOffset - bodyOffset;
     bodyOffset = nextOffset;
 
-    const rest = wanted - bodyOffset;
-    const split = splitTurn(rest, mode);
+    // The animation has its own turn of chest and head (a gesture, an idle shift). Aim from where the head really points, and keep
+    // the head's turn against the chest, animation included, inside the limit.
+    const base = root.rotation.y - bodyOffset;
+    const headNow = frames.yaw('head');
+    const clipHead = headNow === null ? bodyOffset : wrapPi(headNow - base);
+    const clipTwist = frames.twist('spine_05', 'head') ?? 0;
+    const rest = wanted - clipHead;
+    const room = limitsOf(mode).headOnChest - Math.sign(rest) * clipTwist;
+    const split = splitTurn(rest, mode, room);
     const k = 1 - Math.exp(-dt * (glance ? GLANCE_FOLLOW_RATE : HEAD_FOLLOW_RATE));
     turn.spine_03 += (split.spine03 - turn.spine_03) * k;
     turn.spine_05 += (split.spine05 - turn.spine_05) * k;
