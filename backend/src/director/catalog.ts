@@ -1,7 +1,6 @@
-// The director's view of the equipment catalog. Search is lib/catalog-search.ts (EC2-13). What this file does not
-// have yet is the catalog v2 data in the deployed bundle, so `defaultCatalog` is empty and every object beat is a
-// board-only beat (DS-4) until someone passes entries to `createCatalogPort`. The dev server does that from the
-// catalog file when one exists.
+// The director's view of the equipment catalog. Search is lib/catalog-search.ts (EC2-13). `defaultCatalog` is empty,
+// which makes every object beat a board-only beat (DS-4). The ai Lambda passes the bundled catalog instead
+// (bundled-catalog.ts) and the dev server reads the catalog file.
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 import { buildCatalogIndex, MAX_CANDIDATES as SEARCH_MAX } from '../lib/catalog-search';

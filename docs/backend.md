@@ -74,7 +74,7 @@ Rate limits: the outline counts one lesson in the `lesson` scope. Beats have the
 
 Model tiers: `providers/model-routing.ts` maps tier and provider to a model (groq 20b for fast, 120b for strong, other providers keep their normal model). Override with `AGENT_MODELS`, for example `{"fast":{"groq":"openai/gpt-oss-20b"},"strong":{"google":"gemini-3-flash-preview"}}`.
 
-Catalog: `director/catalog.ts` uses `lib/catalog-search.ts`. The deployed bundle has no catalog v2 data yet, so object beats are board only there. The dev server loads `web/public/models/equipment/catalog.json` or `catalog.v2.json` when it has entries with `parts` and `actions`.
+Catalog: `director/catalog.ts` uses `lib/catalog-search.ts`. The ai Lambda bundles `web/public/models/equipment/catalog.json` (`director/bundled-catalog.ts`, imported only by `entry/ai.ts`), so the ids the director can pick are the ones in the glb files of the same build. The dev server reads the same file, or `catalog.v2.json`, when it has entries with `parts` and `actions`.
 
 ## Board images
 
