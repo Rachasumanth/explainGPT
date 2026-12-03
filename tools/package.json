@@ -14,6 +14,7 @@
     "objects:validate": "node validate-equipment.mjs",
     "equipment:sheet": "node contact-sheet.mjs --catalog ../web/public/models/equipment/catalog.json --per-sheet 48 --cols 8 --cell 220 --out ../assets-src/sheets/equipment",
     "screenshot": "node screenshot.mjs",
+    "soak": "node soak.mjs",
     "measure:head": "node measure-head-turn.mjs",
     "anim:download": "node download-anim-packs.mjs && node download-mocap.mjs",
     "anim:retarget": "node retarget-anim.mjs",
