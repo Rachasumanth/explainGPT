@@ -18,7 +18,8 @@ describe('voice package', () => {
     expect(voice.packaged).toBe(false);
     expect(fn.Properties.Code.ZipFile).toContain('503');
     expect(fn.Properties.Handler).toBe('index.handler');
-  });
+    // The first synth in a process loads the CDK libraries, which takes several seconds on a busy machine.
+  }, 60_000);
 
   it('uses the built directory and the real handler once the package exists', () => {
     const dir = mkdtempSync(join(tmpdir(), 'voice-build-'));
@@ -30,5 +31,5 @@ describe('voice package', () => {
     expect(fn.Properties.Handler).toBe('voice_service.lambda_handler.handler');
     expect(fn.Properties.Code.S3Key).toBeDefined();
     expect(fn.Properties.Code.ZipFile).toBeUndefined();
-  });
+  }, 60_000);
 });
