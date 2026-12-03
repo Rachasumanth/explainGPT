@@ -31,7 +31,11 @@ interface Indexed {
   tags: Set<string>;
   id: Set<string>;
   subjects: Set<string>;
+  /** Word sets that name the entry outright: its name first, then its id and aliases. */
+  names: string[];
 }
+
+const key = (tokens: Iterable<string>) => [...new Set(tokens)].sort().join(' ');
 
 export interface CatalogIndex {
   size: number;
@@ -47,6 +51,7 @@ export function buildIndex(entries: readonly CatalogEntry[]): CatalogIndex {
     tags: new Set(entry.tags.flatMap(tokenize)),
     id: new Set(tokenize(entry.id)),
     subjects: new Set(entry.subjects.flatMap(tokenize)),
+    names: [entry.name, entry.id.replace(/_/g, ' '), ...(entry.aliases ?? [])].map((n) => key(tokenize(n))),
   }));
   const byId = new Map(entries.map((e) => [e.id, e]));
 
@@ -86,13 +91,17 @@ export function buildIndex(entries: readonly CatalogEntry[]): CatalogIndex {
     search(query, limit = 5) {
       const tokens = [...new Set(tokenize(query))];
       if (tokens.length === 0) return [];
-      const scored: { entry: CatalogEntry; s: number; i: number }[] = [];
+      const queryKey = key(tokens);
+      const scored: { entry: CatalogEntry; s: number; i: number; rank: number; extra: number }[] = [];
       items.forEach((it, i) => {
         const s = score(it, tokens);
-        if (s > 0) scored.push({ entry: it.entry, s, i });
+        if (s > 0) scored.push({ entry: it.entry, s, i, rank: it.names[0] === queryKey ? 0 : it.names.includes(queryKey) ? 1 : 2, extra: [...it.name].filter((w) => !tokens.includes(w)).length });
       });
-      // Catalog order is the tie-break, which keeps the first (plainest) variant of a family on top.
-      scored.sort((a, b) => b.s - a.s || a.i - b.i);
+      // The object that is the word wins ("battery" is the battery, not the lemon battery): an exact name, then an exact
+      // alias or id, then fewest extra words, then tier 1 over tier 2. Catalog order is the last tie-break, which keeps the
+      // first (plainest) variant of a family on top.
+      const tier = (x: { entry: CatalogEntry }) => x.entry.tier ?? 2;
+      scored.sort((a, b) => a.rank - b.rank || (a.rank === 2 ? b.s - a.s : 0) || a.extra - b.extra || tier(a) - tier(b) || a.i - b.i);
       return scored.slice(0, limit).map((x) => x.entry);
     },
   };

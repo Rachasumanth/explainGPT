@@ -42,6 +42,14 @@ describe('viewer filter index', () => {
     expect(top(query)?.id).toBe(id);
   });
 
+  it.each([['battery', 'battery'], ['lemon battery', 'lemon_battery'], ['volcano', 'volcano'], ['volcano experiment', 'volcano_experiment'], ['baking soda volcano', 'volcano_experiment'], ['magnet', 'bar_magnet'], ['candle', 'candle'], ['heart', 'heart'], ['rocket', 'rocket']])('ranks the object that is the word first: "%s" gives %s', (query, id) => {
+    expect(top(query)?.id).toBe(id);
+  });
+
+  it('finds every built entry first by its own name', () => {
+    for (const e of entries) expect(top(e.name)?.id, e.name).toBe(e.id);
+  });
+
   it('handles plurals and filler words', () => {
     expect(top('the batteries')?.id).toBe('battery');
     expect(top('a model of the heart')?.id).toBe('heart');

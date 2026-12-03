@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildCatalogIndex, headNoun, searchCatalog, stem, tokenize, type SearchableEntry } from './catalog-search';
 
@@ -122,5 +123,19 @@ describe('exact and misspelled names', () => {
   it('does not correct words that are not close to a name, or that change the first letter', () => {
     expect(searchCatalog(CATALOG, 'french revolution')).toEqual([]);
     expect(searchCatalog(CATALOG, 'fandle')).toEqual([]);
+  });
+});
+
+describe('real catalog ranking', () => {
+  const real = JSON.parse(readFileSync(new URL('../../../web/public/models/equipment/catalog.json', import.meta.url), 'utf8')) as SearchableEntry[];
+  const index = buildCatalogIndex(real);
+  const first = (q: string) => index.search(q, 1)[0]?.entry.id;
+
+  it.each([['battery', 'battery'], ['lemon battery', 'lemon_battery'], ['volcano', 'volcano'], ['volcano experiment', 'volcano_experiment'], ['baking soda volcano', 'volcano_experiment'], ['magnet', 'bar_magnet'], ['candle', 'candle'], ['heart', 'heart'], ['rocket', 'rocket']])('"%s" gives %s', (query, id) => {
+    expect(first(query)).toBe(id);
+  });
+
+  it('finds every built entry first by its own name', () => {
+    for (const entry of real) expect(first(entry.name), entry.name).toBe(entry.id);
   });
 });

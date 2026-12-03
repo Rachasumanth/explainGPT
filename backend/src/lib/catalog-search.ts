@@ -93,6 +93,7 @@ interface Indexed<T extends SearchableEntry> {
   alias: Set<string>;
   aliasKeys: Set<string>;
   aliasWords?: Set<string>[];
+  idWords: Set<string>;
   family: Set<string>;
   tag: Set<string>;
   part: Set<string>;
@@ -116,6 +117,7 @@ export function buildCatalogIndex<T extends SearchableEntry>(entries: readonly T
     alias: new Set((entry.aliases ?? []).flatMap(tokenize)),
     aliasKeys: new Set((entry.aliases ?? []).map((a) => key(tokenize(a)))),
     aliasWords: (entry.aliases ?? []).map((a) => new Set(tokenize(a))),
+    idWords: new Set(tokenize(entry.id.replace(/_/g, ' '))),
     family: new Set(tokenize((entry.family ?? '').replace(/_/g, ' '))),
     tag: new Set((entry.tags ?? []).flatMap(tokenize)),
     part: new Set((entry.parts ?? []).flatMap((p) => tokenize(p.label))),
@@ -142,19 +144,21 @@ export function buildCatalogIndex<T extends SearchableEntry>(entries: readonly T
       return best;
     });
 
-  // The entry whose name or alias is wholly in the query. More words win, then one that has the head noun, then the
-  // word that comes first in the query.
+  // The entry whose name, alias or id words are wholly in the query. More words win, then one that has the head noun,
+  // then the word that comes first in the query, then a name over an alias or id.
   const findExact = (tokens: string[], head: string): Indexed<T> | undefined => {
     const at = new Map<string, number>();
     tokens.forEach((t, i) => { if (!at.has(t)) at.set(t, i); });
     let found: Indexed<T> | undefined;
     let foundSize = 0;
     let foundAt = Infinity;
+    let foundRank = 0;
     for (const it of items) {
-      for (const words of [it.name, ...(it.aliasWords ?? [])]) {
+      for (const [rank, words] of [[0, it.name], ...[...(it.aliasWords ?? []), it.idWords].map((w) => [1, w] as const)] as const) {
         if (!words.size || words.size < foundSize || [...words].some((w) => !at.has(w) || (words.size === 1 && GENERIC.has(w)))) continue;
         const first = words.has(head) ? -1 : Math.min(...[...words].map((w) => at.get(w) as number));
-        if (words.size > foundSize || first < foundAt || (first === foundAt && found && it.entry.id < found.entry.id)) { found = it; foundSize = words.size; foundAt = first; }
+        const better = words.size > foundSize || first < foundAt || (first === foundAt && (rank < foundRank || (rank === foundRank && found && it.entry.id < found.entry.id)));
+        if (better) { found = it; foundSize = words.size; foundAt = first; foundRank = rank; }
       }
     }
     return found;
