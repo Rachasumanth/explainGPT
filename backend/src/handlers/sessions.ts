@@ -19,7 +19,7 @@ async function who(deps: Deps, event: ApiEvent) {
 
 export async function getSession(deps: Deps, event: ApiEvent, id: string | undefined) {
   const identity = await who(deps, event);
-  const found = await deps.sessions.get(identity.userId, sessionId(id));
+  const found = await deps.sessions.get(identity.userId, sessionId(id), deps.now());
   if (!found) throw new HttpError(404, 'not_found', 'No such session.');
   return json(200, found);
 }

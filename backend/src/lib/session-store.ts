@@ -12,15 +12,18 @@ export interface StoredSession {
 }
 
 export interface SessionStore {
-  get(userId: string, sessionId: string): Promise<StoredSession | undefined>;
+  get(userId: string, sessionId: string, nowMs?: number): Promise<StoredSession | undefined>;
   put(userId: string, sessionId: string, body: SessionBody, nowMs?: number): Promise<StoredSession>;
 }
 
 export function dynamoSessionStore(table: string, client = DynamoDBDocumentClient.from(new DynamoDBClient({}))): SessionStore {
   return {
-    async get(userId, sessionId) {
+    async get(userId, sessionId, nowMs = Date.now()) {
       const res = await client.send(new GetCommand({ TableName: table, Key: { userId, sessionId } }));
       if (!res.Item) return undefined;
+      // DynamoDB deletes expired items some time after `ttl`, up to 48 hours later. Until then they would still be
+      // served, so a session older than 30 days could still be restored.
+      if (typeof res.Item.ttl === 'number' && res.Item.ttl <= Math.floor(nowMs / 1000)) return undefined;
       return fromItem(res.Item);
     },
     async put(userId, sessionId, body, nowMs = Date.now()) {
