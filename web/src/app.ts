@@ -39,6 +39,7 @@ function safeStorage(): Storage | null {
   try {
     return window.localStorage;
   } catch {
+    // Reading localStorage throws when the browser blocks it. Threads are then kept in memory for this visit.
     return null;
   }
 }
@@ -57,7 +58,16 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
   // Voice hook: the settings modal and the mute and voice prefs go through `speech` and `voiceHookFor` only.
   // The voice at /tts is an API route like the others, so its requests carry the token or guest signature too (PR-4).
   const speech = createSpeech({ localDeps: { fetch: createAuthedFetch(auth, config.apiBase), pingTimeoutMs: config.cognito ? CLOUD_PING_TIMEOUT_MS : undefined } });
-  const voice = voiceHookFor(speech);
+  const voiceHook = voiceHookFor(speech);
+  // A preview speaks through the same speech object as the lesson and replaces the line that is playing, so a lesson in
+  // progress is paused first and the student resumes it when they are done listening.
+  const voice: typeof voiceHook = {
+    ...voiceHook,
+    preview() {
+      if (director.get().state.phase === 'playing') director.pause();
+      voiceHook.preview();
+    },
+  };
   const applySpeechPrefs = () => {
     const p = prefs.get();
     speech.setMuted(p.muted);
@@ -149,6 +159,7 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
                 const res = await fetch(`${config.apiBase}/health`, { cache: 'no-store', signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
                 return res.ok;
               } catch {
+                // Unreachable or too slow: that is the answer the settings status shows.
                 return false;
               }
             },
