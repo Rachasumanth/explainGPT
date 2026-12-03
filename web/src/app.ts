@@ -100,7 +100,7 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
     setLighting: (mood) => scene.setLighting(MOOD_PRESET[mood]),
     onCameraShot: (shot) => showMode(modeForShot(shot)),
   });
-  chat = createChatSession({ director, ai, threads });
+  chat = createChatSession({ director, ai, threads, words: (w) => scene.equipment.search(w, 5).flatMap((e) => [e.name, ...(e.aliases ?? [])]) });
 
   bridge.equipment = scene.equipment;
   bridge.onTab = (tab) => holdCamera(modeForTab(tab));

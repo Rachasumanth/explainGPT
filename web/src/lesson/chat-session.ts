@@ -10,6 +10,7 @@ import { CHAT_OFFLINE_REPLY, localStarterReply } from './starters';
 import { statusFromFailure, statusFromLocal, statusFromMeta, type StatusInfo } from './status';
 import { afterAnswer, afterBeat, afterLesson, starterChips } from './suggestions';
 import { openerBeat } from './templates';
+import { correctTopic, type WordSource } from './topic-spell';
 
 export interface ChatMessage {
   id: number;
@@ -53,6 +54,8 @@ export interface ChatSessionDeps {
   director: ChatDirector;
   ai: Pick<AiClient, 'chat'>;
   threads: Pick<ThreadStore, 'save' | 'load' | 'list'>;
+  /** Extra words a misspelled topic can be fixed to, such as the names of the 3D objects. */
+  words?: WordSource;
   now?: () => number;
 }
 
@@ -316,10 +319,22 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       emit();
       return;
     }
-    if (isLessonRequest(text)) {
+    const request = isLessonRequest(text);
+    // A clear fix starts the lesson on the corrected word. Only a word with two equally close fixes is asked about.
+    const fix = correctTopic(request ? lessonTopic(text) : text, deps.words);
+    if (request && fix.ambiguous) {
+      if (record) addStudent(text);
+      const { word, options } = fix.ambiguous;
+      addMessage({ role: 'teacher', paragraphs: [`Did you mean ${options.join(' or ')} when you wrote ${word}?`], kind: 'say' });
+      chatChips = options.map((o) => `Explain ${o}`);
+      persist();
+      emit();
+      return;
+    }
+    if (request || (fix.changed && /^[A-Za-z]+$/.test(text))) {
       if (record) addStudent(text);
       chatChips = [];
-      director.start(lessonTopic(text));
+      director.start(fix.topic);
       persist();
       return;
     }

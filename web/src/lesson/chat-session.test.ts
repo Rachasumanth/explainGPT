@@ -17,7 +17,7 @@ function states(...events: LessonEvent[]): LessonState {
 const planning = () => states({ type: 'start', topic: 'gravity' });
 const playing = () => reduce(planning(), { type: 'planReady', seq: 1, lesson, source: 'ai' });
 
-function setup() {
+function setup(words?: (word: string) => readonly string[]) {
   let view: DirectorView = { state: initialState, status: { kind: 'none' }, caption: '', captionSentence: '', turns: [] };
   const subs = new Set<(v: DirectorView) => void>();
   const set = (patch: Partial<DirectorView>) => {
@@ -45,7 +45,7 @@ function setup() {
     list: vi.fn((): ThreadMeta[] => []),
   };
   let t = 0;
-  const session = createChatSession({ director, ai: { chat }, threads, now: () => ++t });
+  const session = createChatSession({ director, ai: { chat }, threads, ...(words ? { words } : {}), now: () => ++t });
   return { session, director, chat, threads, saved, set, view: () => view };
 }
 
@@ -274,5 +274,41 @@ describe('threads', () => {
     const id = t.session.get().threadId;
     await t.session.openThread('nope-nope-1');
     expect(t.session.get().threadId).toBe(id);
+  });
+});
+
+describe('a misspelled topic', () => {
+  const objects = (w: string) => (w.startsWith('r') ? ['rocket', 'racket', 'Space shuttle'] : []);
+
+  it('starts the lesson on the corrected word without asking', () => {
+    const t = setup(objects);
+    t.session.submit('explain about roket');
+    expect(t.director.start).toHaveBeenCalledWith('rocket');
+    expect(t.chat).not.toHaveBeenCalled();
+  });
+
+  it('corrects a lone word and a word from the built-in lessons', () => {
+    const t = setup(objects);
+    t.session.submit('rocet');
+    expect(t.director.start).toHaveBeenLastCalledWith('rocket');
+    const u = setup();
+    u.session.submit('Explain photosynthsis');
+    expect(u.director.start).toHaveBeenCalledWith('photosynthesis');
+  });
+
+  it('asks only when two words are equally close, and does not start a lesson', () => {
+    const t = setup(objects);
+    t.session.submit('explain rucket');
+    expect(t.director.start).not.toHaveBeenCalled();
+    expect(t.chat).not.toHaveBeenCalled();
+    expect(JSON.stringify(t.session.get().messages.at(-1))).toContain('Did you mean racket or rocket');
+  });
+
+  it('leaves a correctly spelled topic alone', () => {
+    const t = setup(objects);
+    t.session.submit('explain rocket');
+    expect(t.director.start).toHaveBeenCalledWith('rocket');
+    t.session.submit('explain the French Revolution');
+    expect(t.director.start).toHaveBeenLastCalledWith('the French Revolution');
   });
 });
