@@ -30,7 +30,8 @@
           "**/.env",
           "**/.env.local",
           "**/.env.*.local",
-          "**/*.pem"
+          "**/*.pem",
+          "~/.aws/**"
         ],
         "effect": "deny"
       },
@@ -98,7 +99,9 @@
           "curl -s*127.0.0.1*",
           "curl -s*api.unsplash.com*",
           "git push origin main",
-          "git push"
+          "git push",
+          "ffmpeg *",
+          "ffprobe *"
         ],
         "exclude": [
           "npm publish*",
@@ -120,7 +123,14 @@
           "git push -f*",
           "git reset --hard*",
           "git clean*",
-          "chmod 000*"
+          "chmod 000*",
+          "aws *",
+          "npx cdk deploy*",
+          "npx cdk destroy*",
+          "cdk deploy*",
+          "cdk destroy*",
+          "npm run deploy*",
+          "npm run destroy*"
         ],
         "effect": "deny"
       },

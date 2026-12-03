@@ -33,7 +33,8 @@
           "**/.env",
           "**/.env.local",
           "**/.env.*.local",
-          "**/*.pem"
+          "**/*.pem",
+          "~/.aws/**"
         ],
         "effect": "deny"
       },
@@ -82,7 +83,9 @@
           "du *",
           "python3 *",
           "git push",
-          "git push origin main"
+          "git push origin main",
+          "ffmpeg *",
+          "ffprobe *"
         ],
         "exclude": [
           "npm publish*"
@@ -103,7 +106,14 @@
           "sudo *",
           "rm -rf *",
           "git push --force*",
-          "git reset --hard*"
+          "git reset --hard*",
+          "aws *",
+          "npx cdk deploy*",
+          "npx cdk destroy*",
+          "cdk deploy*",
+          "cdk destroy*",
+          "npm run deploy*",
+          "npm run destroy*"
         ],
         "effect": "deny"
       },
