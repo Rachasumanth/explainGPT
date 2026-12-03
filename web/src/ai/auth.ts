@@ -9,6 +9,7 @@ import {
   InitiateAuthCommand,
   SignUpCommand,
 } from '@aws-sdk/client-cognito-identity-provider';
+import { z } from 'zod';
 import type { CognitoConfig } from './config';
 import { signRequest, type AwsCredentials } from './sigv4';
 
@@ -69,12 +70,14 @@ const TOKENS_KEY = 'explaingpt.tokens';
 // Refresh a little early so a token does not expire between signing and arriving.
 const SKEW_MS = 60_000;
 
-interface Tokens {
-  idToken: string;
-  refreshToken: string;
-  email: string;
-  expiresAt: number;
-}
+// The tokens come back out of sessionStorage, which any script on the page can write, so they are checked like any input.
+const tokensSchema = z.object({
+  idToken: z.string().min(1),
+  refreshToken: z.string().min(1),
+  email: z.string().min(1),
+  expiresAt: z.number().finite(),
+});
+type Tokens = z.infer<typeof tokensSchema>;
 
 interface GuestCreds extends AwsCredentials {
   expiresAt: number;
@@ -88,6 +91,7 @@ export function jwtExpiryMs(token: string): number | undefined {
     const exp = (JSON.parse(json) as { exp?: unknown }).exp;
     return typeof exp === 'number' ? exp * 1000 : undefined;
   } catch {
+    // Not base64 or not JSON: the caller falls back to a default lifetime.
     return undefined;
   }
 }
@@ -134,16 +138,24 @@ export function createCognitoAuth(cfg: CognitoConfig, deps: AuthDeps = {}): Auth
   function readTokens(): Tokens | undefined {
     try {
       const raw = session.getItem(TOKENS_KEY);
-      return raw ? (JSON.parse(raw) as Tokens) : undefined;
+      if (!raw) return undefined;
+      const parsed = tokensSchema.safeParse(JSON.parse(raw));
+      // A damaged entry means signed out. Showing a user with no email and failing every refresh would be worse.
+      return parsed.success ? parsed.data : undefined;
     } catch {
+      // Blocked storage or text that is not JSON: signed out.
       return undefined;
     }
   }
 
   function saveTokens(t: Tokens | undefined) {
     tokens = t;
-    if (t) session.setItem(TOKENS_KEY, JSON.stringify(t));
-    else session.removeItem(TOKENS_KEY);
+    try {
+      if (t) session.setItem(TOKENS_KEY, JSON.stringify(t));
+      else session.removeItem(TOKENS_KEY);
+    } catch {
+      // Full or blocked storage. The tokens stay in memory, so this visit works and a reload signs out.
+    }
   }
 
   async function fetchGuestCreds(): Promise<GuestCreds> {
@@ -163,7 +175,11 @@ export function createCognitoAuth(cfg: CognitoConfig, deps: AuthDeps = {}): Auth
     const newId = async () => {
       const out = (await identity.send(new GetIdCommand({ IdentityPoolId: cfg.identityPoolId }))) as { IdentityId?: string };
       if (!out.IdentityId) throw new Error('No guest identity was issued.');
-      local.setItem(ID_KEY, out.IdentityId);
+      try {
+        local.setItem(ID_KEY, out.IdentityId);
+      } catch {
+        // Not remembered across reloads. The identity still works for this visit.
+      }
       return out.IdentityId;
     };
     const cached = local.getItem(ID_KEY);

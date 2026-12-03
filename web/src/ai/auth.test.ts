@@ -174,4 +174,44 @@ describe('signed in user', () => {
     expect(a.info().kind).toBe('guest');
     expect(session.map.size).toBe(0);
   });
+
+  it('treats a damaged stored token as signed out', () => {
+    for (const raw of ['{}', '"x"', 'not json', JSON.stringify({ idToken: 'a', refreshToken: 'b', email: 'e' })]) {
+      const session = storage();
+      session.map.set('explaingpt.tokens', raw);
+      const a = createCognitoAuth(cfg, { identity: identityFake(), idp: { send: vi.fn() }, local: storage(), session, sign });
+      expect(a.info().kind).toBe('guest');
+    }
+  });
+
+  it('reads back tokens it stored itself', async () => {
+    const idp = { send: vi.fn(async () => ({ AuthenticationResult: { IdToken: futureJwt(), RefreshToken: 'r' } })) };
+    const session = storage();
+    await createCognitoAuth(cfg, { identity: identityFake(), idp, local: storage(), session, sign }).signIn('me@example.com', 'pw');
+    const again = createCognitoAuth(cfg, { identity: identityFake(), idp, local: storage(), session, sign });
+    expect(again.info()).toEqual({ kind: 'user', email: 'me@example.com' });
+  });
+
+  it('signs in for this visit when storage refuses the tokens', async () => {
+    const idp = { send: vi.fn(async () => ({ AuthenticationResult: { IdToken: futureJwt(), RefreshToken: 'r' } })) };
+    const session = storage();
+    session.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    const a = createCognitoAuth(cfg, { identity: identityFake(), idp, local: storage(), session, sign });
+    await a.signIn('me@example.com', 'pw');
+    expect(a.info().kind).toBe('user');
+  });
+});
+
+describe('guest identity storage', () => {
+  it('still gets credentials when the identity id cannot be remembered', async () => {
+    const local = storage();
+    local.setItem = () => {
+      throw new DOMException('blocked', 'SecurityError');
+    };
+    const a = createCognitoAuth(cfg, { identity: identityFake(), idp: { send: vi.fn() }, local, session: storage(), sign });
+    const r = await a.forRequest(spec());
+    expect(r.url).toBe('https://api.example/guest/api/lesson');
+  });
 });
