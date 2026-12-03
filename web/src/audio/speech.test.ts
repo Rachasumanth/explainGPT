@@ -287,6 +287,36 @@ describe('createSpeech engine selection', () => {
     speech.dispose();
   });
 
+  it('hands the line to the next engine when the local engine throws instead of failing', async () => {
+    const { engine, state } = fakeLocal(true);
+    engine.speak = () => {
+      throw new Error('no audio context');
+    };
+    const speech = make(engine);
+    await flush();
+    const line = speech.speak(text);
+    await flush();
+    expect(state.lines).toHaveLength(0);
+    expect(synth.last.text).toBe(text);
+    synth.last.onstart?.({});
+    synth.last.onend?.({});
+    await expect(line.done).resolves.toBe('ended');
+    expect(speech.status().localReachable).toBe(false);
+    speech.dispose();
+  });
+
+  it('does not leave the wait for the first health check running after a cancel', async () => {
+    const { engine } = fakeLocal(true);
+    engine.ping = () => new Promise<boolean>((r) => setTimeout(() => r(true), 1400));
+    const speech = make(engine);
+    const line = speech.speak(text);
+    line.cancel();
+    await vi.advanceTimersByTimeAsync(1450);
+    // Only the 30 second health check is left.
+    expect(vi.getTimerCount()).toBe(1);
+    speech.dispose();
+  });
+
   it('does not start an engine for a line cancelled while the check was pending', async () => {
     const { engine, state } = fakeLocal(true);
     engine.ping = () => new Promise<boolean>(() => undefined);

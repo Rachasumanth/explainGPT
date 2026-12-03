@@ -75,22 +75,32 @@ export function createBrowserEngine(deps: BrowserEngineDeps = {}): BrowserEngine
   // After the first wait for voices there is no point in waiting again.
   let voicesSettled = false;
 
-  function voicesReady(): Promise<void> | null {
+  /** Waits for the voice list. `stop` ends the wait for a line that was cancelled, without marking the list as settled. */
+  function voicesReady(): { ready: Promise<void>; stop(): void } | null {
     if (!synth || voicesSettled) return null;
     if (synth.getVoices().length > 0 || !synth.addEventListener) {
       voicesSettled = true;
       return null;
     }
-    return new Promise<void>((resolve) => {
-      const done = () => {
+    let release!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      const cleanup = () => {
         clearTimeout(timer);
         synth.removeEventListener?.('voiceschanged', done);
+      };
+      const done = () => {
+        cleanup();
         voicesSettled = true;
+        resolve();
+      };
+      release = () => {
+        cleanup();
         resolve();
       };
       const timer = setTimeout(done, VOICES_WAIT_MS);
       synth.addEventListener!('voiceschanged', done);
     });
+    return { ready, stop: release };
   }
 
   function speak(text: string, opts: SpeakOptions = {}): EngineLine {
@@ -129,10 +139,12 @@ export function createBrowserEngine(deps: BrowserEngineDeps = {}): BrowserEngine
       live.delete(utterance);
     };
 
+    let stopWaiting: (() => void) | undefined;
     const finish = (result: SpeakResult) => {
       if (settled) return;
       settled = true;
       clearTimers();
+      stopWaiting?.();
       if (utterance) {
         detach();
         // After a normal end this is a no-op. It matters for cancel, for an engine that hung without an end event
@@ -264,8 +276,10 @@ export function createBrowserEngine(deps: BrowserEngineDeps = {}): BrowserEngine
       return handle;
     }
     const wait = voicesReady();
-    if (wait) void wait.then(issue);
-    else issue();
+    if (wait) {
+      stopWaiting = wait.stop;
+      void wait.ready.then(issue);
+    } else issue();
     return handle;
   }
 

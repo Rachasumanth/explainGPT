@@ -30,6 +30,8 @@ export interface AudioContextLike {
   readonly state: string;
   readonly destination: unknown;
   resume(): Promise<void>;
+  /** Releases the audio hardware. Optional so test doubles stay small. */
+  close?(): Promise<void>;
   decodeAudioData(data: ArrayBuffer): Promise<AudioBufferLike>;
   createBufferSource(): SourceLike;
   createGain(): GainLike;
@@ -79,6 +81,7 @@ function parseWordTimes(header: string | null, textLength: number): Array<[numbe
     const words = parsed.data.filter(([c]) => c < textLength);
     return words.length ? words : null;
   } catch {
+    // A damaged header only costs the exact word times: the words are then spread over the audio length.
     return null;
   }
 }
@@ -151,6 +154,7 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
     try {
       c = context();
     } catch {
+      // No Web Audio here. Lines then fail over to the next engine when they try to play.
       return;
     }
     if (c.state === 'running') return stopListening();
@@ -158,6 +162,7 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
       () => {
         if (c.state === 'running') stopListening();
       },
+      // Not allowed yet. The next click or key press tries again.
       () => undefined,
     );
   }
@@ -166,11 +171,13 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
     for (const g of GESTURES) target.addEventListener(g, onGesture, true);
   }
 
-  async function waitRunning(c: AudioContextLike, ms: number): Promise<boolean> {
+  async function waitRunning(c: AudioContextLike, ms: number, stop: () => boolean): Promise<boolean> {
     if (c.state === 'running') return true;
+    // A refused resume is the "locked" case the loop below waits out.
     void c.resume().catch(() => undefined);
     const until = Date.now() + ms;
-    while (Date.now() < until) {
+    // A cancelled line stops polling at once instead of keeping a timer for the rest of the wait.
+    while (!stop() && Date.now() < until) {
       await new Promise((r) => setTimeout(r, 50));
       if (c.state === 'running') return true;
     }
@@ -187,6 +194,7 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
       if (health.success) credit = health.data.voiceName;
       return health.success;
     } catch {
+      // Refused, timed out or not JSON: the service is not usable.
       return false;
     } finally {
       clearTimeout(timer);
@@ -269,6 +277,8 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
     let prev: Promise<unknown> = Promise.resolve();
     const loading = chunks.map((chunk) => {
       const p = prev.then(() => (settled ? Promise.reject(new Error('cancelled')) : load(chunk)));
+      // `prev` keeps the chain going after a failed chunk, and the second catch marks `p` as handled: its failure is
+      // reported through `play`, which awaits it.
       prev = p.catch(() => undefined);
       p.catch(() => undefined);
       return p;
@@ -310,7 +320,7 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
         const loaded = await loading[i]!;
         if (settled) return;
         const c = context();
-        if (i === 0 && !(await waitRunning(c, UNLOCK_WAIT_MS))) throw new Error('audio locked');
+        if (i === 0 && !(await waitRunning(c, UNLOCK_WAIT_MS, () => settled))) throw new Error('audio locked');
         if (settled) return;
         const when = Math.max(c.currentTime + LEAD_S, nextAt);
         schedule(c, loaded, when, i === 0);
@@ -331,6 +341,7 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
       if (allScheduled && t >= endAt && nextEvent >= events.length) finish('ended');
     }, TICK_MS);
 
+    // A chunk that did not load, decode or play ends the line as failed, and the speech layer moves to the next engine.
     play().catch(() => finish('failed'));
     return handle;
   }
@@ -349,6 +360,12 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
       disposed = true;
       stopListening();
       active?.cancel();
+      // The browser allows only a few audio contexts per page, and a leaked one keeps the output device open.
+      const c = ctx;
+      ctx = null;
+      analyser = null;
+      master = null;
+      c?.close?.().catch(() => undefined);
     },
   };
 }

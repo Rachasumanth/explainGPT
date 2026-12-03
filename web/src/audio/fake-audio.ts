@@ -33,6 +33,7 @@ export class FakeAudioContext implements AudioContextLike {
   /** When false, resume() hangs like Chrome does before the first gesture. */
   allowed = true;
   resumeCalls = 0;
+  closed = false;
 
   constructor(opts: { suspended?: boolean } = {}) {
     if (opts.suspended) {
@@ -51,6 +52,11 @@ export class FakeAudioContext implements AudioContextLike {
     this.resumeCalls++;
     if (!this.allowed) return new Promise(() => undefined);
     this.state = 'running';
+    return Promise.resolve();
+  }
+  close(): Promise<void> {
+    this.closed = true;
+    this.state = 'closed';
     return Promise.resolve();
   }
   // The fake service encodes the audio length in the body: one byte per millisecond.

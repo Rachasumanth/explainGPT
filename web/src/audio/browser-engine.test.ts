@@ -250,6 +250,18 @@ describe('browser engine', () => {
       expect(lazy.spoken).toHaveLength(0);
       await expect(s.done).resolves.toBe('cancelled');
     });
+
+    it('stops waiting for voices when the line is cancelled, and waits again for the next line', async () => {
+      const lazy = new LazyVoiceSynth();
+      const e = make(lazy);
+      e.speak(text).cancel();
+      expect(lazy.listenerCount).toBe(0);
+      expect(vi.getTimerCount()).toBe(0);
+      // The list never arrived, so the next line still waits for it instead of speaking with no voice.
+      e.speak(text);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(lazy.spoken).toHaveLength(0);
+    });
   });
 });
 

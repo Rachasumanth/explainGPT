@@ -3,6 +3,7 @@ import { createLocalEngine, type LocalDeps, type LocalEngine } from './local-eng
 import { createTimerEngine } from './timer-engine';
 import type {
   EngineLine,
+  EngineResult,
   EngineName,
   SpeakOptions,
   SpeakResult,
@@ -83,6 +84,7 @@ export function createSpeech(deps: SpeechDeps = {}): VoiceSpeech {
     if (checking) return checking;
     checking = local
       .ping()
+      // An unreachable service is a normal answer here, it means "not up".
       .catch(() => false)
       .then((up) => {
         localUp = up;
@@ -134,7 +136,12 @@ export function createSpeech(deps: SpeechDeps = {}): VoiceSpeech {
 
     void (async () => {
       if (!text.trim()) return settle('ended');
-      if (local && localUp === null) await Promise.race([recheck(), new Promise((r) => setTimeout(r, FIRST_CHECK_WAIT_MS))]);
+      if (local && localUp === null) {
+        let giveUp: ReturnType<typeof setTimeout> | undefined;
+        await Promise.race([recheck(), new Promise((r) => (giveUp = setTimeout(r, FIRST_CHECK_WAIT_MS)))]);
+        // The check usually answers first, and a cancelled line must not leave the timer behind.
+        clearTimeout(giveUp);
+      }
       for (const engine of order()) {
         if (cancelled) return settle('cancelled');
         const rest = text.slice(offset);
@@ -143,17 +150,25 @@ export function createSpeech(deps: SpeechDeps = {}): VoiceSpeech {
         activeEngine = engine.name;
         notify();
         const base = offset;
-        line = engine.speak(rest, {
-          ...opts,
-          onWord: opts.onWord && ((i, t) => opts.onWord!(i + base, t)),
-          // A fallback engine starting mid-line must not look like a fresh line to the lip sync.
-          onStart: (t) => {
-            if (startedOnce && base > 0) return;
-            startedOnce = true;
-            opts.onStart?.(t);
-          },
-        });
-        const result = await line.done;
+        let result: EngineResult = 'failed';
+        line = null;
+        try {
+          line = engine.speak(rest, {
+            ...opts,
+            onWord: opts.onWord && ((i, t) => opts.onWord!(i + base, t)),
+            // A fallback engine starting mid-line must not look like a fresh line to the lip sync.
+            onStart: (t) => {
+              if (startedOnce && base > 0) return;
+              startedOnce = true;
+              opts.onStart?.(t);
+            },
+          });
+          result = await line.done;
+        } catch {
+          // An engine that throws counts as a failed engine, and the next one takes the line from here. Without this the
+          // lesson would wait for a line that never ends.
+          result = 'failed';
+        }
         if (cancelled || result === 'cancelled') return settle('cancelled');
         if (result === 'ended') return settle('ended');
         // This engine failed. Remember it, and go on from the last word it reached.
@@ -161,7 +176,7 @@ export function createSpeech(deps: SpeechDeps = {}): VoiceSpeech {
           localUp = false;
           notify();
         }
-        offset = base + line.spokenChars();
+        offset = base + (line?.spokenChars() ?? 0);
       }
       settle('ended');
     })();

@@ -270,12 +270,32 @@ describe('local engine', () => {
       engine.dispose();
     });
 
+    it('stops polling for the unlock as soon as the line is cancelled', async () => {
+      const { engine } = setup(undefined, { suspended: true });
+      const line = engine.speak(text);
+      await vi.advanceTimersByTimeAsync(300);
+      line.cancel();
+      await vi.advanceTimersByTimeAsync(100);
+      // Nothing of the line is left: no poll, no fetch timeout, no tick.
+      expect(vi.getTimerCount()).toBe(0);
+      await expect(line.done).resolves.toBe('cancelled');
+    });
+
     it('gives the line to the next engine when no gesture comes', async () => {
       const { engine } = setup(undefined, { suspended: true });
       const line = engine.speak(text);
       await vi.advanceTimersByTimeAsync(UNLOCK_WAIT_MS + 200);
       await expect(line.done).resolves.toBe('failed');
     });
+  });
+
+  it('closes the audio context on dispose', async () => {
+    const { engine, ctx } = setup();
+    const line = engine.speak(text);
+    await vi.advanceTimersByTimeAsync(100);
+    engine.dispose();
+    expect(ctx.closed).toBe(true);
+    await expect(line.done).resolves.toBe('cancelled');
   });
 
   describe('ping', () => {
