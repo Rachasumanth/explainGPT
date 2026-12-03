@@ -2,6 +2,7 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { KeyPool } from '../providers/key-pool';
 import { BoardImageSchema, type BoardImage } from './direction';
+import { safeSlice, stripHtml } from './schema';
 import { HttpError, logEvent } from './http';
 
 // Hosts the browser is ever pointed at. Anything else returned by the upstream API is dropped (SEC-602).
@@ -40,7 +41,8 @@ export function hostAllowed(url: string, hosts: readonly string[]): boolean {
   }
 }
 
-const plain = (v: unknown) => (typeof v === 'string' ? v.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 120) : undefined);
+// Metadata from Commons is HTML and can be long. stripHtml is linear, the regex that was here was not.
+const plain = (v: unknown) => (typeof v === 'string' ? safeSlice(stripHtml(v), 120) : undefined);
 
 export async function searchMedia(q: string, fetchFn: typeof fetch = fetch, timeoutMs = 5000): Promise<MediaItem[]> {
   const params = new URLSearchParams({
@@ -89,6 +91,12 @@ const UTM = 'utm_source=explaingpt&utm_medium=referral';
 const DAY_SEC = 24 * 3600;
 // A miss is cached too, so a query nobody can illustrate does not burn the 50 requests per hour per key.
 const MISS_TTL_SEC = 3600;
+// A search that failed (quota, network, secret) says nothing about the query. A short life keeps it from being
+// remembered as "no picture exists" for an hour, in a table every container shares.
+const DEGRADED_MISS_TTL_SEC = 60;
+const DEGRADED_HIT_TTL_SEC = 600;
+// The media Lambda has 10 s. Several keys at 4 s each, then Commons at 4 s more, would not fit.
+const DEFAULT_BUDGET_MS = 7000;
 const KEY_COOLDOWN_LIMIT_MS = 10 * 60_000;
 const KEY_COOLDOWN_AUTH_MS = 60 * 60_000;
 
@@ -256,22 +264,26 @@ export interface MediaServiceConfig {
   cache: MediaCache;
   now?: () => number;
   timeoutMs?: number;
+  /** Time for one lookup across every key and both services. */
+  budgetMs?: number;
 }
 
 export function createMediaService(cfg: MediaServiceConfig): MediaService {
   const now = cfg.now ?? Date.now;
   const timeoutMs = cfg.timeoutMs ?? 4000;
+  const budgetMs = cfg.budgetMs ?? DEFAULT_BUDGET_MS;
   let pool: KeyPool | undefined;
+  let poolSignature = '';
   let lastGoodKey: string | undefined;
   const inFlight = new Map<string, Promise<CacheEntry>>();
 
-  async function unsplashSearch(query: string, apiKey: string): Promise<UnsplashPhoto[]> {
+  async function unsplashSearch(query: string, apiKey: string, limitMs: number): Promise<UnsplashPhoto[]> {
     const params = new URLSearchParams({ query, per_page: '12', orientation: 'landscape', content_filter: 'high' });
     let res: Response;
     try {
       res = await cfg.fetch(`https://api.unsplash.com/search/photos?${params}`, {
         headers: { authorization: `Client-ID ${apiKey}`, 'accept-version': 'v1' },
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(limitMs),
       });
     } catch {
       throw new Error('unsplash unreachable');
@@ -288,7 +300,8 @@ export function createMediaService(cfg: MediaServiceConfig): MediaService {
   async function trackUse(location: string): Promise<void> {
     if (!hostAllowed(location, ['api.unsplash.com'])) return;
     // Any working key will do, and using the last good one leaves the search rotation alone.
-    const apiKey = lastGoodKey ?? (await cfg.keys())[0];
+    const keys = await cfg.keys().catch(() => [] as string[]);
+    const apiKey = lastGoodKey && keys.includes(lastGoodKey) ? lastGoodKey : keys[0];
     if (!apiKey) return;
     try {
       const res = await cfg.fetch(location, { headers: { authorization: `Client-ID ${apiKey}`, 'accept-version': 'v1' }, signal: AbortSignal.timeout(2000) });
@@ -298,55 +311,74 @@ export function createMediaService(cfg: MediaServiceConfig): MediaService {
     }
   }
 
-  async function fromUnsplash(query: string): Promise<CacheEntry | null> {
-    const keys = await cfg.keys();
-    if (!keys.length) return null;
-    pool ??= new KeyPool(keys, now);
+  // `degraded` is true when a service could not answer, as opposed to answering that it has nothing.
+  async function fromUnsplash(query: string, deadline: number): Promise<{ entry: CacheEntry | null; degraded: boolean }> {
+    let keys: string[];
+    try {
+      keys = await cfg.keys();
+    } catch {
+      return { entry: null, degraded: true };
+    }
+    if (!keys.length) return { entry: null, degraded: false };
+    // The keys can change while the container lives (the secret is re-read). A pool built from the old list would
+    // keep rotating keys that are gone and never see the new ones.
+    const signature = keys.join('\n');
+    if (!pool || signature !== poolSignature) {
+      pool = new KeyPool(keys, now);
+      poolSignature = signature;
+    }
     const tried = new Set<number>();
+    let degraded = false;
     for (let i = 0; i < keys.length; i++) {
+      const left = deadline - now();
+      if (left < 300) return { entry: null, degraded: true };
       const next = pool.next(tried);
-      if (!next) return null;
+      if (!next) return { entry: null, degraded: true };
       tried.add(next.index);
       try {
-        const picked = pickUnsplash(await unsplashSearch(query, next.key.value), query);
+        const picked = pickUnsplash(await unsplashSearch(query, next.key.value, Math.min(timeoutMs, left)), query);
         lastGoodKey = next.key.value;
-        if (!picked) return null;
+        if (!picked) return { entry: null, degraded };
         const download = str(picked.photo.links?.download_location);
-        return { image: picked.image, download: hostAllowed(download, ['api.unsplash.com']) ? download : undefined };
+        return { entry: { image: picked.image, download: hostAllowed(download, ['api.unsplash.com']) ? download : undefined }, degraded };
       } catch (err) {
+        degraded = true;
         if (err instanceof KeyRejected) {
           pool.cool(next.index, err.status === 401 ? KEY_COOLDOWN_AUTH_MS : KEY_COOLDOWN_LIMIT_MS);
+          if (lastGoodKey === next.key.value) lastGoodKey = undefined;
           logEvent('unsplash_key_rejected', { status: err.status, key: next.key.label });
           continue;
         }
-        return null;
+        return { entry: null, degraded };
       }
     }
-    return null;
+    return { entry: null, degraded };
   }
 
-  async function fromWikimedia(query: string): Promise<BoardImage | null> {
+  async function fromWikimedia(query: string, deadline: number): Promise<{ image: BoardImage | null; degraded: boolean }> {
+    const left = deadline - now();
+    if (left < 300) return { image: null, degraded: true };
     let items: MediaItem[];
     try {
-      items = await searchMedia(query, cfg.fetch, timeoutMs);
+      items = await searchMedia(query, cfg.fetch, Math.min(timeoutMs, left));
     } catch {
-      return null;
+      return { image: null, degraded: true };
     }
     const usable = items.filter((m) => sharesStem(query, m.title));
     const item = usable.find((m) => m.width > m.height) ?? usable[0];
-    if (!item) return null;
+    if (!item) return { image: null, degraded: false };
     const parsed = BoardImageSchema.safeParse({
       url: item.thumbUrl,
       width: item.width,
       height: item.height,
       alt: item.title,
       // The credit and license travel in the author string, because the contract has no license field.
-      author: [item.artist || 'Wikimedia Commons', item.license].join(', ').slice(0, 80),
+      author: safeSlice([item.artist || 'Wikimedia Commons', item.license].join(', '), 80),
       authorUrl: item.pageUrl,
       sourceUrl: item.pageUrl,
       provider: 'wikimedia',
     });
-    return parsed.success ? parsed.data : null;
+    return { image: parsed.success ? parsed.data : null, degraded: false };
   }
 
   async function resolve(query: string, key: string): Promise<CacheEntry> {
@@ -356,13 +388,18 @@ export function createMediaService(cfg: MediaServiceConfig): MediaService {
     } catch {
       // a broken cache only costs an upstream call
     }
-    let entry = await fromUnsplash(query);
+    const deadline = now() + budgetMs;
+    const unsplash = await fromUnsplash(query, deadline);
+    let entry = unsplash.entry;
+    let degraded = unsplash.degraded;
     if (!entry) {
-      const image = await fromWikimedia(query);
-      entry = { image };
+      const wiki = await fromWikimedia(query, deadline);
+      entry = { image: wiki.image };
+      degraded ||= wiki.degraded;
     }
-    logEvent('media_resolved', { provider: entry.image?.provider ?? 'none' });
-    await cfg.cache.set(key, entry, entry.image ? DAY_SEC : MISS_TTL_SEC).catch(() => undefined);
+    logEvent('media_resolved', { provider: entry.image?.provider ?? 'none', degraded });
+    const ttl = degraded ? (entry.image ? DEGRADED_HIT_TTL_SEC : DEGRADED_MISS_TTL_SEC) : entry.image ? DAY_SEC : MISS_TTL_SEC;
+    await cfg.cache.set(key, entry, ttl).catch(() => undefined);
     return entry;
   }
 
