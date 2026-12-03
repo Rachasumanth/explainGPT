@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PRUNE, prune, treeBytes } from '../deploy/build-voice.mjs';
 import { awsEnv, parseDotenv, repoRoot } from '../deploy/lib.mjs';
-import { SECRET_KEYS, buildSecret, putArgs } from '../deploy/secrets.mjs';
+import { SECRET_KEYS, buildSecret, putCommandInput } from '../deploy/secrets.mjs';
 import { cacheMaxAge, headerProblems, pageProblems } from '../deploy/smoke.mjs';
 import { CACHE, invalidationArgs, uploadPlan } from '../deploy/upload.mjs';
 import { envFromOutputs, outputsFromFile } from '../deploy/write-env.mjs';
@@ -114,10 +114,11 @@ describe('secrets (PR-6)', () => {
     expect([...SECRET_KEYS].sort()).toEqual(names.sort());
   });
 
-  it('passes the value through stdin: the CLI arguments carry no key', () => {
-    const args = putArgs();
-    expect(args).toContain('file:///dev/stdin');
-    expect(args.join(' ')).not.toMatch(/gsk_|key/i);
+  it('sends the value in the SDK request body, never as a command-line argument', () => {
+    const json = buildSecret({ GROQ_API_KEYS: 'gsk_' + 'x'.repeat(30) }).json;
+    expect(putCommandInput(json)).toEqual({ SecretId: 'explaingpt/providers', SecretString: json });
+    const source = readFileSync(join(repoRoot, 'tools/deploy/secrets.mjs'), 'utf8');
+    expect(source).not.toMatch(/run\('aws'/);
   });
 
   it('prints names and counts only, never a value, also when run as a script', () => {

@@ -1,8 +1,8 @@
 // `npm run deploy:secrets`: copies provider keys and the Unsplash keys from .env.local into the Secrets Manager secret.
-// The JSON goes to the aws CLI on stdin. It is never printed, never written to a file and never an argument.
+// The JSON goes to Secrets Manager through the SDK. It is never printed, never written to a file and never an argument.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { REGION, SECRET_ID, awsEnv, readDotenv, repoRoot, run } from './lib.mjs';
+import { REGION, SECRET_ID, readDotenv, repoRoot } from './lib.mjs';
 
 // Same names as SECRET_KEYS in backend/src/lib/env.ts (a test keeps them equal). ELEVENLABS_API_KEY is for the promo video only.
 export const SECRET_KEYS = [
@@ -28,12 +28,18 @@ export function buildSecret(env) {
   return { json: JSON.stringify(secret), report };
 }
 
-export function putArgs() {
-  // file:///dev/stdin makes the CLI read the value from the pipe, so it is not in the process list.
-  return ['secretsmanager', 'put-secret-value', '--secret-id', SECRET_ID, '--secret-string', 'file:///dev/stdin', '--region', REGION];
+// The SDK, not the CLI: the CLI cannot open file:///dev/stdin when node hands it a socket (ENXIO, seen on the first
+// real deploy), and the value must never be an argument. The SDK picks up AWS_PROFILE the same way the CLI does.
+export function putCommandInput(json) {
+  return { SecretId: SECRET_ID, SecretString: json };
 }
 
-function main() {
+async function putSecret(json) {
+  const { SecretsManagerClient, PutSecretValueCommand } = await import('@aws-sdk/client-secrets-manager');
+  await new SecretsManagerClient({ region: REGION }).send(new PutSecretValueCommand(putCommandInput(json)));
+}
+
+async function main() {
   const dryRun = process.argv.includes('--dry-run');
   const at = process.argv.indexOf('--from');
   const file = at > 0 ? process.argv[at + 1] : join(repoRoot, '.env.local');
@@ -45,15 +51,14 @@ function main() {
   }
   for (const r of report) console.log(`${r.name}: ${r.count > 1 ? `${r.count} values` : 'set'}`);
   if (dryRun) return console.log(`[dry run] would write ${report.length} entries to ${SECRET_ID}`);
-  run('aws', putArgs(), { env: awsEnv(), input: json, quiet: true });
+  await putSecret(json);
   console.log(`wrote ${report.length} entries to ${SECRET_ID}. Running Lambdas read it again on their next cold start.`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  try {
-    main();
-  } catch (e) {
-    console.error(e.message);
+  main().catch((e) => {
+    // Name and message only: SDK errors never carry the secret value.
+    console.error(`${e?.name ?? 'Error'}: ${e?.message ?? e}`);
     process.exit(1);
-  }
+  });
 }
