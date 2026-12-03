@@ -108,6 +108,7 @@ async function readResponse<T>(res: Response, schema: ZodType<T>): Promise<Resul
   try {
     json = await res.json();
   } catch {
+    // An error page or an empty body is not JSON. The status code below says what went wrong.
     json = undefined;
   }
   if (!res.ok) {

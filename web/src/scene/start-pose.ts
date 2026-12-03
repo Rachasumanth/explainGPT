@@ -18,6 +18,7 @@ export async function loadStartPose(url: string, fetchImpl: typeof fetch = fetch
     const parsed = startPoseSchema.safeParse(await res.json());
     return parsed.success ? parsed.data : null;
   } catch {
+    // The caller keeps the model's own pose and lists the file in `failedClips` (TA-23).
     return null;
   }
 }

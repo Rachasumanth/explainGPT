@@ -129,6 +129,7 @@ export function createThreadStore(
     try {
       return storage ? storage.getItem(k) : (memory.get(k) ?? null);
     } catch {
+      // Storage is blocked or full. The copy kept in memory for this visit is used instead.
       return memory.get(k) ?? null;
     }
   };
@@ -138,6 +139,7 @@ export function createThreadStore(
       if (v === null) storage.removeItem(k);
       else storage.setItem(k, v);
     } catch {
+      // Same reason as `read`, and also the case of no storage at all: keep the value for this visit.
       if (v === null) memory.delete(k);
       else memory.set(k, v);
     }
@@ -164,6 +166,7 @@ export function createThreadStore(
       }
       return out;
     } catch {
+      // An unreadable index counts as no saved chats. The next save writes a fresh one.
       return [];
     }
   }

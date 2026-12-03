@@ -6,6 +6,7 @@ export function isAllowedImageUrl(url: string): boolean {
     const u = new URL(url);
     return u.protocol === 'https:' && IMAGE_HOSTS.includes(u.hostname);
   } catch {
+    // Not a parseable URL, so not an allowed one.
     return false;
   }
 }

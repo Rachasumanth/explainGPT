@@ -25,6 +25,7 @@ function safeStorage(): Storage | null {
   try {
     return window.localStorage;
   } catch {
+    // Reading localStorage throws when the browser blocks it. Settings then last for this visit only.
     return null;
   }
 }

@@ -50,6 +50,7 @@ export function createPrefs(storage: StorageLike | null | undefined, key = PREFS
   try {
     value = parsePrefs(JSON.parse(storage?.getItem(key) ?? 'null'));
   } catch {
+    // Unreadable storage or a damaged entry: start from the defaults.
     value = parsePrefs({});
   }
   const listeners = new Set<(p: Prefs) => void>();

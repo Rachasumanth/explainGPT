@@ -52,6 +52,7 @@ export async function loadTeacher(loader: GLTFLoader, modelsUrl: string, animUrl
         }
         return true;
       } catch {
+        // Recorded in `failed`, the teacher plays on with the clips that did load.
         failed.push('body_manifest.json');
         return false;
       }
@@ -80,6 +81,7 @@ export async function loadTeacher(loader: GLTFLoader, modelsUrl: string, animUrl
           }
           return true;
         } catch {
+          // Recorded in `failed`, the pack is skipped.
           failed.push(file);
           return false;
         }
