@@ -73,4 +73,4 @@ npm run viewer -w web      # http://localhost:5174
 - Decals are small baked PNGs of stripes, grids and checks. There are no photographic textures.
 - Cutaways clip a shell with a plane, so the cut edge of a shell has no thickness.
 - `quantize` is lossy at 14 bits for positions and normals are 8 bit.
-- 290 of 710 concepts are built, which is all 156 tier 1 concepts and 134 tier 2 ones. The other 420 tier 2 concepts need an object file.
+- 322 of 710 concepts are built, which is all 156 tier 1 concepts and 166 tier 2 ones. The other 388 tier 2 concepts need an object file. `globe_desk` is covered by the tier 1 `world_globe` and will not get a second object.
