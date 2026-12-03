@@ -42,7 +42,8 @@ export async function dispatch(deps: () => Deps, event: ApiEvent, only?: RouteGr
     return errorResponse(new HttpError(404, 'not_found', 'No such route.'));
   } catch (err) {
     const result = errorResponse(err);
-    if ((result.statusCode ?? 500) >= 500) logEvent('error', { path, status: result.statusCode, name: err instanceof Error ? err.name : 'unknown' });
+    // The request id is what ties this line to the API Gateway access log (PR-7). No body, no user text.
+    if ((result.statusCode ?? 500) >= 500) logEvent('error', { path, status: result.statusCode, name: err instanceof Error ? err.name : 'unknown', requestId: event.requestContext.requestId });
     return result;
   }
 }

@@ -90,17 +90,19 @@ function toEvent(req: IncomingMessage, url: URL, body: string | undefined): ApiE
     : { jwt: { claims: { sub: 'dev-user' }, scopes: [] } };
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers[k] = v;
+  // API Gateway serves guests under /guest, and the handlers check that the identity matches the path.
+  const path = guest && !url.pathname.startsWith('/guest/') ? `/guest${url.pathname}` : url.pathname;
   return {
     version: '2.0',
-    routeKey: `${req.method} ${url.pathname}`,
-    rawPath: url.pathname,
+    routeKey: `${req.method} ${path}`,
+    rawPath: path,
     rawQueryString: url.search.slice(1),
     headers,
     queryStringParameters: Object.fromEntries(url.searchParams),
     body,
     isBase64Encoded: false,
     requestContext: {
-      http: { method: req.method ?? 'GET', path: url.pathname, sourceIp: req.socket.remoteAddress ?? '127.0.0.1', protocol: 'HTTP/1.1', userAgent: headers['user-agent'] ?? '' },
+      http: { method: req.method ?? 'GET', path, sourceIp: req.socket.remoteAddress ?? '127.0.0.1', protocol: 'HTTP/1.1', userAgent: headers['user-agent'] ?? '' },
       authorizer,
     },
   } as unknown as ApiEvent;

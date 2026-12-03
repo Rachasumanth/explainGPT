@@ -1,4 +1,4 @@
-import { HttpError, type ApiEvent } from './http';
+import { HttpError, isGuestPath, type ApiEvent } from './http';
 
 export interface Identity {
   userId: string;
@@ -9,6 +9,9 @@ export interface Identity {
 const SAFE_ID = /^[A-Za-z0-9:_.\-|]{3,200}$/;
 
 // The id comes only from what API Gateway verified. Nothing in the request body or headers is used.
+// API Gateway puts the JWT authorizer on /api/* and the IAM authorizer on /guest/api/*. The two are also checked
+// against each other here (SEM-003), so a route wired to the wrong authorizer cannot hand a guest the signed-in
+// routes or the other way round.
 export function identityFrom(event: ApiEvent): Identity {
   const ip = event.requestContext.http.sourceIp || 'unknown';
   const auth = event.requestContext.authorizer as
@@ -16,10 +19,17 @@ export function identityFrom(event: ApiEvent): Identity {
     | undefined;
 
   const sub = auth?.jwt?.claims?.sub;
-  if (typeof sub === 'string' && SAFE_ID.test(sub)) return { userId: `user:${sub}`, kind: 'user', ip };
+  const guestPath = isGuestPath(event);
+  if (typeof sub === 'string' && SAFE_ID.test(sub)) {
+    if (guestPath) throw new HttpError(403, 'forbidden', 'This route is for guests.');
+    return { userId: `user:${sub}`, kind: 'user', ip };
+  }
 
   const identityId = auth?.iam?.cognitoIdentity?.identityId;
-  if (typeof identityId === 'string' && SAFE_ID.test(identityId)) return { userId: `guest:${identityId}`, kind: 'guest', ip };
+  if (typeof identityId === 'string' && SAFE_ID.test(identityId)) {
+    if (!guestPath) throw new HttpError(403, 'forbidden', 'Guests use the /guest routes.');
+    return { userId: `guest:${identityId}`, kind: 'guest', ip };
+  }
 
   throw new HttpError(401, 'unauthorized', 'Sign in or start a guest session first.');
 }

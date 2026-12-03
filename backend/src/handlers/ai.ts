@@ -18,7 +18,7 @@ export async function guarded<T>(deps: Deps, event: ApiEvent, scope: string, wor
     return await work();
   } catch (err) {
     if (err instanceof AllProvidersFailedError) {
-      logEvent('ai_failed', { scope, attempts: err.fallbackFrom.length });
+      logEvent('ai_failed', { scope, attempts: err.fallbackFrom.length, requestId: event.requestContext.requestId });
       // The web app switches to its offline template when it sees this code.
       throw new HttpError(502, 'all_providers_failed', 'No AI provider could answer.', { fallbackFrom: err.fallbackFrom });
     }
@@ -36,12 +36,16 @@ export async function lesson(deps: Deps, event: ApiEvent) {
 }
 
 // The old body keeps its old answer. A body with `mode: "direction"` gets a short BeatDirection back (DS-9).
-const AnyDoubtSchema = z.union([DoubtDirectionRequestSchema, DoubtRequestSchema]);
+// `mode` has to choose the schema. With a plain union, a direction body that broke one of its own rules (an objectId
+// over 80 characters, say) failed the first schema, passed the second with `mode` thrown away, and got a 200 in the
+// old answer shape that the browser cannot read as a direction.
+const LegacyDoubtSchema = DoubtRequestSchema.extend({ mode: z.undefined().optional() });
+const AnyDoubtSchema = z.union([DoubtDirectionRequestSchema, LegacyDoubtSchema]);
 
 export async function doubt(deps: Deps, event: ApiEvent) {
   return guarded(deps, event, 'doubt', async () => {
     const body = readJsonBody(event, AnyDoubtSchema);
-    if ('mode' in body) {
+    if (body.mode === 'direction') {
       const out = await directDoubt({ cascade: await deps.cascade(), catalog: deps.catalog ?? defaultCatalog, media: deps.media, now: deps.now }, body);
       logEvent('doubt_direction_ok', { provider: out.meta.provider, model: out.meta.model, latencyMs: out.meta.latencyMs, fallbacks: out.meta.fallbackFrom.length });
       return json(200, out);

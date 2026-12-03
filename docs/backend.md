@@ -43,6 +43,10 @@ identity pool (`GetId` + `GetCredentialsForIdentity`) and sign requests to `/gue
 authorized, has tighter throttles, and is the only thing the guest role may invoke. Signed-in users send
 their Cognito token to `/api/*`.
 
+The handlers check the two against each other as well (SEM-003): an IAM identity on `/api/*` or a JWT identity on
+`/guest/*` gets 403, so a route wired to the wrong authorizer does not open the other side. The dev server
+prefixes `/guest` itself when you send `x-dev-guest: 1`.
+
 Errors are `{ error, message }`. A failed cascade returns `502` with `error: "all_providers_failed"` and
 `fallbackFrom`, which is the signal for the web app to use its offline template lesson. Rate limits return
 `429` with `retry-after`.

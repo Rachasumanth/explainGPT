@@ -62,9 +62,16 @@ export function headerValue(event: ApiEvent, name: string): string | undefined {
 }
 
 // Same handlers serve the JWT routes and the IAM guest routes under /guest.
+function rawRoutePath(event: ApiEvent): string {
+  return event.requestContext.http.path || event.rawPath || '/';
+}
+
+export function isGuestPath(event: ApiEvent): boolean {
+  return /^\/guest\//.test(rawRoutePath(event));
+}
+
 export function normalizedPath(event: ApiEvent): string {
-  const path = event.requestContext.http.path || event.rawPath || '/';
-  return path.replace(/^\/guest(?=\/)/, '').replace(/\/+$/, '') || '/';
+  return rawRoutePath(event).replace(/^\/guest(?=\/)/, '').replace(/\/+$/, '') || '/';
 }
 
 export function logEvent(event: string, fields: Record<string, string | number | boolean | undefined>): void {

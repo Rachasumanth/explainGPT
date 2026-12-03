@@ -167,4 +167,13 @@ describe('POST /api/doubt with mode direction (DS-9)', () => {
     expect(calls[0]!.user.object).toBeNull();
     expect(out.direction.lines[0].equipment).toEqual([]);
   });
+
+  it('answers 400 for a direction body that breaks its own rules instead of falling back to the old shape', async () => {
+    const { deps, calls } = setup(() => JSON.stringify({ answer: 'It keeps pushing.', emotion: 'happy', gesture: 'explain' }));
+    for (const extra of [{ mode: 'direction', objectId: 'x'.repeat(81) }, { mode: 'directon' }, { mode: null }, { mode: 'direction', question: '' }]) {
+      const r = await call(deps, event('POST', '/api/doubt', { body: { ...doubt, ...extra } }));
+      expect(r.statusCode, JSON.stringify(extra)).toBe(400);
+    }
+    expect(calls).toHaveLength(0);
+  });
 });

@@ -77,6 +77,29 @@ describe('routing and auth', () => {
     expect(r.statusCode).toBe(401);
   });
 
+  it('keeps guests on /guest and signed-in users off it (SEM-003)', async () => {
+    const deps = setup();
+    const guestOnApi = await call(deps, event('POST', '/api/lesson', { auth: 'guest', body: { topic: 'x' } }));
+    expect(guestOnApi.statusCode).toBe(403);
+    const userOnGuest = await call(deps, event('POST', '/guest/api/lesson', { auth: 'user', body: { topic: 'x' } }));
+    expect(userOnGuest.statusCode).toBe(403);
+    // Neither request counted against a budget or reached a provider.
+    expect(parse(guestOnApi).error).toBe('forbidden');
+  });
+
+  it('applies the path check to every route that reads an identity', async () => {
+    const deps = setup();
+    const sid = 'session-0001';
+    const attempts: [string, string, unknown?][] = [
+      ['GET', `/api/sessions/${sid}`], ['PUT', `/api/sessions/${sid}`, { topic: 'x', turns: [] }], ['GET', '/api/media'],
+      ['POST', '/api/chat', { message: 'hi' }], ['POST', '/api/lesson/outline', { topic: 'x' }],
+    ];
+    for (const [method, path, body] of attempts) {
+      const r = await call(deps, event(method, path, { auth: 'guest', body, query: { q: 'rocket' } }));
+      expect(r.statusCode, `${method} ${path}`).toBe(403);
+    }
+  });
+
   it('serves the same handlers under /guest for IAM guests', async () => {
     const r = await call(setup(), event('POST', '/guest/api/lesson', { auth: 'guest', body: { topic: 'gravity' } }));
     expect(r.statusCode).toBe(200);
@@ -274,7 +297,7 @@ describe('POST /api/chat', () => {
 describe('rate limiting', () => {
   it('returns 429 with retry-after once the guest limit is passed', async () => {
     const deps = setup({}, { RATE_GUEST_PER_MIN: '3' });
-    const send = () => call(deps, event('POST', '/api/lesson', { auth: 'guest', body: { topic: 'x' } }));
+    const send = () => call(deps, event('POST', '/guest/api/lesson', { auth: 'guest', body: { topic: 'x' } }));
     for (let i = 0; i < 3; i++) expect((await send()).statusCode).toBe(200);
     const r = await send();
     expect(r.statusCode).toBe(429);
@@ -383,5 +406,41 @@ describe('ai function wiring in production', () => {
     const deps = createDeps({ NODE_ENV: 'production' }, { cascade: async () => fakeCascade(async (p) => p(JSON.stringify(goodLesson))) });
     const r = await call(deps, event('POST', '/api/lesson', { body: { topic: 'x' } }));
     expect(r.statusCode).toBe(503);
+  });
+});
+
+describe('error logs (PR-7, SEC-008)', () => {
+  it('log the request id, the status and the error name, and nothing the student typed', async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((l: string) => void lines.push(l));
+    try {
+      const broken = { get: async () => { throw Object.assign(new Error('boom with secret-sk-123 and student text'), { name: 'ResourceNotFoundException' }); }, put: async () => { throw new Error('x'); } };
+      const e = event('GET', '/api/sessions/session-0001', { auth: 'user' });
+      (e.requestContext as any).requestId = 'req-abc';
+      const r = await call(setup({ sessions: broken }), e);
+      expect(r.statusCode).toBe(500);
+      expect(parse(r)).toEqual({ error: 'internal_error', message: 'Something went wrong.' });
+      const logged = lines.map((l) => JSON.parse(l)).find((l) => l.event === 'error');
+      expect(logged).toEqual({ event: 'error', path: '/api/sessions/session-0001', status: 500, name: 'ResourceNotFoundException', requestId: 'req-abc' });
+      expect(lines.join('\n')).not.toContain('secret-sk-123');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('log the request id when every provider failed', async () => {
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((l: string) => void lines.push(l));
+    try {
+      const failing: Cascade = { providers: () => [], run: async () => { throw new AllProvidersFailedError([{ provider: 'groq', reason: 'http 500' }]); } };
+      const e = event('POST', '/api/lesson', { body: { topic: 'my private homework topic' } });
+      (e.requestContext as any).requestId = 'req-xyz';
+      const r = await call(setup({ cascade: async () => failing }), e);
+      expect(r.statusCode).toBe(502);
+      expect(lines.map((l) => JSON.parse(l)).find((l) => l.event === 'ai_failed')).toMatchObject({ requestId: 'req-xyz', attempts: 1 });
+      expect(lines.join('\n')).not.toContain('homework');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
