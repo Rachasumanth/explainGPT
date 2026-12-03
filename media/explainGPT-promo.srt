@@ -1,0 +1,75 @@
+1
+00:00:00,700 --> 00:00:04,717
+It is eleven at night, and one homework question has you stuck.
+
+2
+00:00:04,717 --> 00:00:07,204
+How does a rocket actually reach space?
+
+3
+00:00:08,200 --> 00:00:13,005
+So you watch a video. It is fine, until it skips the part you did not get.
+
+4
+00:00:13,005 --> 00:00:15,018
+And you cannot ask it anything.
+
+5
+00:00:16,033 --> 00:00:19,060
+So you ask a chatbot. You get a wall of text.
+
+6
+00:00:19,060 --> 00:00:21,885
+No board. No pictures. Nothing to look at.
+
+7
+00:00:22,700 --> 00:00:24,320
+What if someone just showed you?
+
+8
+00:00:27,700 --> 00:00:31,374
+Type any topic, and Ms. Nova says hello and gets started.
+
+9
+00:00:31,374 --> 00:00:33,630
+The board fills in while she talks.
+
+10
+00:00:39,000 --> 00:00:42,627
+Here comes the rocket, a real 3D model on the table.
+
+11
+00:00:42,627 --> 00:00:45,348
+She counts down, and lights the engine.
+
+12
+00:00:47,367 --> 00:00:51,442
+The camera moves like a film, and pushes in when she gets excited.
+
+13
+00:00:51,967 --> 00:00:53,952
+Then the first stage drops away.
+
+14
+00:00:55,900 --> 00:01:01,177
+Lost? Interrupt her. She stops, answers, and then carries on with the lesson.
+
+15
+00:01:11,100 --> 00:01:14,044
+A heart that beats. A volcano, cut open.
+
+16
+00:01:14,044 --> 00:01:18,754
+The water cycle, with the sun and rain at the press of a button.
+
+17
+00:01:26,733 --> 00:01:29,277
+Behind it all are hundreds of 3D objects,
+
+18
+00:01:29,277 --> 00:01:32,193
+each built from named parts you can pull apart.
+
+19
+00:01:36,067 --> 00:01:40,063
+explainGPT. Ask anything, and watch it explained.
