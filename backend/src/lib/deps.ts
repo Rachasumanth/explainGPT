@@ -24,12 +24,14 @@ export function createDeps(env: Env = process.env, overrides: Partial<Deps> = {}
   const dev = env.NODE_ENV === 'development';
   let cascade: Promise<Cascade> | undefined;
 
-  const counter =
+  // Each Lambda only gets the tables it uses (the ai function has no SESSIONS_TABLE, sessions has no secret), so a
+  // table is resolved on first use. Resolving all of them up front made every ai and media request fail with 500.
+  const counter: Counter =
     overrides.counter ??
-    (env.RATELIMIT_TABLE ? dynamoCounter(env.RATELIMIT_TABLE) : requireDev(dev, 'RATELIMIT_TABLE', memoryCounter));
-  const sessions =
+    lazy<Counter>(() => (env.RATELIMIT_TABLE ? dynamoCounter(env.RATELIMIT_TABLE) : requireDev(dev, 'RATELIMIT_TABLE', memoryCounter)), ['hit']);
+  const sessions: SessionStore =
     overrides.sessions ??
-    (env.SESSIONS_TABLE ? dynamoSessionStore(env.SESSIONS_TABLE) : requireDev(dev, 'SESSIONS_TABLE', memorySessionStore));
+    lazy<SessionStore>(() => (env.SESSIONS_TABLE ? dynamoSessionStore(env.SESSIONS_TABLE) : requireDev(dev, 'SESSIONS_TABLE', memorySessionStore)), ['get', 'put']);
 
   const doFetch = overrides.fetch ?? fetch;
   const now = overrides.now ?? Date.now;
@@ -62,6 +64,15 @@ export function createDeps(env: Env = process.env, overrides: Partial<Deps> = {}
         return cascade;
       }),
   };
+}
+
+// Builds the real thing on the first call. A missing table still fails closed, at the call that needs it.
+function lazy<T extends object>(make: () => T, methods: (keyof T)[]): T {
+  let real: T | undefined;
+  const get = () => (real ??= make());
+  const out: Partial<Record<keyof T, unknown>> = {};
+  for (const m of methods) out[m] = async (...args: unknown[]) => (get()[m] as (...a: unknown[]) => unknown)(...args);
+  return out as T;
 }
 
 function requireDev<T>(dev: boolean, name: string, make: () => T): T {

@@ -371,3 +371,17 @@ describe('GET /api/media', () => {
     expect(parse(r)).toEqual({ image: null });
   });
 });
+
+describe('ai function wiring in production', () => {
+  it('serves an ai route when only the rate limit table is configured', async () => {
+    const deps = createDeps({ NODE_ENV: 'production' }, { counter: memoryCounter(), cascade: async () => fakeCascade(async (p) => p(JSON.stringify(goodLesson))) });
+    const r = await call(deps, event('POST', '/api/lesson', { body: { topic: 'x' } }));
+    expect(r.statusCode).toBe(200);
+  });
+
+  it('answers 503 for ai routes when the rate limit table is missing', async () => {
+    const deps = createDeps({ NODE_ENV: 'production' }, { cascade: async () => fakeCascade(async (p) => p(JSON.stringify(goodLesson))) });
+    const r = await call(deps, event('POST', '/api/lesson', { body: { topic: 'x' } }));
+    expect(r.statusCode).toBe(503);
+  });
+});
