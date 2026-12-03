@@ -1,5 +1,5 @@
 import type { Cascade } from '../providers/cascade';
-import { parseModelJson } from '../lib/json-repair';
+import { parseModelJsonTail } from '../lib/json-repair';
 import type { BeatDirection } from '../lib/direction';
 import { runAgent } from './agent';
 import type { AgentMeta } from './api';
@@ -18,6 +18,6 @@ export interface BeatAttempt {
  */
 export async function runBeatDirector(cascade: Cascade, input: BeatPromptInput, budgetMs: number): Promise<BeatAttempt> {
   const ctx = { object: input.object, outlineBeat: input.outline.beats[input.index], position: { index: input.index, total: input.outline.beats.length } };
-  const { value, meta } = await runAgent(cascade, 'beat', buildBeatRequest(input), (text) => validateDirection(parseModelJson(text), ctx), budgetMs);
+  const { value, meta } = await runAgent(cascade, 'beat', buildBeatRequest(input), (text) => validateDirection(parseModelJsonTail(text, { lists: ['lines'] }), ctx), budgetMs);
   return { direction: value.value, stats: value.stats, meta };
 }

@@ -444,3 +444,39 @@ describe('error logs (PR-7, SEC-008)', () => {
     }
   });
 });
+
+describe('provider output that stops in the middle', () => {
+  function withProvider(answers: string[]) {
+    const seen: string[] = [];
+    const fetchFn = (async () => {
+      const content = answers[Math.min(seen.length, answers.length - 1)]!;
+      seen.push(content);
+      return new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 });
+    }) as typeof fetch;
+    return { deps: setup({ cascade: async () => createCascade({ env: { GROQ_API_KEYS: 'k' }, fetch: fetchFn }) }), seen };
+  }
+  const doubtBody = { question: 'why', topic: 'water', beat: { index: 0, title: 't', narration } };
+
+  it('asks again when a spoken answer was cut in the middle of a sentence', async () => {
+    const { deps, seen } = withProvider(['{"answer":"Water goes up because the sun heats the oce', '{"answer":"The sun heats the ocean.","emotion":"happy","gesture":"explain"}']);
+    const r = await call(deps, event('POST', '/api/doubt', { body: doubtBody }));
+    expect(r.statusCode).toBe(200);
+    expect(parse(r).answer.answer).toBe('The sun heats the ocean.');
+    expect(seen).toHaveLength(2);
+  });
+
+  it('answers 502 instead of playing half a sentence when the retry is cut too', async () => {
+    const { deps } = withProvider(['{"text":"Hello, I am Ms. Nova and I would lo']);
+    const r = await call(deps, event('POST', '/api/chat', { body: { message: 'hi' } }));
+    expect(r.statusCode).toBe(502);
+    expect(parse(r).error).toBe('all_providers_failed');
+  });
+
+  it('keeps the whole beats of a lesson whose last beat was cut', async () => {
+    const cut = JSON.stringify(goodLesson).slice(0, -60);
+    const { deps } = withProvider([cut]);
+    const r = await call(deps, event('POST', '/api/lesson', { body: { topic: 'water' } }));
+    expect(r.statusCode).toBe(200);
+    expect(parse(r).lesson.beats).toHaveLength(4);
+  });
+});

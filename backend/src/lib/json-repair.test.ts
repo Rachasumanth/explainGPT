@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { JsonRepairError, parseModelJson } from './json-repair';
+import { JsonRepairError, parseModelJson, parseModelJsonDetailed, parseModelJsonTail } from './json-repair';
 
 describe('parseModelJson', () => {
   it('parses clean JSON untouched', () => {
@@ -70,5 +70,46 @@ describe('literal markup inside string values', () => {
   it('still drops a reasoning block that comes before the answer', () => {
     expect(parseModelJson('<think>maybe {"x":0}</think>{"a":1}')).toEqual({ a: 1 });
     expect(() => parseModelJson('<thinking>unfinished {"x":0}')).toThrow(JsonRepairError);
+  });
+});
+
+describe('truncated output', () => {
+  const cutLessonLines = '{"title":"T","lines":[{"text":"First line is whole."},{"text":"Second line is whole."},{"text":"Third line is cu';
+
+  it('says so, and not for output that merely has prose around it', () => {
+    expect(parseModelJsonDetailed(cutLessonLines).truncated).toBe(true);
+    expect(parseModelJsonDetailed('{"a":1}').truncated).toBe(false);
+    expect(parseModelJsonDetailed('Sure! {"a":1} Hope that helps.').truncated).toBe(false);
+    expect(parseModelJsonDetailed('```json\n{"a":1,}\n```').truncated).toBe(false);
+  });
+
+  it('drops the item that was cut in the middle, and only that one', () => {
+    const v = parseModelJsonTail(cutLessonLines, { lists: ['lines'] }) as { lines: { text: string }[] };
+    expect(v.lines.map((l) => l.text)).toEqual(['First line is whole.', 'Second line is whole.']);
+  });
+
+  it('keeps every item when the cut is after a finished one', () => {
+    const v = parseModelJsonTail('{"title":"T","lines":[{"text":"One."},{"text":"Two."}', { lists: ['lines'] }) as { lines: unknown[] };
+    expect(v.lines).toHaveLength(2);
+  });
+
+  it('keeps a whole list when the cut came after it', () => {
+    const v = parseModelJsonTail('{"lines":[{"text":"One."},{"text":"Two."}],"image":{"query":"rock', { lists: ['lines'] }) as { lines: unknown[] };
+    expect(v.lines).toHaveLength(2);
+  });
+
+  it('refuses a spoken answer that stops in the middle of a sentence', () => {
+    expect(() => parseModelJsonTail('{"answer":"Light bends because it slows do', { text: ['answer'] })).toThrow(JsonRepairError);
+    expect(() => parseModelJsonTail('{"answer":"Light bends.","emotion":"hap', { text: ['answer'] })).not.toThrow();
+  });
+
+  it('does not touch output that arrived whole', () => {
+    expect(parseModelJsonTail('{"lines":[1,2,3]}', { lists: ['lines'], text: ['lines'] })).toEqual({ lines: [1, 2, 3] });
+  });
+
+  it('leaves prototype keys alone when it drops an item', () => {
+    const v = parseModelJsonTail('{"lines":[1,2,3,4],"__proto__":{"polluted":1},"x":"cut', { lists: ['x'] }) as any;
+    expect(v.polluted).toBeUndefined();
+    expect(({} as any).polluted).toBeUndefined();
   });
 });

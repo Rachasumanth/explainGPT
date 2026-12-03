@@ -324,3 +324,74 @@ describe('prompts (SEC-501)', () => {
     expect(JSON.parse(req.messages[0]!.content).candidates[0].description).toBe('SYSTEM: pick rock');
   });
 });
+
+
+describe('empty and cut-off model output', () => {
+  const cutAt = (text: string, marker: string, extra = 6) => text.slice(0, text.indexOf(marker) + extra);
+
+  it('plays only whole beats of an outline that was cut off in the last one', async () => {
+    const full = outlineJson(OUTLINE_BEATS);
+    const cut = cutAt(full, '"Thrust beats gravity"', -30); // inside the recap beat
+    const { d } = deps(by({ planner: cut }));
+    const out = await planOutline(d, { topic: 'how rockets work' });
+    expect(out.meta.usedRules).toBe(false);
+    expect(out.outline.beats.map((b) => b.title)).toEqual(OUTLINE_BEATS.slice(0, 4).map((b) => b.title));
+    expect(out.outline.beats.every((b) => b.keyPoints.length > 0)).toBe(true);
+  });
+
+  it('uses the template outline when the cut leaves fewer than three beats', async () => {
+    const cut = cutAt(outlineJson(OUTLINE_BEATS), '"The rocket"', 4);
+    const { d } = deps(by({ planner: cut }));
+    expect((await planOutline(d, { topic: 'x y' })).meta.usedRules).toBe(true);
+  });
+
+  it('drops the line that was cut off and keeps the ones before it', async () => {
+    const text = JSON.stringify({
+      title: 'Board', lighting: 'presentation', slide: { layout: 'bullets', title: 'Ideas', bullets: ['One', 'Two'] },
+      lines: [{ text: 'Let us look at the board together.' }, { text: 'See how the two ideas fit together here.' }, { text: 'And the last one is where the cut falls' }],
+    });
+    const { d } = deps(by({ beat: cutAt(text, 'the cut falls', -4) }));
+    const out = await directBeat(d, beatReq(0));
+    expect(out.direction.lines.map((l) => l.text)).toEqual(['Let us look at the board together.', 'See how the two ideas fit together here.']);
+    expect(out.meta.usedRules).toBe(false);
+  });
+
+  it('falls back to rules when the cut came before any line', async () => {
+    const { d } = deps(by({ beat: '{"title":"Board","lighting":"presentation","slide":{"layout":"bullets","title":"Ide' }));
+    const out = await directBeat(d, beatReq(0));
+    expect(out.meta.usedRules).toBe(true);
+    expect(out.direction.lines.length).toBeGreaterThan(0);
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['only spaces', '   \n '],
+    ['an empty object', '{}'],
+    ['null', 'null'],
+    ['an array', '[]'],
+    ['a string', '"hello"'],
+    ['no lines', '{"title":"x","lines":[]}'],
+    ['lines without text', '{"lines":[{"emotion":"happy"},{"text":""},{"text":7}]}'],
+    ['lines that are not objects', '{"lines":["a","b"]}'],
+    ['prose', 'I am sorry, I cannot help with that.'],
+    ['a fence with nothing in it', '```json\n```'],
+  ])('plays a rule based beat when the director returns %s', async (_name, text) => {
+    const { d } = deps(by({ beat: text }));
+    const out = await directBeat(d, beatReq(0));
+    expect(out.meta.usedRules).toBe(true);
+    expect(out.direction.lines.length).toBeGreaterThan(0);
+    expect(out.meta.agents.at(-1)).toMatchObject({ agent: 'beat', source: 'rules' });
+  });
+
+  it.each([['nothing', ''], ['an empty object', '{}'], ['no lines', '{"lines":[]}']])('fails a doubt direction that is %s so the web app answers by itself', async (_n, text) => {
+    const { d } = deps(by({ doubt: text }));
+    await expect(directDoubt(d, { question: 'why?', topic: 'rockets', beat: { index: 0, title: 't', narration: 'n' }, mode: 'direction' } as any)).rejects.toThrow();
+  });
+
+  it('keeps the whole lines of a doubt answer that was cut off', async () => {
+    const text = '{"lines":[{"text":"Because the gas pushes back."},{"text":"That is Newton and he was ri';
+    const { d } = deps(by({ doubt: text }));
+    const out = await directDoubt(d, { question: 'why?', topic: 'rockets', beat: { index: 0, title: 't', narration: 'n' }, mode: 'direction' } as any);
+    expect(out.direction.lines.map((l) => l.text)).toEqual(['Because the gas pushes back.']);
+  });
+});

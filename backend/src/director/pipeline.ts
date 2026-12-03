@@ -4,7 +4,7 @@
 import type { Cascade } from '../providers/cascade';
 import type { BoardImage, BeatDirection } from '../lib/direction';
 import { logEvent } from '../lib/http';
-import { parseModelJson } from '../lib/json-repair';
+import { parseModelJsonTail } from '../lib/json-repair';
 import type { MediaService } from '../lib/media';
 import { buildMeta, failureList, rulesMeta, runAgent, skippedMeta } from './agent';
 import type { AgentMeta, BeatRequest, BeatResponse, DoubtDirectionRequest, DirectorMeta, OutlineRequest, DoubtDirection } from './api';
@@ -143,7 +143,7 @@ export async function directDoubt(deps: DirectorDeps, req: DoubtDirectionRequest
     deps.cascade,
     'doubt',
     buildDoubtDirectionRequest(req, object),
-    (text) => validateDoubtDirection(parseModelJson(text), { object }),
+    (text) => validateDoubtDirection(parseModelJsonTail(text, { lists: ['lines'] }), { object }),
     TOTAL_BUDGET_MS - 500,
   );
   return { direction: value.value, meta: buildMeta([meta], meta, deps.now() - started) };

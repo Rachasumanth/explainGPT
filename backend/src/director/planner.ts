@@ -1,13 +1,13 @@
 import type { Cascade } from '../providers/cascade';
 import { describeIssues } from '../lib/generate';
 import { OutlineSchema, type Outline } from '../lib/direction';
-import { parseModelJson } from '../lib/json-repair';
+import { parseModelJsonTail } from '../lib/json-repair';
 import { failureList, rulesMeta, runAgent, type AgentResult } from './agent';
 import { buildPlannerRequest } from './prompts';
 import { templateOutline } from './rules';
 
 function parseOutline(text: string): Outline {
-  const parsed = OutlineSchema.safeParse(parseModelJson(text));
+  const parsed = OutlineSchema.safeParse(parseModelJsonTail(text, { lists: ['beats'] }));
   if (!parsed.success) throw new Error(describeIssues(parsed.error));
   return parsed.data;
 }
