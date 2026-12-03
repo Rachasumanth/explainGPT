@@ -291,6 +291,72 @@ describe('cloudfront (PR-1, PR-5)', () => {
     expect(byPath['/health'].AllowedMethods).toEqual(['GET', 'HEAD']);
   });
 
+  // SEC-002. The per-IP rate limit needs the viewer address. The origin secret is what lets the backend believe it.
+  describe('viewer address and origin secret', () => {
+    const apiOrigin = () => (dist().Origins as any[]).find((o) => o.CustomOriginConfig);
+    const apiBehaviors = () => dist().CacheBehaviors as any[];
+    const functions = () => resources('AWS::CloudFront::Function').map((f) => f.Properties);
+
+    it('runs one viewer-request function on every API behavior and on no site behavior', () => {
+      expect(functions()).toHaveLength(1);
+      const fnRef = JSON.stringify(apiBehaviors()[0].FunctionAssociations);
+      for (const b of apiBehaviors()) {
+        expect(b.FunctionAssociations).toHaveLength(1);
+        expect(b.FunctionAssociations[0].EventType).toBe('viewer-request');
+        expect(JSON.stringify(b.FunctionAssociations)).toBe(fnRef);
+      }
+      expect(dist().DefaultCacheBehavior.FunctionAssociations).toBeUndefined();
+    });
+
+    it('sets x-viewer-ip from the viewer address, without reading a header the viewer could send', () => {
+      const code = functions()[0].FunctionCode as string;
+      expect(code).toContain("request.headers['x-viewer-ip'] = { value: event.viewer.ip }");
+      expect(code).not.toMatch(/request\.headers\[[^\]]+\]\.value/);
+    });
+
+    it('keeps Authorization and the SigV4 headers flowing and Host out, through the managed policy', () => {
+      const allViewerExceptHost = 'b689b0a8-53d0-40ab-baf2-68738e2966ac';
+      for (const b of apiBehaviors()) expect(b.OriginRequestPolicyId).toBe(allViewerExceptHost);
+    });
+
+    it('adds the secret origin header to the API origin as a secret reference, not as text', () => {
+      const headers = apiOrigin().OriginCustomHeaders as { HeaderName: string; HeaderValue: string }[];
+      expect(headers).toHaveLength(1);
+      expect(headers[0]!.HeaderName).toBe('x-origin-verify');
+      expect(JSON.stringify(headers[0]!.HeaderValue)).toContain('{{resolve:secretsmanager:');
+      expect((dist().Origins as any[]).filter((o) => o.OriginCustomHeaders)).toHaveLength(1);
+    });
+
+    it('generates the value in Secrets Manager, so no value is in the template', () => {
+      const secrets = resources('AWS::SecretsManager::Secret').filter((r) => r.Properties.Name !== 'explaingpt/providers');
+      expect(secrets).toHaveLength(1);
+      const gen = secrets[0].Properties.GenerateSecretString;
+      expect(gen.PasswordLength).toBeGreaterThanOrEqual(32);
+      expect(gen.ExcludePunctuation).toBe(true);
+      expect(gen.SecretStringTemplate).toBeUndefined();
+      expect(secrets[0].Properties.SecretString).toBeUndefined();
+    });
+
+    it('hands the same reference to the three Lambdas that count rate limits, and to no other', () => {
+      const origin = (apiOrigin().OriginCustomHeaders as any[])[0].HeaderValue;
+      const withSecret = resources('AWS::Lambda::Function').filter((f) => f.Properties.Environment?.Variables?.ORIGIN_VERIFY_SECRET);
+      expect(withSecret).toHaveLength(3);
+      for (const f of withSecret) {
+        expect(f.Properties.Environment.Variables.ORIGIN_VERIFY_SECRET).toEqual(origin);
+        expect(f.Properties.Environment.Variables.RATELIMIT_TABLE).toBeDefined();
+      }
+    });
+
+    it('does not let any function read the origin secret at run time, it is configuration', () => {
+      const text = JSON.stringify(resources('AWS::IAM::Policy').map((p) => p.Properties.PolicyDocument));
+      expect(text).not.toContain('OriginVerify');
+    });
+
+    it('never sends the secret header back to the browser', () => {
+      for (const r of resources('AWS::CloudFront::ResponseHeadersPolicy')) expect(JSON.stringify(r.Properties)).not.toContain('x-origin-verify');
+    });
+  });
+
   it('serves the site from the private bucket with a cache that holds untagged files for 60 s at most', () => {
     const def = dist().DefaultCacheBehavior;
     expect(def.ViewerProtocolPolicy).toBe('redirect-to-https');

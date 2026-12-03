@@ -316,7 +316,7 @@ describe('rate limiting', () => {
     const secret = 'k3J9xQ2mV7pL5wN8tR4yB6hD1sF0aZcE';
     const edge = '130.176.1.1';
     const viaCloudFront = (deps: Deps, sub: string, viewer: string, verify = secret) =>
-      call(deps, event('POST', '/api/lesson', { sub, body: { topic: 'x' }, ip: edge, headers: { 'x-origin-verify': verify, 'cloudfront-viewer-address': `${viewer}:50000` } }));
+      call(deps, event('POST', '/api/lesson', { sub, body: { topic: 'x' }, ip: edge, headers: { 'x-origin-verify': verify, 'x-viewer-ip': viewer } }));
 
     it('gives each viewer behind one edge IP a separate IP budget', async () => {
       const deps = setup({}, { RATE_IP_PER_MIN: '1', ORIGIN_VERIFY_SECRET: secret });

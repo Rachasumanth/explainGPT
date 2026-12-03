@@ -6,6 +6,10 @@ import {
   CacheHeaderBehavior,
   CacheQueryStringBehavior,
   Distribution,
+  Function as CloudFrontFunction,
+  FunctionCode,
+  FunctionEventType,
+  FunctionRuntime,
   HeadersFrameOption,
   HeadersReferrerPolicy,
   HttpVersion,
@@ -21,10 +25,29 @@ import { Construct } from 'constructs';
 interface WebProps {
   /** Host name of the HTTP API, for example `abc123.execute-api.us-east-1.amazonaws.com`. */
   apiHost: string;
+  /** Dynamic reference to the secret header value. See `Data.originVerifyValue`. */
+  originVerifyValue: string;
 }
 
 // Paths that go to API Gateway. `/guest/...` is the IAM twin that anonymous visitors sign requests for.
 export const API_PATHS = ['/api/*', '/guest/api/*', '/tts/*', '/guest/tts/*'];
+
+export const ORIGIN_VERIFY_HEADER = 'x-origin-verify';
+export const VIEWER_IP_HEADER = 'x-viewer-ip';
+
+// Runs on every API request before the origin request policy. It sets the header unconditionally, so a viewer cannot
+// send its own. `event.viewer.ip` is the address CloudFront saw the request come from.
+//
+// This is not the CloudFront-Viewer-Address header on purpose. The origin request policy that forwards that header
+// (AllViewerAndCloudFrontHeaders-2022-06, or a custom "all viewer" one) also forwards the viewer's Host, and API
+// Gateway answers 403 to a Host that is not its own. A custom allow list cannot carry Authorization (CloudFront
+// only lets the cache policy forward it, and the cache is off here). The managed AllViewerExceptHostHeader policy
+// keeps both working, and it forwards headers that a viewer-request function adds.
+export const VIEWER_IP_FUNCTION_CODE = `function handler(event) {
+  var request = event.request;
+  request.headers['${VIEWER_IP_HEADER}'] = { value: event.viewer.ip };
+  return request;
+}`;
 
 // PR-5. Cognito is called straight from the browser (guest credentials and sign-in), so those two regional endpoints are
 // the only hosts besides the site itself that scripts may reach. `blob:` and `data:` are what three.js uses for embedded
@@ -90,8 +113,20 @@ export class Web extends Construct {
       enableAcceptEncodingBrotli: true,
     });
 
+    const viewerIp = new CloudFrontFunction(this, 'ViewerIp', {
+      comment: 'explainGPT: pass the viewer address to the API in x-viewer-ip',
+      code: FunctionCode.fromInline(VIEWER_IP_FUNCTION_CODE),
+      runtime: FunctionRuntime.JS_2_0,
+    });
+
     const api: BehaviorOptions = {
-      origin: new HttpOrigin(props.apiHost, { readTimeout: Duration.seconds(30) }),
+      // The origin header makes x-viewer-ip believable to the backend: a caller who skips CloudFront does not have the
+      // value. It is a dynamic reference that CloudFormation resolves, not text in the template.
+      origin: new HttpOrigin(props.apiHost, {
+        readTimeout: Duration.seconds(30),
+        customHeaders: { [ORIGIN_VERIFY_HEADER]: props.originVerifyValue },
+      }),
+      functionAssociations: [{ function: viewerIp, eventType: FunctionEventType.VIEWER_REQUEST }],
       viewerProtocolPolicy: ViewerProtocolPolicy.HTTPS_ONLY,
       allowedMethods: AllowedMethods.ALLOW_ALL,
       cachePolicy: CachePolicy.CACHING_DISABLED,

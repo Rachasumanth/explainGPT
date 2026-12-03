@@ -24,6 +24,8 @@ interface ApiProps {
   rateLimit: Table;
   mediaCache: Table;
   providersSecret: ISecret;
+  /** Dynamic reference to the value CloudFront sends as `x-origin-verify`. See `Data.originVerifyValue`. */
+  originVerifyValue: string;
   // Used only to find the voice package. Tests point it at a fixture.
   voiceBuildDir?: string;
 }
@@ -68,7 +70,9 @@ export class Api extends Construct {
     super(scope, id);
 
     const entry = (name: string) => join(props.repoRoot, 'backend/src/entry', `${name}.ts`);
+    // The per-IP rate limit trusts CloudFront-Viewer-Address only on requests that carry this value (SEC-002).
     const common = { env: { NODE_ENV: 'production' } };
+    const originEnv = { ORIGIN_VERIFY_SECRET: props.originVerifyValue };
 
     const fn = (name: Exclude<Group, 'voice'>, opts: { memory: number; timeout: Duration; env?: Record<string, string> }) => {
       const logGroup = new LogGroup(this, `${name}Logs`, { retention: RetentionDays.TWO_WEEKS, removalPolicy: RemovalPolicy.DESTROY });
@@ -89,9 +93,9 @@ export class Api extends Construct {
 
     // API Gateway cuts an HTTP API call off at 30 s, and the provider cascade stops itself at 26 s.
     const mediaEnv = { MEDIA_CACHE_TABLE: props.mediaCache.tableName, PROVIDERS_SECRET_ID: props.providersSecret.secretArn };
-    const ai = fn('ai', { memory: 512, timeout: Duration.seconds(29), env: { RATELIMIT_TABLE: props.rateLimit.tableName, ...mediaEnv } });
-    const sessions = fn('sessions', { memory: 256, timeout: Duration.seconds(10), env: { SESSIONS_TABLE: props.sessions.tableName, RATELIMIT_TABLE: props.rateLimit.tableName } });
-    const media = fn('media', { memory: 256, timeout: Duration.seconds(10), env: { RATELIMIT_TABLE: props.rateLimit.tableName, ...mediaEnv } });
+    const ai = fn('ai', { memory: 512, timeout: Duration.seconds(29), env: { RATELIMIT_TABLE: props.rateLimit.tableName, ...originEnv, ...mediaEnv } });
+    const sessions = fn('sessions', { memory: 256, timeout: Duration.seconds(10), env: { SESSIONS_TABLE: props.sessions.tableName, RATELIMIT_TABLE: props.rateLimit.tableName, ...originEnv } });
+    const media = fn('media', { memory: 256, timeout: Duration.seconds(10), env: { RATELIMIT_TABLE: props.rateLimit.tableName, ...originEnv, ...mediaEnv } });
     const health = fn('health', { memory: 128, timeout: Duration.seconds(3) });
     this.voice = new Voice(this, 'Voice', { repoRoot: props.repoRoot, buildDir: props.voiceBuildDir });
 

@@ -24,10 +24,11 @@ export class ExplainGptStack extends Stack {
       rateLimit: data.rateLimit,
       mediaCache: data.mediaCache,
       providersSecret: data.providersSecret,
+      originVerifyValue: data.originVerifyValue,
       voiceBuildDir: props.voiceBuildDir,
     });
     // The site is uploaded by tools/deploy, not by CDK: the web build needs these outputs, so it can only run after the stack exists.
-    const web = new Web(this, 'Web', { apiHost: api.host });
+    const web = new Web(this, 'Web', { apiHost: api.host, originVerifyValue: data.originVerifyValue });
 
     // Public identifiers only. Nothing secret is exported. tools/deploy/write-env.mjs reads these names.
     new CfnOutput(this, 'ApiUrl', { value: api.httpApi.apiEndpoint, description: 'Direct API Gateway URL. The site uses SiteUrl instead.' });
