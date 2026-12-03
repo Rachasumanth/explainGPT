@@ -38,7 +38,7 @@ npm run smoke -- https://<SiteUrl from the deploy output>
 4. `web`: writes `web/.env.production` from the outputs, then `npm run build -w web`.
 5. Uploads `web/dist` to the bucket and invalidates `/*`.
 
-`npm run deploy -- --dry-run` prints every command and runs none. The region is fixed to us-east-1 and `AWS_PROFILE` is required.
+`npm run deploy -- --dry-run` prints every command and runs none. Without a terminal (CI, a remote shell) CDK cannot ask about IAM changes; read `npm exec -w infra -- cdk diff` first, then use `npm run deploy -- --approve`. The region is fixed to us-east-1 and `AWS_PROFILE` is required.
 
 `deploy:secrets` reads `.env.local` and writes the provider keys and `UNSPLASH_ACCESS_KEYS` into the `explaingpt/providers` secret. The JSON goes to `aws secretsmanager put-secret-value` on stdin (`file:///dev/stdin`), so it is not in the process list, a file or the output. It prints key names and counts only. It replaces the whole secret, so `.env.local` is the source of truth, and `ELEVENLABS_API_KEY` is not copied. Lambdas read the secret once per cold start, so warm ones keep the old values until they are recycled (a deploy that changes the functions does it, or just wait). `--dry-run` shows what it would write, by name. The names are checked against `backend/src/lib/env.ts` by a test.
 

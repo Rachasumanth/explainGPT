@@ -1,5 +1,6 @@
 // `AWS_PROFILE=<profile> npm run deploy`. One command from a clean checkout to a live site (PR-6).
-// Flags: --dry-run prints every command and runs none. --skip-tests skips the backend tests. --reuse-voice keeps voice/build/lambda.
+// Flags: --dry-run prints every command and runs none. --approve passes --require-approval never to cdk, for
+// non-interactive runs after you have read the IAM diff (`npm exec -w infra -- cdk diff`). --skip-tests skips the backend tests. --reuse-voice keeps voice/build/lambda.
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildVoice, selfTest, OUT as VOICE_OUT } from './build-voice.mjs';
@@ -42,7 +43,8 @@ async function main() {
   step('infra: deploy', `cdk deploy ${STACK} --outputs-file infra/cdk.out/deploy-outputs.json`, () => {
     mkdirSync(join(repoRoot, 'infra', 'cdk.out'), { recursive: true });
     // No --require-approval flag: CDK asks before it widens IAM or security group rules, and this runs in your terminal.
-    run('npm', ['exec', '-w', 'infra', '--', 'cdk', 'deploy', STACK, '--no-notices', '--outputs-file', OUTPUTS], { env });
+    const approval = args.has('--approve') ? ['--require-approval', 'never'] : [];
+    run('npm', ['exec', '-w', 'infra', '--', 'cdk', 'deploy', STACK, '--no-notices', ...approval, '--outputs-file', OUTPUTS], { env });
   });
 
   let outputs = { SiteBucket: '<SiteBucket>', DistributionId: '<DistributionId>', SiteUrl: '<SiteUrl>' };
