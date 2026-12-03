@@ -5,6 +5,7 @@ import { icon, sparkleMark } from './icons';
 import { openMenu } from './menu';
 import { POLICIES, POLICY_LABEL, type PrefsStore } from './prefs';
 import type { Listener } from './recognition';
+import { RETRY_LABEL } from '../lesson/friendly';
 import { formatTelemetry, statusTone } from './status-format';
 
 export interface ChatUiDeps {
@@ -28,10 +29,11 @@ const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'nume
 
 interface Row {
   el: HTMLElement;
-  update(m: ChatMessage): void;
+  /** `retryable` is true for the one message whose failed call can be tried again. */
+  update(m: ChatMessage, retryable: boolean): void;
 }
 
-function messageRow(m: ChatMessage): Row {
+function messageRow(m: ChatMessage, onRetry: () => void): Row {
   if (m.role === 'student') {
     const bubble = h('div', { class: 'bubble' });
     const el = h('article', { class: 'msg student' }, bubble);
@@ -39,12 +41,17 @@ function messageRow(m: ChatMessage): Row {
   }
   const body = h('div', { class: 'msg-body' });
   const head = h('div', { class: 'msg-head' }, sparkleMark(20), h('span', { class: 'msg-name' }, TEACHER_NAME), h('span', { class: 'msg-time' }, timeOf(m.at)));
-  const el = h('article', { class: `msg teacher ${m.kind === 'notice' ? 'notice' : ''}` }, head, body);
+  const retry = h('button', { type: 'button', class: 'pill-btn retry-btn', hidden: true }, RETRY_LABEL);
+  retry.addEventListener('click', onRetry);
+  const el = h('article', { class: 'msg teacher' }, head, body, retry);
   let shown = -1;
   let wasPending = true;
   return {
     el,
-    update(next) {
+    update(next, retryable) {
+      // A reply that was pending turns into a notice when its call fails.
+      el.classList.toggle('notice', next.kind === 'notice');
+      retry.hidden = !retryable;
       if (next.pending) {
         if (!wasPending || body.childElementCount === 0) body.replaceChildren(h('span', { class: 'typing', 'aria-label': `${TEACHER_NAME} is thinking` }, h('span'), h('span'), h('span')));
         wasPending = true;
@@ -203,11 +210,11 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
       live.add(m.id);
       let row = rows.get(m.id);
       if (!row) {
-        row = messageRow(m);
+        row = messageRow(m, () => session.retry());
         rows.set(m.id, row);
         list.append(row.el);
       }
-      row.update(m);
+      row.update(m, view.problem?.messageId === m.id);
     }
     for (const [id, row] of rows) {
       if (!live.has(id)) {

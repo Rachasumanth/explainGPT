@@ -22,6 +22,7 @@ function setup(initial: Partial<ChatView> = {}) {
     submit: vi.fn(),
     pauseOrResume: vi.fn(),
     resume: vi.fn(),
+    retry: vi.fn(),
   } as unknown as ChatSession;
   const mem: Record<string, string> = {};
   const storage: StorageLike = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => void (mem[k] = v) };
@@ -60,6 +61,39 @@ describe('welcome (UI-5)', () => {
     const { host, push } = setup();
     push({ messages: [msg(1, 'student', ['hi'])] });
     expect(q<HTMLElement>(host, '.welcome').hidden).toBe(true);
+  });
+});
+
+describe('a failed call (PR-7)', () => {
+  const notice = (id: number, text: string) => msg(id, 'teacher', [text], { kind: 'notice' });
+
+  it('shows a retry button on the message that can be retried, and sends the retry to the session', () => {
+    const { host, session, push } = setup();
+    push({ messages: [msg(1, 'student', ['capital of peru']), notice(2, "I can't reach my AI helpers right now.")], problem: { message: 'x', messageId: 2 } });
+    const button = q<HTMLButtonElement>(host, '.msg.notice .retry-btn');
+    expect(button.hidden).toBe(false);
+    expect(button.textContent).toBe('Retry');
+    button.click();
+    expect(session.retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no retry once the offer is gone, and only on the newest of two notices', () => {
+    const { host, push } = setup();
+    push({ messages: [notice(2, 'First.'), notice(3, 'Second.')], problem: { message: 'x', messageId: 3 } });
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>('.retry-btn')];
+    expect(buttons.map((b) => b.hidden)).toEqual([true, false]);
+    push({ problem: undefined });
+    expect([...host.querySelectorAll<HTMLButtonElement>('.retry-btn')].every((b) => b.hidden)).toBe(true);
+  });
+
+  it('turns a pending reply into a notice when its call fails', () => {
+    const { host, push } = setup();
+    push({ messages: [msg(2, 'teacher', [], { pending: true })] });
+    expect(host.querySelector('.msg.notice')).toBeNull();
+    push({ messages: [msg(2, 'teacher', ['Give me a moment.'], { kind: 'notice' })], problem: { message: 'x', messageId: 2 } });
+    expect(q(host, '.msg.teacher').classList.contains('notice')).toBe(true);
+    expect(q(host, '.msg-body p').textContent).toBe('Give me a moment.');
+    expect(q<HTMLButtonElement>(host, '.retry-btn').hidden).toBe(false);
   });
 });
 

@@ -124,6 +124,8 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
     if (preset) void scene.cameraDirector.go(preset);
     else director.reframe();
   };
+  bridge.onRetry = () => chat.retry();
+  bridge.onDismissProblem = () => chat.dismissProblem();
   bridge.onSlide = (opener) => {
     const slide = chat.get().slide;
     if (slide) openSlide(shell.layers, opener, slide);
@@ -201,7 +203,8 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
     const d = director.get();
     const s = d.state;
     const lessonTitle = 'lesson' in s ? s.lesson.title : s.phase === 'planning' ? s.topic : undefined;
-    stage.setView({ lessonTitle, subtitle: d.captionSentence, captionsOn: prefs.get().captions, hasSlide: !!chat.get().slide });
+    const view = chat.get();
+    stage.setView({ lessonTitle, subtitle: d.captionSentence, captionsOn: prefs.get().captions, hasSlide: !!view.slide, problem: view.problem });
   }
   const offDirector = director.subscribe(renderStage);
   const offChat = chat.subscribe(renderStage);

@@ -496,6 +496,8 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       const own = chatProblem;
       if (own) {
         chatProblem = undefined;
+        // The new attempt writes its own answer or notice, so the old failure line would only repeat it.
+        messages = messages.filter((m) => m.id !== own.messageId);
         own.run();
         return;
       }

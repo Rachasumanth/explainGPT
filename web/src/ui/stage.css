@@ -109,6 +109,30 @@
 }
 .subtitle[hidden] { display: none; }
 
+/* Below the equipment controls, above the subtitle. */
+.stage-problem {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92%, 540px);
+  padding: 8px 8px 8px 18px;
+  border-radius: var(--r-input);
+  background: rgba(30, 31, 32, 0.92);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(253, 214, 99, 0.3);
+  font-size: 13.5px;
+  line-height: 1.45;
+  animation: pop var(--t) var(--ease);
+}
+.stage-problem[hidden] { display: none; }
+.stage-problem p { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.stage-problem .pill-btn { flex: none; height: 32px; padding: 0 16px; font-size: 13px; }
+
 .slide-btn { position: absolute; right: 12px; bottom: 12px; background: rgba(27, 28, 29, 0.78); backdrop-filter: blur(12px); }
 .slide-btn[hidden] { display: none; }
 

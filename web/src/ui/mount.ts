@@ -12,6 +12,8 @@ export interface StageBridge {
   onShot?(shot: (typeof SHOT_MENU)[number]['shot']): void;
   onReframe?(): void;
   onSlide?(opener: HTMLElement): void;
+  onRetry?(): void;
+  onDismissProblem?(): void;
 }
 
 export interface Ui {
@@ -54,6 +56,8 @@ export function mountUi(parent: HTMLElement): Ui {
       stage.setExpanded(false);
       prefs.set({ layout: { stageHidden: true } });
     },
+    onRetry: () => bridge.onRetry?.(),
+    onDismissProblem: () => bridge.onDismissProblem?.(),
     onSlide: () => bridge.onSlide?.(document.querySelector<HTMLElement>('.slide-btn') ?? document.body),
   });
   return { prefs, shell, stage, bridge };

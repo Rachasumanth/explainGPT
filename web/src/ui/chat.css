@@ -77,6 +77,8 @@
 .msg-body p { margin: 0 0 10px; font-size: 14.5px; line-height: 1.6; overflow-wrap: anywhere; }
 .msg-body p:last-child { margin-bottom: 0; }
 .msg.notice .msg-body p { color: var(--warning); font-size: 13.5px; }
+.msg .retry-btn { align-self: flex-start; margin-top: 10px; height: 32px; padding: 0 16px; font-size: 13px; }
+.msg .retry-btn[hidden] { display: none; }
 .typing { display: inline-flex; gap: 5px; padding: 6px 0; }
 .typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--text-2); animation: blink 1.2s infinite ease-in-out; }
 .typing span:nth-child(2) { animation-delay: 0.15s; }

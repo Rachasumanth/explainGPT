@@ -2,6 +2,7 @@ import type { EquipmentApi } from '../scene/api';
 import { SHOT_MENU, TABS, TAB_LABEL, tabOf, shotLabel, type CameraMode, type Tab } from './camera-mode';
 import { h, iconButton, setLabel } from './dom';
 import { equipmentControlsFor } from './equipment-controls';
+import { RETRY_LABEL } from '../lesson/friendly';
 import { icon } from './icons';
 import { openMenu } from './menu';
 
@@ -13,6 +14,9 @@ export interface StageUiDeps {
   onExpand(): void;
   onClose(): void;
   onSlide(): void;
+  /** Tries the failed call again. */
+  onRetry(): void;
+  onDismissProblem(): void;
 }
 
 export interface StageView {
@@ -21,6 +25,8 @@ export interface StageView {
   subtitle: string;
   captionsOn: boolean;
   hasSlide: boolean;
+  /** A failed call, shown over the stage with a retry. The scene keeps running underneath. */
+  problem?: { message: string };
 }
 
 export interface StageUi {
@@ -81,7 +87,13 @@ export function createStageUi(host: HTMLElement, deps: StageUiDeps): StageUi {
   slideBtn.prepend(icon('slide', 16));
   slideBtn.addEventListener('click', deps.onSlide);
   const note = h('div', { class: 'stage-note' });
-  const body = h('div', { class: 'stage-body' }, canvasHost, pill, subtitle, slideBtn, note);
+  const problemText = h('p', {});
+  const problemRetry = h('button', { type: 'button', class: 'pill-btn primary' }, RETRY_LABEL);
+  const problemClose = iconButton('Dismiss', icon('close', 16));
+  problemRetry.addEventListener('click', deps.onRetry);
+  problemClose.addEventListener('click', deps.onDismissProblem);
+  const problem = h('div', { class: 'stage-problem', role: 'status', hidden: true }, problemText, problemRetry, problemClose);
+  const body = h('div', { class: 'stage-body' }, canvasHost, pill, subtitle, slideBtn, problem, note);
   const card = h('div', { class: 'stage-card' }, head, body);
   host.append(card);
 
@@ -131,6 +143,8 @@ export function createStageUi(host: HTMLElement, deps: StageUiDeps): StageUi {
       subtitle.textContent = view.subtitle;
       subtitle.hidden = !view.captionsOn || !view.subtitle;
       slideBtn.hidden = !view.hasSlide;
+      if (problemText.textContent !== (view.problem?.message ?? '')) problemText.textContent = view.problem?.message ?? '';
+      problem.hidden = !view.problem;
     },
     setMode(next) {
       mode = next;

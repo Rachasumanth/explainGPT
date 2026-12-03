@@ -206,6 +206,7 @@ describe('friendly errors with a retry (PR-7)', () => {
     const v = t.session.get();
     expect(v.messages.filter((m) => m.role === 'student')).toHaveLength(1);
     expect(v.messages.at(-1)!.paragraphs).toEqual(['Lima.']);
+    expect(v.messages.filter((m) => m.kind === 'notice')).toHaveLength(0);
     expect(v.telemetry).toMatchObject({ kind: 'ai' });
   });
 
@@ -219,6 +220,7 @@ describe('friendly errors with a retry (PR-7)', () => {
     await flush();
     expect(t.session.get().problem).toBeDefined();
     expect(t.session.get().problem!.messageId).not.toBe(first);
+    expect(t.session.get().messages.filter((m) => m.kind === 'notice')).toHaveLength(1);
   });
 
   it('still answers the starters locally, with no problem to retry', async () => {

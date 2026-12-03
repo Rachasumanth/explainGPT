@@ -259,7 +259,7 @@ describe('stage card (UI-14 to UI-17)', () => {
     document.body.append(host);
     const deps = {
       equipment: { current: vi.fn(() => current as never), waterCycle: vi.fn() },
-      onTab: vi.fn(), onShot: vi.fn(), onReframe: vi.fn(), onExpand: vi.fn(), onClose: vi.fn(), onSlide: vi.fn(),
+      onTab: vi.fn(), onShot: vi.fn(), onReframe: vi.fn(), onExpand: vi.fn(), onClose: vi.fn(), onSlide: vi.fn(), onRetry: vi.fn(), onDismissProblem: vi.fn(),
     };
     const stage = createStageUi(host, deps);
     return { host, deps, stage };
@@ -285,6 +285,45 @@ describe('stage card (UI-14 to UI-17)', () => {
     expect(host.querySelector<HTMLElement>('.subtitle')!.hidden).toBe(true);
     expect(host.querySelector<HTMLElement>('.slide-btn')!.hidden).toBe(true);
     stage.dispose();
+  });
+
+  describe('a failed call (PR-7)', () => {
+    const view = { subtitle: '', captionsOn: true, hasSlide: false };
+
+    it('shows the message with a retry and a dismiss button, and hides them again', () => {
+      const { host, deps, stage } = setup();
+      const banner = host.querySelector<HTMLElement>('.stage-problem')!;
+      expect(banner.hidden).toBe(true);
+      stage.setView({ ...view, problem: { message: "I'm a bit busy right now, give me 20 seconds." } });
+      expect(banner.hidden).toBe(false);
+      expect(banner.querySelector('p')!.textContent).toBe("I'm a bit busy right now, give me 20 seconds.");
+      expect(banner.getAttribute('role')).toBe('status');
+      banner.querySelector<HTMLElement>('.pill-btn')!.click();
+      expect(deps.onRetry).toHaveBeenCalledTimes(1);
+      banner.querySelector<HTMLElement>('[aria-label="Dismiss"]')!.click();
+      expect(deps.onDismissProblem).toHaveBeenCalledTimes(1);
+      stage.setView({ ...view });
+      expect(banner.hidden).toBe(true);
+      stage.dispose();
+    });
+
+    it('draws the message as text, never as markup (SEC-201)', () => {
+      const { host, stage } = setup();
+      stage.setView({ ...view, problem: { message: '<img src=x onerror=alert(1)>' } });
+      expect(host.querySelector('.stage-problem img')).toBeNull();
+      expect(host.querySelector('.stage-problem p')!.textContent).toBe('<img src=x onerror=alert(1)>');
+      stage.dispose();
+    });
+
+    it('does not hide the classroom, the camera controls or the loading and error notes', () => {
+      const { host, stage } = setup();
+      stage.setView({ ...view, problem: { message: 'x'.repeat(40) } });
+      expect(host.querySelector<HTMLElement>('.stage-canvas')).not.toBeNull();
+      stage.setError('The 3D view stopped.');
+      expect(host.querySelector<HTMLElement>('.stage-note')!.hidden).toBe(false);
+      expect(host.querySelector<HTMLElement>('.stage-problem')!.hidden).toBe(false);
+      stage.dispose();
+    });
   });
 
   it('opens the shot menu with the eight shots and reports the pick', () => {
