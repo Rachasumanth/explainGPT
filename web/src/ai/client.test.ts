@@ -158,6 +158,20 @@ describe('ai client', () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it('reports a timeout that fires while the body is still coming as a timeout', async () => {
+    const f = vi.fn((_url: string, init: RequestInit) => {
+      const body = new ReadableStream({
+        start(controller) {
+          init.signal!.addEventListener('abort', () => controller.error(new DOMException('aborted', 'AbortError')));
+        },
+      });
+      return Promise.resolve(new Response(body, { status: 200 }));
+    });
+    const p = make(f as unknown as typeof fetch).lesson('x');
+    await vi.advanceTimersByTimeAsync(12_100);
+    expect(await p).toMatchObject({ ok: false, error: { kind: 'timeout' } });
+  });
+
   it('times out while waiting for credentials', async () => {
     const auth: Auth = { ...createLocalAuth(), forRequest: () => new Promise(() => undefined) };
     const f = vi.fn();

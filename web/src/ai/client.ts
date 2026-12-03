@@ -103,11 +103,13 @@ function withAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-async function readResponse<T>(res: Response, schema: ZodType<T>): Promise<Result<{ data: T }>> {
+async function readResponse<T>(res: Response, schema: ZodType<T>, signal: AbortSignal): Promise<Result<{ data: T }>> {
   let json: unknown;
   try {
     json = await res.json();
-  } catch {
+  } catch (err) {
+    // The timeout can fire while the body is still coming. That is a timeout, not an answer that does not match the schema.
+    if (signal.aborted) throw err;
     // An error page or an empty body is not JSON. The status code below says what went wrong.
     json = undefined;
   }
@@ -151,7 +153,7 @@ export function createAiClient(opts: AiClientOptions): AiClient {
         signal: controller.signal,
         credentials: 'omit',
       });
-      return await readResponse(res, schema);
+      return await readResponse(res, schema, controller.signal);
     } catch (err) {
       if (controller.signal.aborted) return fail({ kind: 'timeout', message: `No answer within ${Math.round(timeoutMs / 1000)} seconds.` });
       return fail({ kind: 'network', message: err instanceof Error ? err.message : 'Network error.' });
