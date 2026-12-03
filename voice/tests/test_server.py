@@ -44,7 +44,10 @@ class ServerTests(unittest.TestCase):
     def test_health(self):
         r, data = self.call("GET", "/health")
         self.assertEqual(r.status, 200)
-        self.assertTrue(json.loads(data)["ok"])
+        health = json.loads(data)
+        self.assertTrue(health["ok"])
+        # The license asks for this credit wherever the voice speaks, and the web app reads it from here.
+        self.assertEqual(health["voiceName"], "Jenny (Dioco)")
 
     def test_voices_and_presets(self):
         _, data = self.call("GET", "/voices")

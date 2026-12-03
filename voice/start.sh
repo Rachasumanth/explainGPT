@@ -26,4 +26,7 @@ if [ ! -f "$STAMP" ] || [ "$(cat "$STAMP")" != "$WANT" ]; then
   echo "$WANT" > "$STAMP"
 fi
 
+# `start.sh --setup` only prepares .venv. tools/deploy/build-voice.mjs uses it for the model download and patch.
+[ "${1:-}" = "--setup" ] && exit 0
+
 exec .venv/bin/python -m voice_service

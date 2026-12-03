@@ -1,0 +1,4 @@
+# What the Lambda package installs. No onnx: the build patches the model once, so the function needs only onnxruntime.
+# piper-tts is GPL-3.0, see docs/voice.md.
+piper-tts>=1.8,<2
+numpy>=1.26
