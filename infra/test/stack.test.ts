@@ -398,3 +398,19 @@ describe('cloudfront (PR-1, PR-5)', () => {
     expect(resources('Custom::CDKBucketDeployment')).toHaveLength(0);
   });
 });
+
+describe('first deploy ordering', () => {
+  it('creates every throttled route before the stage that names it', () => {
+    const stages = template.findResources('AWS::ApiGatewayV2::Stage');
+    const routes = template.findResources('AWS::ApiGatewayV2::Route');
+    const keyToId = new Map(Object.entries(routes).map(([id, r]) => [(r as any).Properties.RouteKey, id]));
+    for (const stage of Object.values(stages) as any[]) {
+      const deps = new Set<string>([].concat(stage.DependsOn ?? []));
+      for (const key of Object.keys(stage.Properties.RouteSettings ?? {})) {
+        const id = keyToId.get(key);
+        expect(id, key).toBeDefined();
+        expect(deps.has(id!), `stage must depend on ${key}`).toBe(true);
+      }
+    }
+  });
+});

@@ -138,14 +138,16 @@ export class Api extends Construct {
     // CloudFormation takes RouteSettings as raw JSON, so CDK does not fix the casing. PascalCase is required.
     const routeSettings: Record<string, { ThrottlingRateLimit: number; ThrottlingBurstLimit: number }> = {};
 
+    const routes: HttpRoute[] = [];
     const add = (def: RouteDef, prefix: '' | '/guest', authorizer: HttpJwtAuthorizer | HttpIamAuthorizer, limit?: { rate: number; burst: number }) => {
       const path = `${prefix}${def.path}`;
-      new HttpRoute(this, `${def.method}${path}`.replace(/[^A-Za-z0-9]/g, ''), {
+      const route = new HttpRoute(this, `${def.method}${path}`.replace(/[^A-Za-z0-9]/g, ''), {
         httpApi: this.httpApi,
         routeKey: HttpRouteKey.with(path, def.method),
         integration: new HttpLambdaIntegration(`Int${def.group}${def.method}${path}`.replace(/[^A-Za-z0-9]/g, ''), handlers[def.group]),
         authorizer,
       });
+      routes.push(route);
       if (limit) routeSettings[`${def.method} ${path}`] = { ThrottlingRateLimit: limit.rate, ThrottlingBurstLimit: limit.burst };
     };
 
@@ -174,6 +176,9 @@ export class Api extends Construct {
     const stage = this.httpApi.defaultStage!.node.defaultChild as CfnStage;
     stage.defaultRouteSettings = { throttlingRateLimit: 20, throttlingBurstLimit: 40 };
     stage.routeSettings = routeSettings;
+    // RouteSettings name routes by key, and CloudFormation rejects a key whose route does not exist yet.
+    // Nothing else orders the stage after the routes, so the first deploy failed without this.
+    for (const r of routes) stage.node.addDependency(r);
     // No headers, query strings or bodies, so tokens and prompts cannot reach the logs.
     stage.accessLogSettings = {
       destinationArn: accessLogs.logGroupArn,
