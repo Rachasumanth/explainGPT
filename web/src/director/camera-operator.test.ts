@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Shot } from '../lib/direction';
 import {
-  candidates, createCameraOperator, hasDrift, MIN_HOLD_MS, moveMs, planHold, pushInMs, PUSH_IN_MAX_MS, PUSH_IN_MIN_MS, shotDistance, subjectOf, travelMs, whileWalking,
+  candidates, createCameraOperator, explicitFor, hasDrift, MIN_HOLD_MS, moveMs, planHold, pushInMs, PUSH_IN_MAX_MS, PUSH_IN_MIN_MS, shotDistance, subjectOf, travelMs, whileWalking,
   type LineShotContext,
 } from './camera-operator';
 
@@ -39,8 +39,9 @@ describe('shot rules (DS-11)', () => {
 describe('over the shoulder (DS-20)', () => {
   it('goes behind her shoulder when she turns to the board, and square on when she faces the class', () => {
     expect(candidates(ctx({ pointsAtBoard: true, turnsToBoard: true }))).toEqual(['ots_board', 'board_focus']);
-    expect(candidates(ctx({ pointsAtBoard: true, turnsToBoard: false }))).toEqual(['board_focus', 'ots_board']);
-    expect(candidates(ctx({ pointsAtBoard: true }))[0]).toBe('board_focus');
+    // Over her shoulder only while her body is turned: a glance at a highlight leaves her facing the class.
+    expect(candidates(ctx({ pointsAtBoard: true, turnsToBoard: false }))).toEqual(['board_focus']);
+    expect(candidates(ctx({ pointsAtBoard: true }))).toEqual(['board_focus']);
   });
 
   it('goes behind her shoulder when she leans toward the table, and uses the bench or the close-up when she does not', () => {
@@ -116,9 +117,30 @@ describe('camera operator (DS-12)', () => {
 
   it('keeps a shot the beat director asked for, and does not swap it on a long hold', () => {
     const { op, moves } = setup();
-    op.line(ctx({ cut: true, explicit: 'ots_board' }), 0);
+    op.line(ctx({ cut: true, explicit: 'ots_board', pointsAtBoard: true, turnsToBoard: true }), 0);
     op.update(60_000);
     expect(moves.map((m) => m.shot)).toEqual(['ots_board']);
+  });
+
+  it('squares an over-the-shoulder shot that she is not turned for, and never starts a close shot of her while she is turned to the board', () => {
+    expect(explicitFor({ explicit: 'ots_board', turnsToBoard: false })).toBe('board_focus');
+    expect(explicitFor({ explicit: 'ots_board', turnsToBoard: true })).toBe('ots_board');
+    expect(explicitFor({ explicit: 'teacher_close', turnsToBoard: true })).toBe('ots_board');
+    expect(explicitFor({ explicit: 'face_closeup', turnsToBoard: true })).toBe('ots_board');
+    expect(explicitFor({ explicit: 'teacher_close', turnsToBoard: false })).toBe('teacher_close');
+    const { op, moves } = setup();
+    op.line(ctx({ cut: true, explicit: 'teacher_close', pointsAtBoard: true, turnsToBoard: true }), 0);
+    expect(moves.map((m) => m.shot)).toEqual(['ots_board']);
+  });
+
+  it('does not vary a framing of her into the over-the-shoulder shot while she faces the class', () => {
+    const { op, moves } = setup();
+    op.line(ctx({ cut: true, emotion: 'amazed' }), 0);
+    for (let t = 3000; t < 90_000; t += 3000) {
+      op.line(ctx({ emotion: 'neutral' }), t);
+      op.update(t + 1500);
+    }
+    expect(moves.map((m) => m.shot)).not.toContain('ots_board');
   });
 
   it('does nothing while the student holds a camera tab, and picks up again on reframe (DS-13)', () => {

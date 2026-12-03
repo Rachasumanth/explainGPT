@@ -20,20 +20,22 @@ type Step = { ctx: LineShotContext; gapMs: number; idleMs: number; sentenceStart
 function run(input: Step[], seed = 0.5) {
   // `first` is the opening line of a lesson. It never comes in the middle of one.
   const steps = input.map((s, i) => (i === 0 ? s : { ...s, ctx: { ...s.ctx, first: false } }));
-  const moves: Array<{ at: number; shot: Shot; durationMs: number; cut: boolean; viaUpdate: boolean; sentenceStart: boolean }> = [];
+  const moves: Array<{ step: number; at: number; shot: Shot; durationMs: number; cut: boolean; viaUpdate: boolean; sentenceStart: boolean }> = [];
   let t = 0;
   let cutNext = false;
   let inUpdate = false;
   let boundary = true;
+  let stepNo = 0;
   // A small deterministic stream, so a failing case replays.
   let n = seed;
   const random = () => (n = (n * 9301 + 0.49297) % 1);
   const op = createCameraOperator({
-    go: (shot, o) => moves.push({ at: t, shot, durationMs: o.durationMs, cut: cutNext, viaUpdate: inUpdate, sentenceStart: boundary }),
+    go: (shot, o) => moves.push({ step: stepNo, at: t, shot, durationMs: o.durationMs, cut: cutNext, viaUpdate: inUpdate, sentenceStart: boundary }),
     auto: () => true,
     random,
   });
   for (const s of steps) {
+    stepNo++;
     t += s.gapMs;
     cutNext = s.ctx.cut;
     op.line(s.ctx, t);
@@ -113,6 +115,30 @@ describe('camera operator invariants (DS-12, DS-18, DS-19)', () => {
     fc.assert(
       fc.property(fc.array(stepArb, { minLength: 1, maxLength: 60 }), (steps) => {
         for (const m of run(steps)) if (m.viaUpdate) expect(m.sentenceStart).toBe(true);
+      }),
+    );
+  });
+
+  it('goes over her shoulder only on a line where her body is turned to the board', () => {
+    fc.assert(
+      fc.property(fc.array(stepArb, { minLength: 1, maxLength: 60 }), (steps) => {
+        const fixed = steps.map((s, i) => (i === 0 ? s : { ...s, ctx: { ...s.ctx, first: false } }));
+        for (const m of run(steps)) {
+          if (m.shot === 'ots_board') expect(fixed[m.step - 1]!.ctx.turnsToBoard).toBe(true);
+        }
+      }),
+    );
+  });
+
+  it('never moves in on her face on a line where her body is turned to the board', () => {
+    fc.assert(
+      fc.property(fc.array(stepArb, { minLength: 1, maxLength: 60 }), (steps) => {
+        const fixed = steps.map((s, i) => (i === 0 ? s : { ...s, ctx: { ...s.ctx, first: false } }));
+        for (const m of run(steps)) {
+          const c = fixed[m.step - 1]!.ctx;
+          // The opening line and a walk are framed by their own rules.
+          if (c.turnsToBoard && c.pointsAtBoard && !c.first && !c.equipment && !c.walking) expect(['teacher_close', 'face_closeup']).not.toContain(m.shot);
+        }
       }),
     );
   });

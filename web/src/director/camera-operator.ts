@@ -162,10 +162,22 @@ function ruleShots(ctx: LineShotContext): Shot[] {
     return ctx.equipment.complex ? ['lab_bench', 'object_closeup'] : ['object_closeup', 'lab_bench'];
   }
   // Behind her shoulder when she has turned to the board, square on to the board when she faces the class.
-  if (ctx.pointsAtBoard) return ctx.turnsToBoard ? ['ots_board', 'board_focus'] : ['board_focus', 'ots_board'];
+  // Over her shoulder only while her body is turned to the board. A highlight she only glances at is framed square on.
+  if (ctx.pointsAtBoard) return ctx.turnsToBoard ? ['ots_board', 'board_focus'] : ['board_focus'];
   if (STRONG_EMOTIONS.has(ctx.emotion)) return ['teacher_close', 'face_closeup'];
   if (ctx.walking) return ['wide'];
   return ['front', 'hero_angle'];
+}
+
+/**
+ * The shot the beat director asked for, adjusted to how she stands. Over her shoulder needs her turned to the board, and a close
+ * framing of her face never starts while she is turned away from it.
+ */
+export function explicitFor(ctx: Pick<LineShotContext, 'explicit' | 'turnsToBoard'>): Shot | undefined {
+  const shot = ctx.explicit;
+  if (shot === 'ots_board' && !ctx.turnsToBoard) return 'board_focus';
+  if (ctx.turnsToBoard && (shot === 'teacher_close' || shot === 'face_closeup')) return 'ots_board';
+  return shot;
 }
 
 export interface CameraOperatorDeps {
@@ -205,7 +217,7 @@ export function isKeyMoment(ctx: LineShotContext): boolean {
  * different angle. Never the shot before this one, so two framings of her do not swap back and forth.
  */
 function nextOnTeacher(current: Shot, previous: Shot | undefined, allowed: readonly Shot[]): Shot | undefined {
-  const pool = NEXT_TO[current].filter((s) => SUBJECT[s] === 'teacher' && s !== previous && (s !== 'face_closeup' || allowed.includes(s)));
+  const pool = NEXT_TO[current].filter((s) => SUBJECT[s] === 'teacher' && s !== previous && ((s !== 'face_closeup' && s !== 'ots_board') || allowed.includes(s)));
   return pool.find((s) => SCALE[s] < SCALE[current]) ?? pool[0];
 }
 
@@ -268,7 +280,8 @@ export function createCameraOperator(deps: CameraOperatorDeps): CameraOperator {
   }
 
   return {
-    line(given, nowMs) {
+    line(asked, nowMs) {
+      const given = asked.explicit ? { ...asked, explicit: explicitFor(asked) } : asked;
       if (given.walking) walkOn = true;
       const ctx = walkOn && !given.walking ? { ...given, walking: true } : given;
       lastCtx = ctx;
