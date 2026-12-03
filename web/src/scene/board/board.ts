@@ -55,6 +55,14 @@ export function createBoard(anchors: SceneAnchors, maxAnisotropy: number): Board
   const image: ImageState = { image: null, failed: false };
   // A photo that arrives after the slide or the photo was replaced is dropped.
   let imageTicket = 0;
+  // The photo that is still downloading. A replaced one is detached so the browser stops waiting on it and can free it.
+  let pending: HTMLImageElement | null = null;
+  const dropPending = () => {
+    if (!pending) return;
+    pending.onload = pending.onerror = null;
+    pending.removeAttribute('src');
+    pending = null;
+  };
   let current: Slide | null = null;
   let highlight: number | undefined;
   let trans: Transition | null = null;
@@ -124,6 +132,7 @@ export function createBoard(anchors: SceneAnchors, maxAnisotropy: number): Board
       image.caption = undefined;
       image.credit = undefined;
       imageTicket++;
+      dropPending();
       dirty = true;
       if (kind === 'none') return Promise.resolve();
       return new Promise<void>((resolve) => {
@@ -146,13 +155,15 @@ export function createBoard(anchors: SceneAnchors, maxAnisotropy: number): Board
       image.caption = info?.caption || undefined;
       image.credit = info?.credit || undefined;
       const ticket = ++imageTicket;
+      dropPending();
       dirty = true;
       const sameOrigin = !!url && url.startsWith('/') && !url.startsWith('//');
       if (!url || !(sameOrigin || isAllowedImageUrl(url))) return;
       const img = new Image();
       img.crossOrigin = 'anonymous';
-      img.onload = () => { if (ticket === imageTicket) { image.image = img; dirty = true; } };
-      img.onerror = () => { if (ticket === imageTicket) { image.failed = true; dirty = true; } };
+      img.onload = () => { if (ticket === imageTicket) { image.image = img; dirty = true; } pending = pending === img ? null : pending; };
+      img.onerror = () => { if (ticket === imageTicket) { image.failed = true; dirty = true; } pending = pending === img ? null : pending; };
+      pending = img;
       img.src = url;
     },
     update(dt) {
@@ -169,6 +180,8 @@ export function createBoard(anchors: SceneAnchors, maxAnisotropy: number): Board
       if (dirty) paint();
     },
     dispose() {
+      dropPending();
+      image.image = null;
       texture.dispose();
       for (const o of [frame, screen, tray]) { o.geometry.dispose(); (o.material as MeshBasicMaterial).dispose(); }
     },
