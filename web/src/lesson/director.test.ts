@@ -105,6 +105,7 @@ function setup(extra: Partial<Parameters<typeof createDirector>[0]> = {}) {
     gesture: vi.fn(),
     walkTo: vi.fn(async () => true),
     lookAt: vi.fn(),
+    glance: vi.fn(),
     attachLip: vi.fn(),
     settle: vi.fn(),
     perform: vi.fn(async () => null),

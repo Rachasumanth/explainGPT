@@ -32,6 +32,7 @@ function setup(opts: { current?: { id: string; nodes: string[] } | null; auto?: 
     gesture: vi.fn(),
     walkTo: vi.fn(async () => true),
     lookAt: vi.fn(),
+    glance: vi.fn(),
     perform: vi.fn(async () => 'clip'),
   } as unknown as PerformerTeacher;
   let t = 0;
@@ -118,6 +119,42 @@ describe('performer: lines', () => {
     expect(t.scene.setMood).toHaveBeenCalledWith('amazed');
     expect(t.teacher.lookAt).toHaveBeenCalledWith('board');
     expect(t.teacher.gesture).not.toHaveBeenCalled();
+  });
+
+  it('glances at the board when a bullet is highlighted and keeps looking at the student (bugfix head turned sideways)', () => {
+    const t = setup();
+    const timed = buildLine(line({ highlight: 1 }), 0);
+    const handle = t.performer.beginLine(timed, { clock: () => 0, cut: true });
+    expect(t.teacher.lookAt).toHaveBeenLastCalledWith('student');
+    // The glance belongs to the highlight, so it waits for the voice like the highlight does.
+    expect(t.teacher.glance).not.toHaveBeenCalled();
+    handle.started();
+    expect(t.scene.board.highlight).toHaveBeenCalledWith(1);
+    const [target, ms] = (t.teacher.glance as ReturnType<typeof vi.fn>).mock.calls[0]!;
+    expect(target).toBe('board');
+    expect(ms).toBeGreaterThanOrEqual(800);
+    expect(ms).toBeLessThanOrEqual(1500);
+    expect(t.teacher.lookAt).toHaveBeenCalledTimes(1);
+    handle.stop();
+  });
+
+  it('does not glance when the line already holds the look at the board', () => {
+    const t = setup();
+    const timed = buildLine(line({ look: 'board', highlight: 0 }), 0);
+    t.performer.beginLine(timed, { clock: () => 99999, cut: true }).started();
+    expect(t.teacher.glance).not.toHaveBeenCalled();
+  });
+
+  it('holds the look at the board for point_board, which turns her body', () => {
+    const t = setup();
+    t.performer.beginLine(buildLine(line({ gesture: 'point_board' }), 0), { clock: () => 0, cut: true });
+    expect(t.teacher.lookAt).toHaveBeenLastCalledWith('board');
+  });
+
+  it('keeps the look on the equipment for a line that points at the object, even with a point_board gesture', () => {
+    const t = setup();
+    t.performer.beginLine(buildLine(line({ look: 'equipment', gesture: 'point_board' }), 0), { clock: () => 0, cut: true });
+    expect(t.teacher.lookAt).toHaveBeenLastCalledWith('equipment');
   });
 
   it('hands the gesture to the teacher with the line timeline when the voice starts', () => {

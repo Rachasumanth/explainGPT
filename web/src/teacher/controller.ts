@@ -24,6 +24,7 @@ import {
 } from './face';
 import { createPicker, EMOTION_REACTIONS, pickExpression, planGesture, type ClipMeta, type Rng } from './intents';
 import { pickBodyClip } from './perform';
+import { splitTurn, planGaze, type GazeMode } from './gaze-turn';
 import { createRelaxedHands } from './relaxed-hands';
 import type { LipSyncSession, LipTimeline } from './lipsync';
 
@@ -73,7 +74,10 @@ export interface TeacherController {
   gesture(gesture: Gesture, opts?: GestureOptions): void;
   /** Resolves true on arrival, false if another walk replaced this one. */
   walkTo(zone: Zone): Promise<boolean>;
+  /** A held look. A board look turns her body into an open stance, every other look turns the head, neck and spine only. */
   lookAt(target: LookTarget | null): void;
+  /** A short look at `target` (0.8 to 1.5 s), then back to the held look. The next `lookAt` ends it early. */
+  glance(target: LookTarget, ms?: number): void;
   attachLip(session: LipSyncSession | null): void;
   /** Drop queued gestures and return to idle, for when the line is cancelled. */
   settle(): void;
@@ -90,11 +94,14 @@ const WALK_SPEED = 1.1;
 const TURN_RATE = 5;
 const SETTLE_TURN_RATE = 4;
 const OVERLAY_RATE = 1 / FADE;
-const HEAD_YAW_SHARE = 0.6;
 const HEAD_PITCH_SHARE = 0.5;
-const HEAD_MAX_YAW = (40 * Math.PI) / 180;
 const HEAD_MAX_PITCH = (20 * Math.PI) / 180;
-const HEAD_FOLLOW_RATE = 6;
+const HEAD_FOLLOW_RATE = 7;
+const GLANCE_FOLLOW_RATE = 12;
+const BODY_TURN_RATE = 3;
+const GLANCE_MIN_MS = 800;
+const GLANCE_MAX_MS = 1500;
+const GLANCE_DEFAULT_MS = 1100;
 const MIN_GESTURE_GAP_SEC = 0.4;
 const DEG = 180 / Math.PI;
 
@@ -122,6 +129,7 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
   const picker = createPicker(() => Array.from(teacher.clips.values(), (c) => c.meta as ClipMeta), rng);
   const upper = upperBodyBones(root);
   const head = root.getObjectByName('head') ?? null;
+  const turnBones = (['spine_03', 'spine_05', 'neck_01', 'head'] as const).map((name) => ({ name, bone: root.getObjectByName(name) ?? null }));
   const hands = createRelaxedHands(root);
 
   const meshes: SkinnedMesh[] = [];
@@ -155,8 +163,15 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
   let lookTarget: LookTarget | null = 'student';
   let lip: LipSyncSession | null = null;
   let lipStopping = false;
-  let headYaw = 0;
+  // Held look, and the short look that replaces it for a moment. `until` is on the controller's own clock, in seconds.
+  let glance: { target: LookTarget; until: number } | null = null;
+  // Yaw each part has taken of the turn toward the look target, eased. The eyes get what is left.
+  const turn = { spine_03: 0, spine_05: 0, neck_01: 0, head: 0 };
   let headPitch = 0;
+  // How far the body is turned off the way she was standing (zone yaw), for a held look at the board.
+  let bodyOffset = 0;
+  // Local rotation of each turned bone before and after the layer, so a bone the clip does not key is put back before the next frame.
+  const layered: Array<{ bone: Object3D; pre: Quaternion; post: Quaternion }> = [];
   let applied = new Set<string>();
 
   const ready = loadFaceLibrary(animUrl, opts.fetchJson)
@@ -298,42 +313,76 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
   const up3 = new Vector3(0, 1, 0);
   const axis = new Vector3();
 
-  // The head follows the target by a share of the angle, the eyes cover the rest.
+  // The look is shared out by `planGaze`: a held board look turns the body, the turn that is left goes over spine, neck and head
+  // up to their limits, and the eyes get only what no bone can take.
   function updateGaze(dt: number): { yaw: number; pitch: number } {
-    const target = lookTarget ? targets(lookTarget) : null;
+    if (glance && clock >= glance.until) glance = null;
+    const kind = glance ? glance.target : lookTarget;
+    const mode: GazeMode = glance ? 'glance' : kind === 'board' ? 'board' : 'face';
+    const target = kind ? targets(kind) : null;
     const headPos = headWorldPosition();
-    let yaw = 0;
+    // Against the way she stands, with the body turn taken out, so the split does not shift while the body eases round.
+    let wanted = 0;
     let pitch = 0;
     if (target && headPos) {
       const d = target.clone().sub(headPos);
-      yaw = wrapPi(Math.atan2(d.x, d.z) - root.rotation.y);
+      wanted = wrapPi(Math.atan2(d.x, d.z) - (root.rotation.y - bodyOffset));
       pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
     }
-    const wantYaw = Math.max(-HEAD_MAX_YAW, Math.min(HEAD_MAX_YAW, yaw * HEAD_YAW_SHARE));
+    // A walk turns her itself and ends with her at the zone's yaw, so the stance is dropped and the walk unwinds it.
+    const bodyGoal = walk ? 0 : planGaze(wanted, mode).body;
+    const nextOffset = bodyOffset + (bodyGoal - bodyOffset) * (1 - Math.exp(-dt * BODY_TURN_RATE));
+    root.rotation.y += nextOffset - bodyOffset;
+    bodyOffset = nextOffset;
+
+    const rest = wanted - bodyOffset;
+    const split = splitTurn(rest, mode);
+    const k = 1 - Math.exp(-dt * (glance ? GLANCE_FOLLOW_RATE : HEAD_FOLLOW_RATE));
+    turn.spine_03 += (split.spine03 - turn.spine_03) * k;
+    turn.spine_05 += (split.spine05 - turn.spine_05) * k;
+    turn.neck_01 += (split.neck - turn.neck_01) * k;
+    turn.head += (split.head - turn.head) * k;
     const wantPitch = Math.max(-HEAD_MAX_PITCH, Math.min(HEAD_MAX_PITCH, pitch * HEAD_PITCH_SHARE));
-    const k = 1 - Math.exp(-dt * HEAD_FOLLOW_RATE);
-    headYaw += (wantYaw - headYaw) * k;
     headPitch += (wantPitch - headPitch) * k;
+
     const lim = face?.runtime.lookAt.maxDegrees;
     const clampDeg = (v: number, max: number) => Math.max(-max, Math.min(max, v));
+    const boneSum = turn.spine_03 + turn.spine_05 + turn.neck_01 + turn.head;
     return {
-      yaw: clampDeg((yaw - headYaw) * DEG, lim?.yaw ?? 30),
+      yaw: clampDeg(wrapPi(rest - boneSum) * DEG, lim?.yaw ?? 30),
       pitch: clampDeg((pitch - headPitch) * DEG, pitch > 0 ? (lim?.up ?? 25) : (lim?.down ?? 28)),
     };
   }
 
-  function applyHeadTurn() {
-    if (!head?.parent || (Math.abs(headYaw) < 1e-4 && Math.abs(headPitch) < 1e-4)) return;
-    head.parent.updateWorldMatrix(true, false);
-    head.updateWorldMatrix(false, false);
-    const world = head.getWorldQuaternion(tmpWorld);
-    // Rotate in world space: yaw about up, pitch about the character's own left-right axis.
-    tmpYaw.setFromAxisAngle(up3, headYaw);
-    axis.set(Math.cos(root.rotation.y), 0, -Math.sin(root.rotation.y));
-    tmpPitch.setFromAxisAngle(axis, -headPitch);
-    world.premultiply(tmpPitch).premultiply(tmpYaw);
-    const parentInv = head.parent.getWorldQuaternion(tmpParent).invert();
-    head.quaternion.copy(parentInv.multiply(world));
+  /** Puts back the bones the layer turned, unless the animation has already written them this frame. */
+  function releaseTurns() {
+    for (const l of layered) if (l.bone.quaternion.equals(l.post)) l.bone.quaternion.copy(l.pre);
+    layered.length = 0;
+  }
+
+  // Each bone turns about the world up axis by its share, from the spine up, so the upper bodies' turns add.
+  function applyTurns() {
+    for (const { name, bone } of turnBones) {
+      if (!bone?.parent) continue;
+      const yaw = turn[name];
+      const pitch = name === 'head' ? headPitch : 0;
+      if (Math.abs(yaw) < 1e-4 && Math.abs(pitch) < 1e-4) continue;
+      const pre = bone.quaternion.clone();
+      bone.parent.updateWorldMatrix(true, false);
+      bone.updateWorldMatrix(false, false);
+      const world = bone.getWorldQuaternion(tmpWorld);
+      tmpYaw.setFromAxisAngle(up3, yaw);
+      if (pitch) {
+        // Pitch about the character's own left-right axis.
+        axis.set(Math.cos(root.rotation.y), 0, -Math.sin(root.rotation.y));
+        tmpPitch.setFromAxisAngle(axis, -pitch);
+        world.premultiply(tmpPitch);
+      }
+      world.premultiply(tmpYaw);
+      const parentInv = bone.parent.getWorldQuaternion(tmpParent).invert();
+      bone.quaternion.copy(parentInv.multiply(world));
+      layered.push({ bone, pre, post: bone.quaternion.clone() });
+    }
   }
 
   function applyMorphs(w: Weights) {
@@ -501,6 +550,8 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
     walkTo(zone) {
       const target = zones[zone];
       walk?.resolve(false);
+      // The walk turns her to its heading from wherever she faces, which unwinds a board stance.
+      bodyOffset = 0;
       return new Promise<boolean>((resolve) => {
         const dist = Math.hypot(target.position.x - root.position.x, target.position.z - root.position.z);
         walk = { target, speed: WALK_SPEED, resolve, phase: dist < 0.08 ? 'settling' : 'moving' };
@@ -510,6 +561,13 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
 
     lookAt(t) {
       lookTarget = t;
+      glance = null;
+    },
+
+    glance(t, ms = GLANCE_DEFAULT_MS) {
+      // A glance at what she is already looking at is no glance.
+      if (t === lookTarget) return;
+      glance = { target: t, until: clock + Math.min(GLANCE_MAX_MS, Math.max(GLANCE_MIN_MS, ms)) / 1000 };
     },
 
     attachLip(session) {
@@ -560,6 +618,7 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
 
     update({ dt }) {
       clock += dt;
+      releaseTurns();
       if (!started) {
         start();
       } else {
@@ -571,7 +630,7 @@ export function createTeacherController(opts: TeacherControllerOptions): Teacher
         hands.apply();
       }
       updateFace(dt);
-      applyHeadTurn();
+      applyTurns();
     },
 
     dispose() {

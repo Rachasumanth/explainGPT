@@ -29,7 +29,7 @@ import { matchTemplate, openerBeat } from './templates';
 /** The parts of the scene the director drives. Tests pass fakes. `setLighting` arrives with the cinematic lighting work. */
 export type DirectorScene = Pick<ClassroomScene, 'board' | 'equipment' | 'cameraDirector' | 'setMood'> & Pick<PerformerScene, 'setLighting'>;
 
-export type DirectorTeacher = Pick<TeacherController, 'setEmotion' | 'gesture' | 'walkTo' | 'lookAt' | 'attachLip' | 'settle' | 'perform'>;
+export type DirectorTeacher = Pick<TeacherController, 'setEmotion' | 'gesture' | 'walkTo' | 'lookAt' | 'glance' | 'attachLip' | 'settle' | 'perform'>;
 
 export interface Turn {
   role: 'student' | 'teacher';

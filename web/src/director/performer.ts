@@ -18,7 +18,7 @@ export interface PerformerScene {
   setLighting?(preset: LightingPreset): void;
 }
 
-export type PerformerTeacher = Pick<TeacherController, 'setEmotion' | 'gesture' | 'walkTo' | 'lookAt' | 'perform'>;
+export type PerformerTeacher = Pick<TeacherController, 'setEmotion' | 'gesture' | 'walkTo' | 'lookAt' | 'glance' | 'perform'>;
 
 export interface PerformerDeps {
   scene: PerformerScene;
@@ -55,6 +55,8 @@ const OBJECT_SHOTS: ReadonlySet<Shot> = new Set(['table', 'lab_bench', 'ots_tool
 const COMMON_ACTIONS: ReadonlySet<string> = new Set(['highlight', 'isolate', 'explode', 'assemble', 'rotate', 'reset', 'label']);
 const COMPLEX_PARTS = 6;
 const DEFAULT_TICK_MS = 50;
+/** A glance at the board lasts about as long as it takes to read a bullet. */
+const GLANCE_MS = 1100;
 /** A line up to this long is a bridging line she may speak while walking. A longer one waits for her to arrive. */
 export const WALK_AND_TALK_CHARS = 70;
 /** How long a line waits for a walk that does not finish. */
@@ -165,7 +167,7 @@ export function createPerformer(deps: PerformerDeps): Performer {
     }
   }
 
-  function fire(line: TimedLine, cue: TimedCue, intensity: number | undefined) {
+  function fire(line: TimedLine, cue: TimedCue, intensity: number | undefined, glanceAtBoard: boolean) {
     const a = cue.action;
     switch (a.kind) {
       case 'gesture':
@@ -174,6 +176,8 @@ export function createPerformer(deps: PerformerDeps): Performer {
         break;
       case 'highlight':
         scene.board.highlight(a.index);
+        // A bullet lights up and she glances at it, then looks back at the student. Her body stays with the class.
+        if (glanceAtBoard) guard(() => teacher.glance('board', GLANCE_MS));
         break;
       case 'equipment':
         guard(() => runEquipment({ ...cue, action: a }));
@@ -267,10 +271,13 @@ export function createPerformer(deps: PerformerDeps): Performer {
 
       // A shot of an empty table is never what the beat director meant. A 360 orbit is the student's tab, not a shot.
       const explicit = onset.shot && onset.shot !== 'orbit_360' && (objectOn || !OBJECT_SHOTS.has(onset.shot)) ? onset.shot : undefined;
-      const look = onset.look ?? (wantsEquipment && objectOn ? 'equipment' : hasHighlight ? 'board' : 'student');
       const gesture = gestureCue?.kind === 'gesture' ? gestureCue.gesture : undefined;
-      // She turns her back to the class for the board, and leans toward the table for the object. The camera follows how she stands.
-      const turnsToBoard = look === 'board' || gesture === 'point_board';
+      // A highlighted bullet is a glance (see `fire`), not a look: held at the board her head would sit far round to the side. Only
+      // a line that is about the board (look: board, point_board) holds the look, and then her body turns with it.
+      const asked = onset.look ?? (wantsEquipment && objectOn ? 'equipment' : 'student');
+      const look = gesture === 'point_board' && asked !== 'equipment' ? 'board' : asked;
+      // She turns to the board, and leans toward the table for the object. The camera follows how she stands.
+      const turnsToBoard = look === 'board';
       const leans = look === 'equipment' || gesture === 'point_equipment';
       camera.line(
         {
@@ -295,7 +302,7 @@ export function createPerformer(deps: PerformerDeps): Performer {
       let next = 0;
       const due = () => {
         const est = opts.clock();
-        while (next < cues.length && cues[next]!.atMs <= est) fire(line, cues[next++]!, opts.intensity);
+        while (next < cues.length && cues[next]!.atMs <= est) fire(line, cues[next++]!, opts.intensity, look !== 'board');
       };
       // The camera moves where a sentence of the line starts. Before the voice begins nothing has started yet.
       const sentenceStarts = sentenceStartsMs(line.text, line.lip);
