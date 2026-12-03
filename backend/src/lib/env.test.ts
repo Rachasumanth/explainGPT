@@ -5,7 +5,9 @@ function secretsClient(values: (string | Error)[]) {
   let n = 0;
   return {
     reads: () => n,
-    send: async () => {
+    options: [] as any[],
+    send: async function (this: any, _cmd: unknown, opts?: any) {
+      this.options.push(opts);
       const v = values[Math.min(n++, values.length - 1)]!;
       if (v instanceof Error) throw v;
       return { SecretString: v };
@@ -59,6 +61,12 @@ describe('loadProviderEnv', () => {
     expect((await loadProviderEnv(base, client, () => t)).GROQ_API_KEYS).toBe('a');
     t += 31_000;
     expect((await loadProviderEnv(base, client, () => t)).GROQ_API_KEYS).toBe('b');
+  });
+
+  it('puts a time limit on the secret read', async () => {
+    const client = secretsClient([secret('a')]);
+    await loadProviderEnv(base, client);
+    expect(client.options[0].abortSignal).toBeInstanceOf(AbortSignal);
   });
 
   it('shares one read between callers that arrive together', async () => {

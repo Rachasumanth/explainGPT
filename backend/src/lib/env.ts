@@ -26,6 +26,7 @@ export function parseSecretJson(raw: string): Env {
 export const SECRET_REFRESH_MS = 5 * 60_000;
 // After a failed refresh the last good copy keeps serving and the next try comes sooner.
 const SECRET_RETRY_MS = 30_000;
+export const SECRET_TIMEOUT_MS = 5000;
 
 interface Loaded {
   env: Env;
@@ -44,7 +45,9 @@ export function loadProviderEnv(base: Env = process.env, client?: Pick<SecretsMa
 
   inflight ??= (async () => {
     const sm = client ?? new SecretsManagerClient({});
-    const res = await sm.send(new GetSecretValueCommand({ SecretId: secretId }));
+    // The AWS SDK has no request timeout by default. A stuck socket here would hold every request until the Lambda
+    // timeout, past API Gateway's 30 s.
+    const res = await sm.send(new GetSecretValueCommand({ SecretId: secretId }), { abortSignal: AbortSignal.timeout(SECRET_TIMEOUT_MS) });
     return { ...base, ...parseSecretJson(res.SecretString ?? '{}') };
   })()
     .then(

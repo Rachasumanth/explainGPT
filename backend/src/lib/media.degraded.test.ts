@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMediaService, memoryMediaCache, searchMedia } from './media';
+import { createMediaService, dynamoMediaCache, memoryMediaCache, searchMedia } from './media';
 
 const photo = {
   id: 'p1', width: 4000, height: 2500, alt_description: 'a rocket on the launch pad', tags: [{ title: 'rocket' }],
@@ -112,5 +112,17 @@ describe('commons metadata', () => {
     expect(items).toHaveLength(1);
     expect(items[0]!.title.length).toBeLessThanOrEqual(120);
     expect(Date.now() - started).toBeLessThan(1500);
+  });
+});
+
+describe('dynamo media cache', () => {
+  it('puts a time limit on its table calls and writes a ttl past the entry life', async () => {
+    const seen: { opts: any; item?: any }[] = [];
+    const client = { send: async (cmd: any, opts: any) => (seen.push({ opts, item: cmd.input.Item }), {}) } as any;
+    const cache = dynamoMediaCache('t', () => 1_000_000, client);
+    await cache.get('rocket');
+    await cache.set('rocket', { image: null }, 3600);
+    for (const s of seen) expect(s.opts.abortSignal).toBeInstanceOf(AbortSignal);
+    expect(seen[1]!.item.ttl).toBe(Math.ceil((1_000_000 + 3600 * 1000) / 1000) + 3600);
   });
 });

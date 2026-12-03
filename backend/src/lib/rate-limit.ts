@@ -3,6 +3,8 @@ import { DynamoDBDocumentClient, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { HttpError } from './http';
 import type { Identity } from './auth';
 
+export const COUNTER_TIMEOUT_MS = 3000;
+
 export interface Counter {
   // Adds one hit to `key` for the current window and returns the new count.
   hit(key: string, windowSec: number, nowMs: number): Promise<number>;
@@ -22,6 +24,9 @@ export function dynamoCounter(table: string, client = DynamoDBDocumentClient.fro
           ExpressionAttributeValues: { ':one': 1, ':ttl': (bucket + 2) * windowSec },
           ReturnValues: 'UPDATED_NEW',
         }),
+        // The SDK has no request timeout by default, and a request that hangs here holds the caller past 30 s.
+        // A timeout is an error, and an error refuses the request (SEC-013).
+        { abortSignal: AbortSignal.timeout(COUNTER_TIMEOUT_MS) },
       );
       // No count back means the update did not do what we think. Counting it as 1 would let the request through.
       const count = Number(res.Attributes?.count);

@@ -5,8 +5,10 @@ const body = { topic: 'gravity', turns: [] };
 
 function fakeTable() {
   const items = new Map<string, any>();
+  const calls: any[] = [];
   const client = {
-    send: async (cmd: any) => {
+    send: async (cmd: any, opts?: any) => {
+      calls.push(opts);
       const input = cmd.input;
       if (input.Item) {
         items.set(`${input.Item.userId}|${input.Item.sessionId}`, input.Item);
@@ -15,7 +17,7 @@ function fakeTable() {
       return { Item: items.get(`${input.Key.userId}|${input.Key.sessionId}`) };
     },
   } as any;
-  return { client, items };
+  return { client, items, calls };
 }
 
 describe('dynamo session store', () => {
@@ -40,6 +42,15 @@ describe('dynamo session store', () => {
     await store.put('user:a', 'session-0001', body);
     expect(await store.get('user:b', 'session-0001')).toBeUndefined();
     expect(await store.get('user:a', 'session-9999')).toBeUndefined();
+  });
+
+  it('puts a time limit on every table call', async () => {
+    const { client, calls } = fakeTable();
+    const store = dynamoSessionStore('t', client);
+    await store.put('user:a', 'session-0001', body);
+    await store.get('user:a', 'session-0001');
+    expect(calls).toHaveLength(2);
+    for (const opts of calls) expect(opts.abortSignal).toBeInstanceOf(AbortSignal);
   });
 
   it('treats an item that no longer fits the schema as missing', async () => {

@@ -2,6 +2,8 @@ import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { SessionBodySchema, type SessionBody } from './schema';
 
+// The SDK has no request timeout by default. The sessions function has 10 s in total.
+const TABLE_TIMEOUT_MS = 4000;
 export const SESSION_TTL_SEC = 30 * 24 * 3600;
 export const SESSION_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -19,7 +21,7 @@ export interface SessionStore {
 export function dynamoSessionStore(table: string, client = DynamoDBDocumentClient.from(new DynamoDBClient({}))): SessionStore {
   return {
     async get(userId, sessionId, nowMs = Date.now()) {
-      const res = await client.send(new GetCommand({ TableName: table, Key: { userId, sessionId } }));
+      const res = await client.send(new GetCommand({ TableName: table, Key: { userId, sessionId } }), { abortSignal: AbortSignal.timeout(TABLE_TIMEOUT_MS) });
       if (!res.Item) return undefined;
       // DynamoDB deletes expired items some time after `ttl`, up to 48 hours later. Until then they would still be
       // served, so a session older than 30 days could still be restored.
@@ -33,6 +35,7 @@ export function dynamoSessionStore(table: string, client = DynamoDBDocumentClien
           TableName: table,
           Item: { userId, sessionId, updatedAt, ttl: Math.floor(nowMs / 1000) + SESSION_TTL_SEC, data: JSON.stringify(body) },
         }),
+        { abortSignal: AbortSignal.timeout(TABLE_TIMEOUT_MS) },
       );
       return { sessionId, updatedAt, body };
     },

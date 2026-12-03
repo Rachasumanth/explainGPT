@@ -97,6 +97,8 @@ const DEGRADED_MISS_TTL_SEC = 60;
 const DEGRADED_HIT_TTL_SEC = 600;
 // The media Lambda has 10 s. Several keys at 4 s each, then Commons at 4 s more, would not fit.
 const DEFAULT_BUDGET_MS = 7000;
+// A cache that does not answer in time is treated like a cache that is down: the lookup goes upstream.
+const CACHE_TIMEOUT_MS = 1500;
 const KEY_COOLDOWN_LIMIT_MS = 10 * 60_000;
 const KEY_COOLDOWN_AUTH_MS = 60 * 60_000;
 
@@ -134,7 +136,7 @@ export function memoryMediaCache(now: () => number = Date.now, max = 500): Media
 export function dynamoMediaCache(table: string, now: () => number = Date.now, client = DynamoDBDocumentClient.from(new DynamoDBClient({}))): MediaCache {
   return {
     async get(key) {
-      const res = await client.send(new GetCommand({ TableName: table, Key: { pk: `media#${key}` } }));
+      const res = await client.send(new GetCommand({ TableName: table, Key: { pk: `media#${key}` } }), { abortSignal: AbortSignal.timeout(CACHE_TIMEOUT_MS) });
       const item = res.Item;
       if (!item || typeof item.value !== 'string' || Number(item.expires) <= now()) return undefined;
       try {
@@ -154,7 +156,7 @@ export function dynamoMediaCache(table: string, now: () => number = Date.now, cl
       await client.send(new PutCommand({
         TableName: table,
         Item: { pk: `media#${key}`, value: JSON.stringify(entry), expires, ttl: Math.ceil(expires / 1000) + 3600 },
-      }));
+      }), { abortSignal: AbortSignal.timeout(CACHE_TIMEOUT_MS) });
     },
   };
 }
