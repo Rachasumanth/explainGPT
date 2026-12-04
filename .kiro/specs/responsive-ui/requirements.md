@@ -1,0 +1,17 @@
+# Responsive UI for phones and tablets
+
+- **RS-1** WHEN the viewport is under 640 px wide (phone) THE SYSTEM SHALL show a single column: the stage card on top (about 38% of the dynamic viewport height, 16:10 minimum) and the chat below it, with the composer pinned to the bottom above the keyboard and the home indicator (`env(safe-area-inset-*)`, `100dvh`, `visualViewport`).
+- **RS-2** WHEN on a phone THE SYSTEM SHALL replace the left rail with a bottom bar (Chats, Library, Equipment, Settings) and let the stage collapse to a slim bar or expand to full screen with one tap.
+- **RS-3** WHEN the viewport is 640 to 1023 px wide (tablet) THE SYSTEM SHALL show the stage above the chat in portrait, using up to 55% of the height, and two columns in landscape with the rail visible.
+- **RS-4** WHEN a phone is in landscape THE SYSTEM SHALL show the stage large on the left and a compact chat on the right with a smaller composer, and hide the rail behind a menu button.
+- **RS-5** WHEN any control is shown on a touch device THE SYSTEM SHALL give it a hit area of at least 44 x 44 px, and every input at least 16 px font size so iOS does not zoom.
+- **RS-6** WHEN drawers and modals open on a phone THE SYSTEM SHALL present them as full-height sheets with a clear close button at the top, closable by swipe down or back button, and focus restored on close.
+- **RS-7** WHEN the student touches the stage THE SYSTEM SHALL support one-finger orbit (clamped), two-finger pinch zoom (clamped) and double tap to reset the view, with `touch-action` set so the page does not scroll under the gesture; the camera tabs SHALL scroll horizontally.
+- **RS-8** WHEN the device is a phone or a low-power tablet (detected from width, `deviceMemory`, `hardwareConcurrency` and `pointer: coarse`) THE SYSTEM SHALL start in a lower quality tier: pixel ratio at most 1.5, ambient occlusion and bloom off, shadow map 1024, and SHALL still allow the adaptive step up.
+- **RS-9** WHEN the browser lacks speech recognition or the mic THE SYSTEM SHALL hide the Mic button and say why in Settings, and WHEN audio is locked (iOS) THE SYSTEM SHALL unlock it on the first tap and show "Tap to start" before the first voice line.
+- **RS-10** WHEN the page loads on a slow connection THE SYSTEM SHALL show the shell and chat first, load the 3D scene after, show progress, and keep first load under 6 MB of transfer before the lesson starts (lazy load the rest).
+- **RS-11** WHEN the orientation, window size or on-screen keyboard changes THE SYSTEM SHALL re-layout without losing the lesson, the scroll position of the chat or the composer text.
+- **RS-12** WHEN the page is opened on any supported size THE SYSTEM SHALL have no horizontal scroll, no clipped text, no overlap between composer, transport row and chips, and readable contrast (WCAG AA).
+- **RS-13** WHEN the user adds the site to the home screen THE SYSTEM SHALL offer a web app manifest (name, icons 192 and 512, theme and background colour, standalone display) and `viewport-fit=cover`.
+- **RS-14** WHEN the user prefers reduced motion THE SYSTEM SHALL skip handheld drift and long camera moves.
+- **RS-15** WHEN the layout is tested THE SYSTEM SHALL pass a headless check at 360x640, 390x844, 412x915, 844x390 (landscape), 768x1024, 1024x768, 820x1180 and 1440x900 with touch emulation on the small ones, covering welcome, a running lesson, the Settings modal, the Chats drawer and the account modal, and the screenshots SHALL be read by a person before the work is called done.
