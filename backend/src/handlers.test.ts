@@ -447,7 +447,7 @@ describe('error logs (PR-7, SEC-008)', () => {
     const lines: string[] = [];
     const spy = vi.spyOn(console, 'log').mockImplementation((l: string) => void lines.push(l));
     try {
-      const broken = { get: async () => { throw Object.assign(new Error('boom with secret-sk-123 and student text'), { name: 'ResourceNotFoundException' }); }, put: async () => { throw new Error('x'); } };
+      const broken = { ...memorySessionStore(), get: async () => { throw Object.assign(new Error('boom with secret-sk-123 and student text'), { name: 'ResourceNotFoundException' }); }, put: async () => { throw new Error('x'); } };
       const e = event('GET', '/api/sessions/session-0001', { auth: 'user' });
       (e.requestContext as any).requestId = 'req-abc';
       const r = await call(setup({ sessions: broken }), e);

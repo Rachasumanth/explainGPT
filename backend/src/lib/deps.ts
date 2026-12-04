@@ -31,7 +31,7 @@ export function createDeps(env: Env = process.env, overrides: Partial<Deps> = {}
     lazy<Counter>(() => (env.RATELIMIT_TABLE ? dynamoCounter(env.RATELIMIT_TABLE) : requireDev(dev, 'RATELIMIT_TABLE', memoryCounter)), ['hit']);
   const sessions: SessionStore =
     overrides.sessions ??
-    lazy<SessionStore>(() => (env.SESSIONS_TABLE ? dynamoSessionStore(env.SESSIONS_TABLE) : requireDev(dev, 'SESSIONS_TABLE', memorySessionStore)), ['get', 'put']);
+    lazy<SessionStore>(() => (env.SESSIONS_TABLE ? dynamoSessionStore(env.SESSIONS_TABLE, undefined, env.SESSIONS_INDEX || undefined) : requireDev(dev, 'SESSIONS_TABLE', memorySessionStore)), ['get', 'put', 'remove', 'list', 'getPrefs', 'putPrefs', 'purge']);
 
   const doFetch = overrides.fetch ?? fetch;
   const now = overrides.now ?? Date.now;

@@ -4,7 +4,7 @@ import { chat, doubt, lesson } from './handlers/ai';
 import { beat, outline } from './handlers/director';
 import { health } from './handlers/health';
 import { media } from './handlers/media';
-import { getSession, putSession } from './handlers/sessions';
+import { deleteSession, getPrefs, getSession, listThreads, purgeThreads, putPrefs, putSession } from './handlers/sessions';
 
 export type RouteGroup = 'ai' | 'sessions' | 'media' | 'health';
 
@@ -27,6 +27,11 @@ const routes: Route[] = [
   { group: 'sessions', method: 'PUT', pattern: /^\/api\/sessions\/([^/]+)$/, handle: (d, e, m) => putSession(d(), e, m[1]) },
 ];
 
+  { group: 'sessions', method: 'DELETE', pattern: /^\/api\/sessions\/([^/]+)$/, handle: (d, e, m) => deleteSession(d(), e, m[1]) },
+  { group: 'sessions', method: 'GET', pattern: /^\/api\/threads$/, handle: (d, e) => listThreads(d(), e) },
+  { group: 'sessions', method: 'DELETE', pattern: /^\/api\/threads$/, handle: (d, e) => purgeThreads(d(), e) },
+  { group: 'sessions', method: 'GET', pattern: /^\/api\/prefs$/, handle: (d, e) => getPrefs(d(), e) },
+  { group: 'sessions', method: 'PUT', pattern: /^\/api\/prefs$/, handle: (d, e) => putPrefs(d(), e) },
 // `deps` is a getter so the health route works in a Lambda that has no tables or secrets.
 export async function dispatch(deps: () => Deps, event: ApiEvent, only?: RouteGroup): Promise<ApiResult> {
   const method = event.requestContext.http.method.toUpperCase();
