@@ -309,3 +309,8 @@ button, .row, .starter, .chip { touch-action: manipulation; }
   [data-layout='tablet'] .cam-tabs::-webkit-scrollbar, [data-layout='desktop'] .cam-tabs::-webkit-scrollbar { display: none; }
   [data-layout='tablet'] .shot-btn, [data-layout='desktop'] .shot-btn { flex: none; }
 }
+
+/* Tablet portrait with the keyboard up: the stage folds to its title row, so the chat and the composer keep the room. */
+[data-layout='tablet'][data-orient='portrait'][data-kb='true'] .main .stage-col { flex: 0 0 auto; }
+[data-layout='tablet'][data-orient='portrait'][data-kb='true'] .stage-card .stage-body,
+[data-layout='tablet'][data-orient='portrait'][data-kb='true'] .stage-card .cam-strip { display: none; }
