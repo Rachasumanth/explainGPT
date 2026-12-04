@@ -1,4 +1,5 @@
 import { createCascade, type Cascade } from '../providers/cascade';
+import { createGuardedFetch } from '../providers/ssrf-guard';
 import { loadProviderEnv, type Env } from './env';
 import { createMediaService, dynamoMediaCache, memoryMediaCache, type MediaService } from './media';
 import { parseKeyList } from '../providers/key-pool';
@@ -15,6 +16,8 @@ export interface Deps {
   catalog?: CatalogPort;
   env: Env;
   fetch: typeof fetch;
+  // The only transport for requests that carry the student's own key. It resolves, checks and pins the address (BY-5).
+  userFetch: (host: string) => typeof fetch;
   now: () => number;
 }
 
@@ -53,6 +56,7 @@ export function createDeps(env: Env = process.env, overrides: Partial<Deps> = {}
       }),
     catalog: overrides.catalog,
     fetch: doFetch,
+    userFetch: overrides.userFetch ?? ((host) => createGuardedFetch({ allowedHosts: [host] })),
     now,
     cascade:
       overrides.cascade ??

@@ -16,6 +16,7 @@ export const AgentMetaSchema = z.object({
   latencyMs: z.number().int().nonnegative(),
   tokens: z.number().int().nonnegative().optional(),
   fallbackFrom: z.array(z.object({ provider: z.string(), reason: z.string() })),
+  byok: z.boolean().optional(),
 });
 export type AgentMeta = z.output<typeof AgentMetaSchema>;
 
@@ -36,6 +37,7 @@ export const BeatRequestSchema = z
     level: LessonRequestSchema.shape.level,
     outline: OutlineSchema,
     index: z.number().int().min(0).max(LESSON_MAX_BEATS - 1),
+    userLlm: LessonRequestSchema.shape.userLlm,
   })
   .refine((r) => r.index < r.outline.beats.length, { message: 'index is outside the outline', path: ['index'] });
 

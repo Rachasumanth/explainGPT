@@ -1,5 +1,6 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import type { ZodType } from 'zod';
+import { redactCurrent } from './redact';
 
 export const MAX_BODY_BYTES = 64 * 1024;
 
@@ -76,5 +77,6 @@ export function normalizedPath(event: ApiEvent): string {
 
 export function logEvent(event: string, fields: Record<string, string | number | boolean | undefined>): void {
   // Only whitelisted scalar fields are passed in. Callers never hand over prompts, bodies or keys.
-  console.log(JSON.stringify({ event, ...fields }));
+  // A request that carries the student's own key also has it registered, and the line is scrubbed as a last guard (SEC-701).
+  console.log(redactCurrent(JSON.stringify({ event, ...fields })));
 }

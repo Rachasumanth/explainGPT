@@ -6,7 +6,7 @@ import type { BoardImage, BeatDirection } from '../lib/direction';
 import { logEvent } from '../lib/http';
 import { parseModelJsonTail } from '../lib/json-repair';
 import type { MediaService } from '../lib/media';
-import { buildMeta, failureList, rulesMeta, runAgent, skippedMeta } from './agent';
+import { buildMeta, failureList, rethrowKeyProblem, rulesMeta, runAgent, skippedMeta } from './agent';
 import type { AgentMeta, BeatRequest, BeatResponse, DoubtDirectionRequest, DirectorMeta, OutlineRequest, DoubtDirection } from './api';
 import { runBeatDirector, type BeatAttempt } from './beat-director';
 import { MAX_CANDIDATES, type CatalogObject, type CatalogPort } from './catalog';
@@ -103,6 +103,7 @@ export async function directBeat(deps: DirectorDeps, req: BeatRequest): Promise<
         }
       }
     } catch (err) {
+      rethrowKeyProblem(err);
       agents.push(rulesMeta('beat', failureList(err), deps.now() - directorStart));
     }
   } else {

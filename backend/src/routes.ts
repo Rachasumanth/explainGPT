@@ -1,6 +1,7 @@
 import { HttpError, errorResponse, logEvent, normalizedPath, type ApiEvent, type ApiResult } from './lib/http';
 import type { Deps } from './lib/deps';
 import { chat, doubt, lesson } from './handlers/ai';
+import { byokTest } from './handlers/byok';
 import { beat, outline } from './handlers/director';
 import { health } from './handlers/health';
 import { media } from './handlers/media';
@@ -22,16 +23,17 @@ const routes: Route[] = [
   { group: 'ai', method: 'POST', pattern: /^\/api\/lesson\/beat$/, handle: (d, e) => beat(d(), e) },
   { group: 'ai', method: 'POST', pattern: /^\/api\/doubt$/, handle: (d, e) => doubt(d(), e) },
   { group: 'ai', method: 'POST', pattern: /^\/api\/chat$/, handle: (d, e) => chat(d(), e) },
+  { group: 'ai', method: 'POST', pattern: /^\/api\/byok\/test$/, handle: (d, e) => byokTest(d(), e) },
   { group: 'media', method: 'GET', pattern: /^\/api\/media$/, handle: (d, e) => media(d(), e) },
   { group: 'sessions', method: 'GET', pattern: /^\/api\/sessions\/([^/]+)$/, handle: (d, e, m) => getSession(d(), e, m[1]) },
   { group: 'sessions', method: 'PUT', pattern: /^\/api\/sessions\/([^/]+)$/, handle: (d, e, m) => putSession(d(), e, m[1]) },
-];
-
   { group: 'sessions', method: 'DELETE', pattern: /^\/api\/sessions\/([^/]+)$/, handle: (d, e, m) => deleteSession(d(), e, m[1]) },
   { group: 'sessions', method: 'GET', pattern: /^\/api\/threads$/, handle: (d, e) => listThreads(d(), e) },
   { group: 'sessions', method: 'DELETE', pattern: /^\/api\/threads$/, handle: (d, e) => purgeThreads(d(), e) },
   { group: 'sessions', method: 'GET', pattern: /^\/api\/prefs$/, handle: (d, e) => getPrefs(d(), e) },
   { group: 'sessions', method: 'PUT', pattern: /^\/api\/prefs$/, handle: (d, e) => putPrefs(d(), e) },
+];
+
 // `deps` is a getter so the health route works in a Lambda that has no tables or secrets.
 export async function dispatch(deps: () => Deps, event: ApiEvent, only?: RouteGroup): Promise<ApiResult> {
   const method = event.requestContext.http.method.toUpperCase();

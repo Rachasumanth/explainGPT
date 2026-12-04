@@ -2,7 +2,7 @@ import type { Cascade } from '../providers/cascade';
 import { describeIssues } from '../lib/generate';
 import { ObjectChoiceSchema, type OutlineBeat } from '../lib/direction';
 import { parseModelJson } from '../lib/json-repair';
-import { failureList, rulesMeta, runAgent } from './agent';
+import { failureList, rethrowKeyProblem, rulesMeta, runAgent } from './agent';
 import type { AgentMeta } from './api';
 import type { Candidate } from './catalog';
 import { buildFinderRequest } from './prompts';
@@ -31,6 +31,7 @@ export async function runFinder(cascade: Cascade, beat: OutlineBeat, candidates:
     // SEC-502: an id that was not in the candidate list is not an answer.
     return { object: value.objectId ? byId.get(value.objectId) : undefined, meta };
   } catch (err) {
+    rethrowKeyProblem(err);
     return { meta: rulesMeta('finder', failureList(err), now() - started) };
   }
 }

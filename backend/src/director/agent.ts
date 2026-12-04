@@ -1,6 +1,7 @@
 // One agent call = one cascade call with its own model tier and an 8 s budget (DS-8, DS-10).
 import { logEvent } from '../lib/http';
 import type { Cascade } from '../providers/cascade';
+import { UserKeyFailedError } from '../providers/user-failure';
 import type { ModelTier } from '../providers/model-routing';
 import type { ChatRequest } from '../providers/types';
 import type { AgentMeta, AgentName, DirectorMeta } from './api';
@@ -37,6 +38,7 @@ export async function runAgent<T>(
     latencyMs: out.meta.totalMs,
     tokens: out.meta.usage.totalTokens,
     fallbackFrom: out.meta.fallbackFrom,
+    ...(out.meta.byok ? { byok: true } : {}),
   };
   logAgent(meta);
   return { value: out.value, meta };
@@ -75,5 +77,14 @@ export function buildMeta(agents: AgentMeta[], main: AgentMeta, totalMs: number)
     fallbackFrom: agents.flatMap((a) => a.fallbackFrom),
     agents,
     usedRules: agents.some((a) => a.source === 'rules'),
+    ...(agents.some((a) => a.byok) ? { byok: true } : {}),
   };
+}
+
+/**
+ * BY-6: when the student's key was refused, rules must not hide it. A lesson that quietly plays rule based beats
+ * looks like it worked, and the student never learns the key is the problem. Slow or unreachable answers still fall back (DS-8).
+ */
+export function rethrowKeyProblem(err: unknown): void {
+  if (err instanceof UserKeyFailedError && err.repeats) throw err;
 }

@@ -2,7 +2,7 @@ import type { Cascade } from '../providers/cascade';
 import { describeIssues } from '../lib/generate';
 import { OutlineSchema, type Outline } from '../lib/direction';
 import { parseModelJsonTail } from '../lib/json-repair';
-import { failureList, rulesMeta, runAgent, type AgentResult } from './agent';
+import { failureList, rethrowKeyProblem, rulesMeta, runAgent, type AgentResult } from './agent';
 import { buildPlannerRequest } from './prompts';
 import { templateOutline } from './rules';
 
@@ -18,6 +18,7 @@ export async function runPlanner(cascade: Cascade, body: { topic: string; level?
   try {
     return await runAgent(cascade, 'planner', buildPlannerRequest(body), parseOutline, budgetMs);
   } catch (err) {
+    rethrowKeyProblem(err);
     return { value: templateOutline(body.topic), meta: rulesMeta('planner', failureList(err), now() - started) };
   }
 }
