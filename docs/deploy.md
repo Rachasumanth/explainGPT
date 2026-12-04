@@ -207,10 +207,72 @@ The mode is a property of the stack, so switching it changes resources, and `cdk
 - **CloudFront to Amplify.** Deploy with the Amplify flags. CloudFormation deletes the distribution and the CloudFront function and policies. The site bucket has a `RETAIN` policy, so it stays behind with its files. Delete it by hand if you want it gone.
 - `cdk deploy` of a stack whose first creation failed (`ROLLBACK_COMPLETE`) deletes it and creates it again. Resources with a retain policy are kept by the rollback, and the providers secret has a fixed name, so the retry can stop with a message that `explaingpt/providers` already exists. Remove the leftover once, and only if you have not stored keys in it: `aws secretsmanager delete-secret --secret-id explaingpt/providers --force-delete-without-recovery`. A leftover user pool and sessions table are harmless, they have generated names and the new stack makes its own. Delete them in the console if you want them gone.
 
+## Accounts: email, the tables and deploying over an existing stack
+
+See [accounts.md](accounts.md) for what the routes and tables hold.
+
+### Email from Cognito
+
+The user pool uses Cognito's own sender (`no-reply@verificationemail.com`). It has a limit of about 50 emails a day
+for the whole account and region. Sign-up codes, resends and password reset codes all count, so a burst of sign-ups
+stops receiving mail until the next day. That is enough for a demo and not for real users.
+
+To switch to Amazon SES:
+
+1. In SES (us-east-1), verify a sender address or a domain. A new account is in the SES sandbox and can only mail
+   verified addresses, so ask for production access before real users arrive.
+2. In `infra/lib/auth.ts` add to the `UserPool` props
+   `email: UserPoolEmail.withSES({ fromEmail: 'no-reply@<your domain>', fromName: 'explainGPT', sesRegion: 'us-east-1' })`
+   (`UserPoolEmail` comes from `aws-cdk-lib/aws-cognito`). CDK adds the permission Cognito needs to send as that identity.
+3. Run `cdk diff` and check the pool says an update and not `Replacement: True` before you deploy.
+   `infra/test/stack.test.ts` pins `EmailConfiguration` as absent today, so change that assertion on purpose.
+
+The text of the codes and the subjects can be changed with `userVerification` on the pool. That is also an in place update.
+
+### Deploying over a table and pool that already exist
+
+Nothing here was run against CloudFormation from this repo. What was checked: the synthesized template of the stack
+before and after this change was compared, and only these properties differ for the sessions table and the user pool.
+
+| Resource | Change | In place? |
+|---|---|---|
+| sessions table | `PointInTimeRecoverySpecification` on | yes |
+| sessions table | `DeletionProtectionEnabled` on | yes |
+| sessions table | global index `byUpdated` (adds the `updatedAt` attribute definition) | yes, DynamoDB builds it from the existing items in the background |
+| user pool | `DeletionProtection: ACTIVE` | yes |
+
+Key schema, billing mode, table name (none, it is generated) and the logical ids are unchanged, and the table keeps
+`DeletionPolicy` and `UpdateReplacePolicy` `Retain`. The tests in `infra/test/stack.test.ts` ("does not touch what would
+make CloudFormation replace the deployed sessions table") fail if one of those moves.
+
+What would force a replacement, and is therefore not used:
+
+- a local secondary index. The design in the spec called for one on `updatedAt`. DynamoDB only allows it when the table
+  is created, so a global index is used instead.
+- any change to the table's key schema or to a key attribute type, or giving it a `tableName`.
+- for the user pool: changing the sign-in aliases (`signInAliases`), adding or changing custom schema attributes, or
+  changing the pool name or the case sensitivity of user names.
+
+Things to do around the deploy:
+
+1. Take an on-demand backup of the sessions table first:
+   `aws dynamodb create-backup --table-name <sessions table> --backup-name before-accounts`. The table name is in the
+   console or `aws cloudformation describe-stack-resources`. Point-in-time recovery only starts when the deploy turns it on.
+2. Run `npm exec -w infra -- cdk diff`. The sessions table and the pool must show as modified with no `Replacement`
+   line. If the diff says `Replacement: True` for either, stop.
+3. CloudFormation allows one global index to be created per update. This change adds exactly one. If the update fails
+   because the index and the other table settings cannot change together, comment out `addGlobalSecondaryIndex` in
+   `infra/lib/data.ts`, deploy, put it back and deploy again.
+4. The index is built while the table keeps serving. The stack update waits for it. The new `sessions` code lists
+   through the index, so a list call made before it is `ACTIVE` fails with a 500 and the web app shows the chats on the
+   device.
+5. Chats saved by the old version keep their 30 day `ttl` until their owner lists them (see accounts.md). Deletion
+   protection means `cdk destroy` and `delete-table` now fail until it is turned off by hand, which is the point.
+
 ## Known limits
 
 - **Route throttles are global.** API Gateway route throttling is shared by all callers, so it is a cost cap, not a fairness limit.
-- Bucket and secret use `RETAIN`. `cdk destroy` leaves them, and so the user pool and the sessions table.
+- Bucket and secret use `RETAIN`. `cdk destroy` leaves them, and so the user pool and the sessions table. Both also have deletion protection on.
 - No custom domain: the TLS floor stays at CloudFront's default for `*.cloudfront.net`.
 
 ## Troubleshooting

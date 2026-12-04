@@ -33,7 +33,10 @@ Checks: `npm run typecheck && npm test`. One real provider call: `RUN_LIVE=1 npm
 | `POST /api/lesson/beat` | JWT | body `{ topic, level?, outline, index }`, returns `{ index, direction, image, meta }`. Object finder, beat director, validation, photo lookup. Never 502, falls back to a rule based direction |
 | `POST /api/doubt` with `mode: "direction"` | JWT | the old doubt body plus `mode: "direction"` and optional `objectId`, returns `{ direction, meta }` with 1 to 3 lines, an optional slide and no lighting |
 | `GET /api/media?q=` | JWT | returns `{ image }`, a `BoardImage` or `null`. Unsplash first, Wikimedia Commons second, hosts allow-listed, cached 24 h |
-| `GET/PUT /api/sessions/{id}` | JWT | stored under the caller's identity, 30 day TTL |
+| `GET/PUT/DELETE /api/sessions/{id}` | JWT | stored under the caller's identity. Guest items expire after 30 days, signed-in ones are kept until deleted. `PUT ?create=1` does not replace |
+| `GET /api/threads` | JWT | the caller's chats newest first, 50 per page with a cursor |
+| `DELETE /api/threads` | JWT, no guest twin | deletes everything the caller has stored (account deletion) |
+| `GET/PUT /api/prefs` | JWT | settings that follow the account |
 | `GET /tts/health`, `GET /tts/voices`, `POST /tts/synthesize` | JWT | the Piper voice, a Python Lambda, see [deploy.md](deploy.md). Same body and answers as the local voice service in [voice.md](voice.md) |
 | `/guest/api/...`, `/guest/tts/...` | IAM | same routes for anonymous visitors |
 
@@ -56,6 +59,8 @@ Errors are `{ error, message }`. A failed cascade returns `502` with `error: "al
 `meta` on success: `{ provider, model, latencyMs, totalMs, usage, fallbackFrom }`. `latencyMs` is the time the
 answering provider took, `totalMs` includes failed attempts before it, `fallbackFrom` lists them as
 `{ provider, reason }`.
+
+The session, thread and prefs routes are described in [accounts.md](accounts.md).
 
 ## Director routes
 
