@@ -14,6 +14,13 @@ describe('secret patterns', () => {
     expect(findSecrets(`token=${fakeKey}`)).not.toHaveLength(0);
     expect(findSecrets('GROQ_API_KEYS=')).toHaveLength(0);
   });
+
+  it('flags the key shapes of the providers a student can bring a key for (BYOK)', () => {
+    // Built at run time so this file does not trip the scan itself.
+    const body = 'a1B2c3D4'.repeat(5);
+    for (const prefix of ['sk-ant-', 'sk-proj-', 'xai-', 'fw_']) expect(findSecrets(`k=${prefix}${body}`), prefix).not.toHaveLength(0);
+    expect(findSecrets('sk-test and xai- and fw_ are not keys')).toHaveLength(0);
+  });
 });
 
 describe('subagent gate', () => {

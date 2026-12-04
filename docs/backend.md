@@ -28,6 +28,7 @@ Checks: `npm run typecheck && npm test`. One real provider call: `RUN_LIVE=1 npm
 | `POST /api/lesson` | JWT | body `{ topic, level? }`, returns `{ lesson, meta }` |
 | `POST /api/doubt` | JWT | body has `question`, `topic`, `beat`, optional `spokenChars`, `target`, `history`. Returns `{ answer, meta }` |
 | `POST /api/chat` | JWT | body `{ message, target?, history? }`, returns `{ reply: { text, action?, suggestions }, meta }`. `action` holds optional `bodyQuery`, `faceQuery`, `emotion`, `camera`, `lighting`, `hold`, `startLesson`. Same limits as doubt, counted under its own scope |
+| `POST /api/byok/test` | JWT | body `{ userLlm }`, makes one tiny request with the student's own key and answers `{ ok, provider, model, latencyMs }` or `{ ok: false, cause, message }`. The AI routes also take an optional `userLlm`, see [byok.md](byok.md) |
 | `POST /api/lesson/outline` | JWT | body `{ topic, level? }`, returns `{ outline, meta }`. One planner call. Counts as one lesson. Never 502: when the planner fails it returns a template outline and `meta.usedRules` is true |
 | `POST /api/lesson/beat` | JWT | body `{ topic, level?, outline, index }`, returns `{ index, direction, image, meta }`. Object finder, beat director, validation, photo lookup. Never 502, falls back to a rule based direction |
 | `POST /api/doubt` with `mode: "direction"` | JWT | the old doubt body plus `mode: "direction"` and optional `objectId`, returns `{ direction, meta }` with 1 to 3 lines, an optional slide and no lighting |

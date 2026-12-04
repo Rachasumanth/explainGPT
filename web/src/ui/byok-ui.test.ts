@@ -13,7 +13,7 @@ import { createPrefs } from './prefs';
 import { formatStatus, formatTelemetry } from './status-format';
 import type { VoiceHook } from './voice-hook';
 
-const KEY = 'gsk_abcdefghijklmnopqrstuvwxyz0123';
+const KEY = 'tkn-abcdefghijklmnopqrstuvwxyz0123';
 let store: ByokStore;
 let root: HTMLElement;
 
@@ -151,7 +151,7 @@ describe('settings section: test, save, mask, replace, remove (BY-3, BY-4)', () 
     expect(q('.byok-form').hidden).toBe(true);
     expect(q('.byok-saved').hidden).toBe(false);
     const masked = q('.byok-masked').textContent!;
-    expect(masked.startsWith('gsk')).toBe(true);
+    expect(masked.startsWith('tkn')).toBe(true);
     expect(masked.endsWith('0123')).toBe(true);
     expect(root.textContent).not.toContain(KEY);
     expect(q('.byok-where').textContent).toBe('This tab only');

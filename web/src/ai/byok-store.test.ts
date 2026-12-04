@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BYOK_STORAGE_KEY, createByokStore, describeStored, maskKey } from './byok-store';
 
-const KEY = 'gsk_abcdefghijklmnopqrstuvwxyz0123';
+const KEY = 'tkn-abcdefghijklmnopqrstuvwxyz0123';
 const llm = { provider: 'groq' as const, apiKey: KEY };
 
 function storages() {
@@ -18,7 +18,7 @@ function fresh() {
 describe('maskKey (BY-4)', () => {
   it('shows the first 3 and last 4 characters of a normal key and hides the rest', () => {
     const m = maskKey(KEY);
-    expect(m.startsWith('gsk')).toBe(true);
+    expect(m.startsWith('tkn')).toBe(true);
     expect(m.endsWith('0123')).toBe(true);
     expect(m).not.toContain('abcdefg');
   });

@@ -5,7 +5,7 @@ import { runKeyTest } from './byok-test';
 import { BYOK_CAUSE_TEXT } from '../../../backend/src/lib/byok';
 import { outlineResponse, WATER_OUTLINE } from '../director/fixtures';
 
-const KEY = 'gsk_abcdefghijklmnopqrstuvwxyz0123';
+const KEY = 'tkn-abcdefghijklmnopqrstuvwxyz0123';
 const llm = { provider: 'groq' as const, apiKey: KEY, model: 'm-1' };
 const meta = { provider: 'groq', model: 'm', latencyMs: 8, totalMs: 9, usage: {}, fallbackFrom: [], byok: true };
 
