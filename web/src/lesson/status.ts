@@ -20,6 +20,8 @@ export type StatusInfo =
       fallbackFrom: FallbackStep[];
       /** Milliseconds from the student's request to the first word of the first beat (DS-17). */
       firstWordMs?: number;
+      /** The answer came from the student's own key (BY-7). */
+      byok?: boolean;
     }
   | { kind: 'offline'; label: typeof OFFLINE_LABEL; reason: string; fallbackFrom: FallbackStep[]; firstWordMs?: number }
   // A chat reply written into the app for the starter cards, used when /api/chat cannot be reached.
@@ -38,6 +40,7 @@ export function statusFromMeta(meta: ResponseMeta): StatusInfo {
     latencyMs: meta.latencyMs,
     totalTokens: total,
     fallbackFrom: meta.fallbackFrom,
+    ...(meta.byok ? { byok: true } : {}),
   };
 }
 
@@ -58,6 +61,7 @@ export function statusFromMetas(path: readonly ResponseMeta[], all: readonly Res
     latencyMs: path.reduce((n, m) => n + m.latencyMs, 0),
     totalTokens: known.length ? known.reduce((a, b) => a + b, 0) : undefined,
     fallbackFrom: all.flatMap((m) => m.fallbackFrom),
+    ...(all.some((m) => m.byok) ? { byok: true } : {}),
   };
 }
 
@@ -69,6 +73,7 @@ const REASONS: Record<AiFailure['kind'], string> = {
   auth: 'not allowed to call the AI service',
   invalid_response: 'the AI service sent an unusable answer',
   http: 'the AI service returned an error',
+  user_key: 'your own API key did not work',
 };
 
 export function statusFromFailure(error: AiFailure): StatusInfo {

@@ -1,0 +1,6 @@
+.byok-notice { margin: 0 0 10px; padding: 12px 14px; border: 1px solid rgba(242, 139, 130, 0.35); border-radius: 18px; background: rgba(242, 139, 130, 0.08); }
+.byok-notice[hidden] { display: none; }
+.byok-notice-text { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; }
+.byok-notice-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.byok-notice .pill-btn { height: 34px; }
+@media (pointer: coarse) { .byok-notice .pill-btn { min-height: 44px; font-size: 16px; } }

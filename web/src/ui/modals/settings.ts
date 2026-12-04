@@ -1,7 +1,9 @@
 import { h } from '../dom';
 import type { LayerHost } from '../layers';
+import { BYOK_PROVIDERS } from '../../../../backend/src/lib/byok';
 import { POLICIES, POLICY_LABEL, RATE, type PrefsStore } from '../prefs';
 import type { VoiceHook } from '../voice-hook';
+import { buildByokSection, type ByokSettingsDeps } from './settings-byok';
 
 export interface SettingsDeps {
   prefs: PrefsStore;
@@ -12,6 +14,13 @@ export interface SettingsDeps {
   lastProvider(): string | undefined;
   /** Render quality tier of the scene, for example `high` or `low shadows, scaled 0.7x`. */
   renderQuality?(): string;
+  /** The "Use my own API key" section (BY-1). Left out, the section is not shown. */
+  byok?: ByokSettingsDeps;
+}
+
+export interface SettingsOptions {
+  /** Scroll to the key section and put the cursor in it, for "Fix my key" (BY-6). */
+  section?: 'byok';
 }
 
 // The tier and the voice engine change while the modal is open (a slow frame, a fallback), so the block is re-read.
@@ -39,9 +48,10 @@ function slider(label: string, value: number, min: number, max: number, step: nu
   return h('div', { class: 'set-row' }, h('div', { class: 'set-label' }, label), h('div', { class: 'set-control' }, input, out));
 }
 
-export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps: SettingsDeps) {
+export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps: SettingsDeps, options: SettingsOptions = {}) {
   const { prefs, voice } = deps;
   let refreshTimer: ReturnType<typeof setInterval> | undefined;
+  let byokSection: ReturnType<typeof buildByokSection> | undefined;
   layers.open({
     id: 'settings',
     kind: 'modal',
@@ -50,6 +60,8 @@ export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps
     onClose() {
       if (refreshTimer !== undefined) clearInterval(refreshTimer);
       refreshTimer = undefined;
+      byokSection?.destroy();
+      byokSection = undefined;
     },
     build(body) {
       const p = prefs.get();
@@ -93,7 +105,13 @@ export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps
         ),
       );
 
+      if (deps.byok) {
+        byokSection = buildByokSection(deps.byok);
+        body.append(byokSection.el);
+      }
+
       const backend = h('dd', { class: 'wait' }, 'checking…');
+      const aiKey = h('dd', {});
       const provider = h('dd', {});
       const engine = h('dd', {});
       const credit = h('dd', {});
@@ -104,6 +122,7 @@ export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps
           { class: 'status-block', 'aria-label': 'Status' },
           h('dt', {}, 'Backend reachable'), backend,
           h('dt', {}, 'Provider'), provider,
+          ...(deps.byok ? [h('dt', {}, 'AI key'), aiKey] : []),
           h('dt', {}, 'Voice engine'), engine,
           h('dt', {}, 'Voice credit'), credit,
           h('dt', {}, 'Render quality'), quality,
@@ -112,6 +131,8 @@ export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps
 
       function refreshStatus() {
         provider.textContent = deps.lastProvider() ?? 'none yet';
+        const mine = deps.byok?.store.active();
+        aiKey.textContent = mine ? `your own (${BYOK_PROVIDERS[mine.provider].label})` : 'shared service';
         const s = voice.status();
         engine.textContent = s.detail ? `${s.engine} (${s.detail})` : s.engine;
         // The voice license requires this credit wherever the voice speaks.
@@ -127,4 +148,6 @@ export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps
       });
     },
   });
+  // The layer focuses its first field after build, so this has to come after it.
+  if (options.section === 'byok') byokSection?.focus();
 }

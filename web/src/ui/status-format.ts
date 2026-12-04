@@ -12,7 +12,7 @@ export function formatStatus(info: StatusInfo): string[] {
     case 'local':
       return [info.label, info.reason];
     case 'ai': {
-      const parts = [info.provider, info.model, `${info.latencyMs} ms`];
+      const parts = [...(info.byok ? ['Using your key'] : []), info.provider, info.model, `${info.latencyMs} ms`];
       if (info.totalTokens !== undefined) parts.push(`${info.totalTokens.toLocaleString('en-US')} tokens`);
       parts.push(
         info.fallbackFrom.length
@@ -45,7 +45,7 @@ export function formatTelemetry(info: StatusInfo): string {
     case 'pending':
       return 'asking the AI...';
     case 'ai': {
-      const parts: string[] = [info.provider, `${info.latencyMs}ms`];
+      const parts: string[] = [info.byok ? `${info.provider} (your key)` : info.provider, `${info.latencyMs}ms`];
       if (info.totalTokens !== undefined) parts.push(`${info.totalTokens} tok`);
       parts.push(
         info.fallbackFrom.length ? `fallback from ${info.fallbackFrom.map((f) => f.provider).join(', ')}` : 'no fallback',

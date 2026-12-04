@@ -12,6 +12,7 @@ import {
   type ResponseMeta,
   type SessionBody,
 } from '../lib/schema';
+import { BYOK_CAUSES, ByokTestResponseSchema, type ByokCause, type ByokTestResponse, type UserLlm } from '../../../backend/src/lib/byok';
 import type { Auth } from './auth';
 import { API_TIMEOUT_MS } from './config';
 import {
@@ -34,7 +35,9 @@ export type FailureKind =
   | 'all_providers_failed'
   | 'auth'
   | 'invalid_response'
-  | 'http';
+  | 'http'
+  // The student's own key could not answer (BY-6). `cause` says why.
+  | 'user_key';
 
 export interface AiFailure {
   kind: FailureKind;
@@ -42,6 +45,9 @@ export interface AiFailure {
   status?: number;
   retryAfterSec?: number;
   fallbackFrom?: Array<{ provider: string; reason: string }>;
+  /** With kind `user_key`: the fixed category and the provider id of the key. */
+  cause?: ByokCause;
+  provider?: string;
 }
 
 export type Result<T> = ({ ok: true } & T) | { ok: false; error: AiFailure };
@@ -51,6 +57,17 @@ export interface AiClientOptions {
   auth: Auth;
   fetch?: typeof fetch;
   timeoutMs?: number;
+  /**
+   * The student's own provider key (BY-5). Read for every lesson, doubt and chat call, so a key saved or switched off
+   * in Settings applies to the next request. Sessions, threads and prefs never get it (BY-9).
+   */
+  byok?: ByokSource;
+}
+
+export interface ByokSource {
+  active(): UserLlm | undefined;
+  /** Called with the outcome of each request that carried the key, so the UI can offer to fix it. */
+  onKeyResult?(failure: { cause: ByokCause; provider: string } | undefined): void;
 }
 
 export interface AiClient {
@@ -65,6 +82,8 @@ export interface AiClient {
    */
   doubt(req: DoubtRequest & { objectId?: string }): Promise<Result<{ answer: DoubtAnswer; direction?: DoubtDirection; meta: ResponseMeta }>>;
   chat(req: ChatBody): Promise<Result<{ reply: ChatReply; meta: ResponseMeta }>>;
+  /** BY-3: one tiny request with this key, through the backend. The answer never contains the key. */
+  testKey(userLlm: UserLlm): Promise<Result<{ result: ByokTestResponse }>>;
   putSession(id: string, body: SessionBody): Promise<Result<{ updatedAt?: number }>>;
   getSession(id: string): Promise<Result<{ session: SessionBody }>>;
 }
@@ -91,6 +110,8 @@ const ErrorBody = z.object({
   error: z.string().optional(),
   message: z.string().optional(),
   fallbackFrom: z.array(z.object({ provider: z.string(), reason: z.string() })).optional(),
+  cause: z.enum(BYOK_CAUSES).optional(),
+  provider: z.string().max(40).optional(),
 });
 
 // Rejects as soon as the signal fires, for work that does not take a signal itself.
@@ -120,6 +141,7 @@ async function readResponse<T>(res: Response, schema: ZodType<T>, signal: AbortS
     const base = { status: res.status, message: err.message ?? `HTTP ${res.status}` };
     if (res.status === 429) return fail({ ...base, kind: 'rate_limited', retryAfterSec: Number.isFinite(retry) && retry > 0 ? retry : undefined });
     if (res.status === 401 || res.status === 403) return fail({ ...base, kind: 'auth' });
+    if (err.error === 'user_key_failed' && err.cause) return fail({ ...base, kind: 'user_key', cause: err.cause, provider: err.provider });
     if (err.error === 'all_providers_failed') return fail({ ...base, kind: 'all_providers_failed', fallbackFrom: err.fallbackFrom });
     return fail({ ...base, kind: 'http' });
   }
@@ -162,29 +184,48 @@ export function createAiClient(opts: AiClientOptions): AiClient {
     }
   }
 
+  // The key goes in the body of the AI calls only. It is read here, per call, and never stored in this object.
+  const withKey = <T extends object>(body: T): T | (T & { userLlm: UserLlm }) => {
+    const userLlm = opts.byok?.active();
+    return userLlm ? { ...body, userLlm } : body;
+  };
+  // Tells the UI whether the key worked, so a failure notice goes away after the next good answer.
+  async function keyed<T>(sent: boolean, run: () => Promise<Result<T>>): Promise<Result<T>> {
+    const r = await run();
+    if (!sent) return r;
+    if (r.ok) opts.byok?.onKeyResult?.(undefined);
+    else if (r.error.kind === 'user_key' && r.error.cause) opts.byok?.onKeyResult?.({ cause: r.error.cause, provider: r.error.provider ?? '' });
+    return r;
+  }
+  const hasKey = () => opts.byok?.active() !== undefined;
+
   return {
     async lesson(topic, level) {
-      const r = await call('POST', '/api/lesson', { topic, ...(level ? { level } : {}) }, LessonResponseSchema);
+      const r = await keyed(hasKey(), () => call('POST', '/api/lesson', withKey({ topic, ...(level ? { level } : {}) }), LessonResponseSchema));
       return r.ok ? { ok: true, lesson: r.data.lesson, meta: r.data.meta } : r;
     },
     async outline(topic, level) {
-      const r = await call('POST', '/api/lesson/outline', { topic, ...(level ? { level } : {}) }, OutlineResponseSchema);
+      const r = await keyed(hasKey(), () => call('POST', '/api/lesson/outline', withKey({ topic, ...(level ? { level } : {}) }), OutlineResponseSchema));
       return r.ok ? { ok: true, outline: r.data.outline, meta: r.data.meta } : r;
     },
     async beat(req) {
-      const r = await call('POST', '/api/lesson/beat', req, BeatResponseSchema);
+      const r = await keyed(hasKey(), () => call('POST', '/api/lesson/beat', withKey(req), BeatResponseSchema));
       return r.ok ? { ok: true, direction: r.data.direction, image: safeImage(r.data.image), meta: r.data.meta } : r;
     },
     async doubt(req) {
-      const r = await call('POST', '/api/doubt', { ...req, mode: 'direction' }, DoubtAnyResponse);
+      const r = await keyed(hasKey(), () => call('POST', '/api/doubt', withKey({ ...req, mode: 'direction' }), DoubtAnyResponse));
       if (!r.ok) return r;
       const d = r.data;
       if ('direction' in d) return { ok: true, answer: answerFromDirection(d.direction), direction: d.direction, meta: d.meta };
       return { ok: true, answer: d.answer, meta: d.meta };
     },
     async chat(req) {
-      const r = await call('POST', '/api/chat', req, ChatResponseSchema);
+      const r = await keyed(hasKey(), () => call('POST', '/api/chat', withKey(req), ChatResponseSchema));
       return r.ok ? { ok: true, reply: r.data.reply, meta: r.data.meta } : r;
+    },
+    async testKey(userLlm) {
+      const r = await call('POST', '/api/byok/test', { userLlm }, ByokTestResponseSchema);
+      return r.ok ? { ok: true, result: r.data } : r;
     },
     async putSession(id, body) {
       const r = await call('PUT', `/api/sessions/${encodeURIComponent(id)}`, body, SaveAck);

@@ -1,0 +1,36 @@
+.byok { margin-top: 22px; padding-top: 4px; }
+.byok .section-title { margin-top: 0; }
+.byok-intro { margin: 0 0 12px; line-height: 1.45; }
+.byok-saved { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 18px; background: var(--raised); }
+.byok-saved-top { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; border-bottom: 1px solid var(--hairline); }
+.byok-saved-id { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.byok-masked { font-family: var(--mono); font-size: 14px; letter-spacing: 0.02em; overflow-wrap: anywhere; }
+.byok-where { color: var(--accent); font-size: 12px; font-weight: 500; }
+.byok-form { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 18px; background: var(--raised); }
+.byok-form[hidden], .byok-saved[hidden], .byok-field[hidden] { display: none; }
+.byok-field { display: flex; flex-direction: column; gap: 6px; }
+.byok-label { color: var(--text-2); font-size: 12.5px; font-weight: 500; }
+.byok-input { width: 100%; min-height: 40px; font-size: 14px; background: var(--bg); }
+select.byok-input { padding: 0 12px; color: var(--text); }
+.byok-link { align-self: flex-start; color: var(--accent); font-size: 12.5px; text-decoration: none; }
+.byok-link:hover { text-decoration: underline; }
+.byok-link[hidden] { display: none; }
+.byok-hint.bad { color: var(--error); }
+.byok-check { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
+.byok-check input { width: 18px; height: 18px; accent-color: var(--primary); }
+.byok-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
+.byok-btn { height: 36px; padding: 0 18px; }
+.byok-msg { min-height: 20px; margin: 10px 2px 0; font-size: 13px; line-height: 1.4; color: var(--text-2); }
+.byok-msg.ok { color: var(--success); }
+.byok-msg.bad { color: var(--error); }
+.byok-msg.wait { color: var(--warning); }
+
+/* RS-5: touch targets of 44 px and inputs of 16 px so iOS does not zoom */
+@media (pointer: coarse) {
+  .byok-input, .byok-btn { min-height: 44px; font-size: 16px; }
+  .byok-btn { padding: 0 20px; }
+  .byok-check input { width: 22px; height: 22px; }
+  .byok-check { min-height: 44px; }
+  .byok .switch { min-width: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .byok * { transition: none; } }
