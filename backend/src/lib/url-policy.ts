@@ -78,7 +78,17 @@ export function checkHttpsUrl(raw: unknown, maxLength = MAX_URL_CHARS): UrlCheck
   for (const s of segments) {
     if (s === '.' || s === '..' || !PATH_SEGMENT.test(s)) return fail('bad_path');
   }
-  return { ok: true, host, path, href: `https://${host}${path}` };
+  const href = `https://${host}${path}`;
+  // Last check: the URL parser has to read exactly what was checked here. A label such as "xn--0" is punycode that does
+  // not decode, so the parser refuses a host this function would otherwise have let through.
+  try {
+    const u = new URL(href);
+    if (u.hostname !== host || u.port !== '' || u.username !== '' || u.password !== '' || u.pathname !== path) return fail('bad_host');
+  } catch {
+    // An address the parser rejects is not one we call.
+    return fail('bad_host');
+  }
+  return { ok: true, host, path, href };
 }
 
 export const URL_REFUSAL_TEXT: Record<UrlRefusal, string> = {

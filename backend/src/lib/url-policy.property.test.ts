@@ -113,6 +113,12 @@ describe('checkHttpsUrl refuses every notation of a private address (INV-BY-1)',
     }
   });
 
+  // Found by the accepts-generated-names property: the URL parser throws on this host, so the policy must refuse it too.
+  it('refuses a punycode label that does not decode', () => {
+    for (const url of ['https://xn--0.0.a0/', 'https://xn--.example.com/', 'https://xn--a.xn--b.com/v1']) expect(checkHttpsUrl(url).ok, url).toBe(false);
+    expect(checkHttpsUrl('https://xn--bcher-kva.example.com/v1').ok).toBe(true);
+  });
+
   it('refuses http, other ports, other schemes and empty or oversize text', () => {
     for (const url of [
       'http://api.example.com/', 'https://api.example.com:80/', 'https://api.example.com:8443/', 'https://api.example.com:/',
@@ -138,7 +144,8 @@ describe('checkHttpsUrl refuses every notation of a private address (INV-BY-1)',
 });
 
 describe('what checkHttpsUrl accepts is a plain public name (INV-BY-1)', () => {
-  const label = fc.stringMatching(/^[a-z0-9]([a-z0-9-]{0,10}[a-z0-9])?$/);
+  // Labels that start with xn-- are punycode and have their own example above: most random ones do not decode.
+  const label = fc.stringMatching(/^[a-z0-9]([a-z0-9-]{0,10}[a-z0-9])?$/).filter((l) => !l.startsWith('xn--'));
   const tld = fc.stringMatching(/^[a-z][a-z0-9]{1,8}$/).filter((t) => !['localhost', 'local', 'internal', 'localdomain', 'lan', 'home', 'corp', 'intranet', 'private', 'arpa', 'test', 'invalid', 'example'].includes(t));
   const host = fc.tuple(fc.array(label, { minLength: 1, maxLength: 3 }), tld).map(([ls, t]) => [...ls, t].join('.'));
   const path = fc.array(fc.stringMatching(/^[A-Za-z0-9._~-]{0,8}$/).filter((s) => s !== '.' && s !== '..'), { maxLength: 4 }).map((p) => (p.length ? `/${p.join('/')}` : ''));
