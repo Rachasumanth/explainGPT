@@ -37,7 +37,6 @@ function guestSetup() {
     identity,
     idp: { send: vi.fn() },
     local: storage(),
-    session: storage(),
     // The real signer, so the headers are the ones a browser would send. Only the inputs are recorded.
     sign: async (input) => (signed.push({ url: input.url, host: input.host }), signRequest(input)),
   });
