@@ -144,6 +144,8 @@ export function auditPage({ touch, minHit, minFont, aaNormal, aaLarge }) {
         const b = found[j];
         // The loading note covers the whole canvas by design and goes away when the scene is ready.
         if (a.sel === '.stage-note' || b.sel === '.stage-note') continue;
+        // A box inside another one is layout, not an overlap.
+        if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
         const x = a.r.left < b.r.right - 1 && b.r.left < a.r.right - 1;
         const y = a.r.top < b.r.bottom - 1 && b.r.top < a.r.bottom - 1;
         if (x && y) out.overlaps.push({ el: `${a.sel} / ${b.sel}`, detail: `${Math.round(a.r.top)}-${Math.round(a.r.bottom)} vs ${Math.round(b.r.top)}-${Math.round(b.r.bottom)}` });

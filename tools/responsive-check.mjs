@@ -479,20 +479,23 @@ async function touchCamera(page, size, t) {
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
   });
   // Auto lets the director move the camera on its own while the fingers work. A held tab keeps the shot still (DS-13).
-  await page.evaluate(() => [...document.querySelectorAll('.cam-tabs button')].find((b) => /^front$/i.test(b.textContent.trim()))?.click());
-  await sleep(2500);
   const cam = () => page.evaluate(() => ({ p: window.__explain.camera.position.toArray().map((v) => +v.toFixed(3)), fov: window.__explain.camera.fov, scrollY: document.scrollingElement.scrollTop, scrollX: document.scrollingElement.scrollLeft }));
+  const dist = (a, b) => Math.hypot(...a.p.map((v, i) => v - b.p[i]));
+  const first = await cam();
+  await page.evaluate(() => [...document.querySelectorAll('.cam-tabs button')].find((b) => /^front$/i.test(b.textContent.trim()))?.click());
+  // Frames are slow here, so equal readings do not mean the move is over. Wait until the camera has left the old shot, then until it rests.
+  let last = first;
+  let left = false;
+  for (let i = 0; i < 40; i++) {
+    await sleep(750);
+    const now = await cam();
+    if (dist(now, first) > 0.3) left = true;
+    if ((left || i >= 10) && dist(now, last) < 0.002) break;
+    last = now;
+  }
   const client = await page.createCDPSession();
   const touch = (type, points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, i) => ({ x: p.x, y: p.y, id: i })) });
-  // The director may still be moving the camera to its last shot. The reference is taken once two reads agree.
-  let before = await cam();
-  for (let i = 0; i < 10; i++) {
-    await sleep(500);
-    const now = await cam();
-    const still = now.fov === before.fov && now.p.every((v, k) => Math.abs(v - before.p[k]) < 0.002);
-    before = now;
-    if (still) break;
-  }
+  const before = await cam();
   await touch('touchStart', [{ x: geo.x, y: geo.y }]);
   for (let i = 1; i <= 8; i++) {
     await touch('touchMove', [{ x: geo.x - i * 9, y: geo.y + i * 2 }]);
@@ -525,12 +528,14 @@ async function touchCamera(page, size, t) {
   }
   // The view eases home frame by frame, and frames are slow with software WebGL, so wait for it instead of a fixed time.
   let reset = await cam();
+  const trail = [reset.p.join(',')];
   const near = (c) => Math.abs(c.fov - before.fov) < 0.5 && c.p.every((v, i) => Math.abs(v - before.p[i]) < 0.35);
   for (let i = 0; i < 30 && !near(reset); i++) {
     await sleep(500);
     reset = await cam();
+    trail.push(reset.p.join(','));
   }
-  check(`${size.name}: double tap resets the view`, Math.abs(reset.fov - before.fov) < 0.5 && reset.p.every((v, i) => Math.abs(v - before.p[i]) < 0.35), `${before.p} fov ${before.fov} -> ${reset.p} fov ${reset.fov}`);
+  check(`${size.name}: double tap resets the view`, Math.abs(reset.fov - before.fov) < 0.5 && reset.p.every((v, i) => Math.abs(v - before.p[i]) < 0.35), `before ${before.p} fov ${before.fov}; dragged ${dragged.p}; pinched ${pinched.p} fov ${pinched.fov}; after ${trail.slice(0, 6).join(' | ')} ... ${reset.p} fov ${reset.fov}`);
   await client.detach();
   await t.shot('12-touch-camera');
 }

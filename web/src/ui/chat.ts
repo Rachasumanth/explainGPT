@@ -154,6 +154,16 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
   );
   const foot = h('footer', { class: 'chat-foot' }, banner, chips, transport, composer, listenNote, h('p', { class: 'composer-note' }, `${TEACHER_NAME} uses AI and can make mistakes.`));
 
+  // The footer grows (resume banner, follow-up chips) and the keyboard comes and goes. A reader at the end of the chat stays at the end.
+  let pinned = true;
+  scroll.addEventListener('scroll', () => {
+    pinned = scroll.scrollTop + scroll.clientHeight >= scroll.scrollHeight - 24;
+  });
+  const sizeWatch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    if (pinned) scroll.scrollTop = scroll.scrollHeight;
+  }) : null;
+  sizeWatch?.observe(scroll);
+
   host.prepend(head, scroll, foot);
 
   // composer behaviour
@@ -322,6 +332,7 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
     },
     dispose() {
       layoutWatch.disconnect();
+      sizeWatch?.disconnect();
       offPrefs();
       offSession();
       listener.stop();
