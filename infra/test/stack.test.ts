@@ -29,7 +29,9 @@ describe('api routes', () => {
       [
         'GET /health',
         'POST /api/lesson', 'POST /api/lesson/outline', 'POST /api/lesson/beat', 'POST /api/doubt', 'POST /api/chat', 'GET /api/media', 'GET /api/sessions/{id}', 'PUT /api/sessions/{id}',
+        'DELETE /api/sessions/{id}', 'GET /api/threads', 'DELETE /api/threads', 'GET /api/prefs', 'PUT /api/prefs',
         'POST /guest/api/lesson', 'POST /guest/api/lesson/outline', 'POST /guest/api/lesson/beat', 'POST /guest/api/doubt', 'POST /guest/api/chat', 'GET /guest/api/media', 'GET /guest/api/sessions/{id}', 'PUT /guest/api/sessions/{id}',
+        'DELETE /guest/api/sessions/{id}', 'GET /guest/api/threads', 'GET /guest/api/prefs', 'PUT /guest/api/prefs',
         'GET /tts/health', 'GET /tts/voices', 'POST /tts/synthesize',
         'GET /guest/tts/health', 'GET /guest/tts/voices', 'POST /guest/tts/synthesize',
       ].sort(),
@@ -52,6 +54,31 @@ describe('api routes', () => {
   it('allows only the local dev origin for CORS, since production is same origin', () => {
     const [api] = resources('AWS::ApiGatewayV2::Api');
     expect(api.Properties.CorsConfiguration.AllowOrigins).toEqual(['http://localhost:5173']);
+  });
+
+  it('allows DELETE in CORS, and routes every thread and prefs route to the sessions function (SEC-801, SEM-801)', () => {
+    const [api] = resources('AWS::ApiGatewayV2::Api');
+    expect(api.Properties.CorsConfiguration.AllowMethods).toContain('DELETE');
+    const lambdaOf = (key: string) => {
+      const route = resources('AWS::ApiGatewayV2::Route').find((r) => r.Properties.RouteKey === key)!;
+      const integrationId = JSON.stringify(route.Properties.Target).match(/"Ref":"([^"]+)"/)![1]!;
+      return JSON.stringify(json.Resources[integrationId].Properties.IntegrationUri);
+    };
+    const sessions = lambdaOf('GET /api/sessions/{id}');
+    for (const key of ['DELETE /api/sessions/{id}', 'GET /api/threads', 'DELETE /api/threads', 'GET /api/prefs', 'PUT /api/prefs', 'GET /guest/api/threads', 'PUT /guest/api/prefs']) {
+      expect(lambdaOf(key), key).toBe(sessions);
+    }
+  });
+
+  it('gives the purge route no guest twin and a tighter throttle than any other sessions route', () => {
+    const keys = routes().map((r) => r.RouteKey);
+    expect(keys).not.toContain('DELETE /guest/api/threads');
+    const [stage] = resources('AWS::ApiGatewayV2::Stage');
+    const s = stage.Properties.RouteSettings as Record<string, { ThrottlingRateLimit: number }>;
+    expect(s['DELETE /api/threads']!.ThrottlingRateLimit).toBeLessThan(s['GET /api/threads']!.ThrottlingRateLimit);
+    for (const key of ['GET /guest/api/threads', 'GET /guest/api/prefs', 'DELETE /guest/api/sessions/{id}']) {
+      expect(s[key]!.ThrottlingRateLimit).toBeLessThan(s[key.replace('/guest', '')]!.ThrottlingRateLimit);
+    }
   });
 
   it('throttles the default stage and each guest route harder than its user twin', () => {
@@ -130,9 +157,54 @@ describe('data and secrets', () => {
     });
   });
 
-  it('keeps the sessions table when the stack is deleted', () => {
-    const sessions = resources('AWS::DynamoDB::Table').find((t) => t.Properties.KeySchema.length === 2);
+  const sessionsTable = () => Object.entries(json.Resources as Record<string, any>).find(([, r]) => r.Type === 'AWS::DynamoDB::Table' && r.Properties.KeySchema.length === 2)!;
+
+  it('keeps the sessions table when the stack is deleted or replaced, and protects it (AC-12)', () => {
+    const [, sessions] = sessionsTable();
     expect(sessions.DeletionPolicy).toBe('Retain');
+    expect(sessions.UpdateReplacePolicy).toBe('Retain');
+    expect(sessions.Properties.DeletionProtectionEnabled).toBe(true);
+    expect(sessions.Properties.PointInTimeRecoverySpecification).toEqual({ PointInTimeRecoveryEnabled: true });
+  });
+
+  // The table is deployed already. These are the properties CloudFormation cannot change in place, so a change to any of
+  // them replaces the table and the data does not follow. Update this test only on purpose, and plan a migration first.
+  it('does not touch what would make CloudFormation replace the deployed sessions table', () => {
+    const [id, sessions] = sessionsTable();
+    expect(id).toMatch(/^DataSessions[0-9A-F]{8}$/);
+    expect(id).toBe('DataSessionsF705E00F');
+    const p = sessions.Properties;
+    expect(p.KeySchema).toEqual([{ AttributeName: 'userId', KeyType: 'HASH' }, { AttributeName: 'sessionId', KeyType: 'RANGE' }]);
+    expect(p).not.toHaveProperty('TableName');
+    expect(p).not.toHaveProperty('LocalSecondaryIndexes');
+    expect(p.BillingMode).toBe('PAY_PER_REQUEST');
+    expect(p.TimeToLiveSpecification).toEqual({ AttributeName: 'ttl', Enabled: true });
+  });
+
+  it('lists threads through one global index on userId and updatedAt that holds no thread body (AC-9)', () => {
+    const [, sessions] = sessionsTable();
+    expect(sessions.Properties.GlobalSecondaryIndexes).toEqual([
+      {
+        IndexName: 'byUpdated',
+        KeySchema: [{ AttributeName: 'userId', KeyType: 'HASH' }, { AttributeName: 'updatedAt', KeyType: 'RANGE' }],
+        Projection: { ProjectionType: 'INCLUDE', NonKeyAttributes: ['title', 'messageCount', 'ttl'] },
+      },
+    ]);
+    expect(sessions.Properties.AttributeDefinitions).toContainEqual({ AttributeName: 'updatedAt', AttributeType: 'N' });
+  });
+
+  it('protects the user pool and leaves what would replace it alone (AC-12)', () => {
+    const [id, pool] = Object.entries(json.Resources as Record<string, any>).find(([, r]) => r.Type === 'AWS::Cognito::UserPool')!;
+    expect(id).toBe('AuthUsersE210B9B0');
+    expect(pool.DeletionPolicy).toBe('Retain');
+    expect(pool.UpdateReplacePolicy).toBe('Retain');
+    expect(pool.Properties.DeletionProtection).toBe('ACTIVE');
+    // Sign-in aliases, custom schema attributes and the name decide what a pool is. Changing them replaces it.
+    expect(pool.Properties.UsernameAttributes).toEqual(['email']);
+    expect(pool.Properties).not.toHaveProperty('Schema');
+    expect(pool.Properties.UserPoolName).toBe('explaingpt-users');
+    // Cognito's own sender. Switching to SES is a separate, documented change (docs/deploy.md).
+    expect(pool.Properties).not.toHaveProperty('EmailConfiguration');
   });
 
   it('creates the providers secret by name, with no key values in the template', () => {
@@ -190,10 +262,16 @@ describe('iam', () => {
   const writers = (table: string) =>
     statements().filter((s) => ([] as string[]).concat(s.Action).includes('dynamodb:PutItem') && JSON.stringify(s.Resource).includes(table));
 
-  it('limits the sessions function to GetItem and PutItem on the sessions table', () => {
-    const putters = writers('DataSessions');
-    expect(putters).toHaveLength(1);
-    expect(([] as string[]).concat(putters[0].Action).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
+  it('limits the sessions function to named item calls on the sessions table and Query on its one index', () => {
+    const own = statements().filter((s) => JSON.stringify(s.Resource).includes('DataSessions'));
+    expect(own).toHaveLength(2);
+    const [table, index] = own.sort((a, b) => JSON.stringify(a.Resource).length - JSON.stringify(b.Resource).length) as [any, any];
+    expect(([] as string[]).concat(table.Action).sort()).toEqual(
+      ['dynamodb:BatchWriteItem', 'dynamodb:DeleteItem', 'dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:Query', 'dynamodb:UpdateItem'],
+    );
+    expect(JSON.stringify(table.Resource)).not.toContain('index');
+    expect(([] as string[]).concat(index.Action)).toEqual(['dynamodb:Query']);
+    expect(JSON.stringify(index.Resource)).toContain('/index/byUpdated');
   });
 
   it('lets only the ai and media functions touch the media cache, with GetItem and PutItem only', () => {

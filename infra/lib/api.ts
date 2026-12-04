@@ -11,6 +11,7 @@ import { LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
 import { ISecret } from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 import { Auth } from './auth';
+import { SESSIONS_BY_UPDATED } from './data';
 import { Voice } from './voice';
 
 export const LOCAL_ORIGIN = 'http://localhost:5173';
@@ -41,6 +42,8 @@ interface RouteDef {
   // Requests per second and burst allowed for this route on the guest and user variants.
   user?: { rate: number; burst: number };
   guest?: { rate: number; burst: number };
+  /** No `/guest` twin. For routes that only make sense for an account. */
+  userOnly?: boolean;
 }
 
 const ROUTES: RouteDef[] = [
@@ -56,6 +59,13 @@ const ROUTES: RouteDef[] = [
   { method: HttpMethod.GET, path: '/api/media', group: 'media', user: { rate: 10, burst: 20 }, guest: { rate: 3, burst: 6 } },
   { method: HttpMethod.GET, path: '/api/sessions/{id}', group: 'sessions', user: { rate: 10, burst: 20 }, guest: { rate: 3, burst: 6 } },
   { method: HttpMethod.PUT, path: '/api/sessions/{id}', group: 'sessions', user: { rate: 10, burst: 20 }, guest: { rate: 3, burst: 6 } },
+  // Threads and prefs (AC-9, AC-10, AC-11). Guests get the list, delete and prefs twins and only ever see their own id (SEM-801).
+  { method: HttpMethod.DELETE, path: '/api/sessions/{id}', group: 'sessions', user: { rate: 10, burst: 20 }, guest: { rate: 3, burst: 6 } },
+  { method: HttpMethod.GET, path: '/api/threads', group: 'sessions', user: { rate: 5, burst: 10 }, guest: { rate: 2, burst: 4 } },
+  // Account deletion removes every item of the caller (SEC-804). It runs once per account, so the throttle is tight.
+  { method: HttpMethod.DELETE, path: '/api/threads', group: 'sessions', user: { rate: 1, burst: 3 }, userOnly: true },
+  { method: HttpMethod.GET, path: '/api/prefs', group: 'sessions', user: { rate: 5, burst: 10 }, guest: { rate: 2, burst: 4 } },
+  { method: HttpMethod.PUT, path: '/api/prefs', group: 'sessions', user: { rate: 5, burst: 10 }, guest: { rate: 2, burst: 4 } },
   // The Piper voice (Python). Same auth as every other route, so the web app signs these requests like the rest.
   // The throttle is per route and shared by all callers, so it caps the cost of the 1.5 GB function.
   { method: HttpMethod.GET, path: '/tts/health', group: 'voice', user: { rate: 10, burst: 20 }, guest: { rate: 5, burst: 10 } },
@@ -97,7 +107,7 @@ export class Api extends Construct {
     // API Gateway cuts an HTTP API call off at 30 s, and the provider cascade stops itself at 26 s.
     const mediaEnv = { MEDIA_CACHE_TABLE: props.mediaCache.tableName, PROVIDERS_SECRET_ID: props.providersSecret.secretArn };
     const ai = fn('ai', { memory: 512, timeout: Duration.seconds(29), env: { RATELIMIT_TABLE: props.rateLimit.tableName, ...originEnv, ...mediaEnv } });
-    const sessions = fn('sessions', { memory: 256, timeout: Duration.seconds(10), env: { SESSIONS_TABLE: props.sessions.tableName, RATELIMIT_TABLE: props.rateLimit.tableName, ...originEnv } });
+    const sessions = fn('sessions', { memory: 256, timeout: Duration.seconds(10), env: { SESSIONS_TABLE: props.sessions.tableName, SESSIONS_INDEX: SESSIONS_BY_UPDATED, RATELIMIT_TABLE: props.rateLimit.tableName, ...originEnv } });
     const media = fn('media', { memory: 256, timeout: Duration.seconds(10), env: { RATELIMIT_TABLE: props.rateLimit.tableName, ...originEnv, ...mediaEnv } });
     const health = fn('health', { memory: 128, timeout: Duration.seconds(3) });
     this.voice = new Voice(this, 'Voice', { repoRoot: props.repoRoot, buildDir: props.voiceBuildDir });
@@ -115,7 +125,10 @@ export class Api extends Construct {
     // The beat route resolves board images in the ai function, /api/media does it in the media function (BI-4).
     allow(ai, ['dynamodb:GetItem', 'dynamodb:PutItem'], [props.mediaCache.tableArn]);
     allow(media, ['dynamodb:GetItem', 'dynamodb:PutItem'], [props.mediaCache.tableArn]);
-    allow(sessions, ['dynamodb:GetItem', 'dynamodb:PutItem'], [props.sessions.tableArn]);
+    // Threads and prefs share the table. Query on the table is for the purge and Query on the index is for the list.
+    // BatchWriteItem is the purge, and UpdateItem clears the TTL of threads saved before accounts kept them.
+    allow(sessions, ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem', 'dynamodb:Query'], [props.sessions.tableArn]);
+    allow(sessions, ['dynamodb:Query'], [`${props.sessions.tableArn}/index/${SESSIONS_BY_UPDATED}`]);
 
     this.httpApi = new HttpApi(this, 'Http', {
       apiName: 'explaingpt',
@@ -124,7 +137,7 @@ export class Api extends Construct {
       // Without CloudFront the site origin is listed too and the browser calls this API cross origin (SEC-011).
       corsPreflight: {
         allowOrigins: props.corsOrigins,
-        allowMethods: [CorsHttpMethod.GET, CorsHttpMethod.POST, CorsHttpMethod.PUT, CorsHttpMethod.OPTIONS],
+        allowMethods: [CorsHttpMethod.GET, CorsHttpMethod.POST, CorsHttpMethod.PUT, CorsHttpMethod.DELETE, CorsHttpMethod.OPTIONS],
         // The SigV4 headers are what guest (IAM) requests carry.
         allowHeaders: ['content-type', 'authorization', 'x-amz-date', 'x-amz-security-token', 'x-amz-content-sha256'],
         // A cross origin page can only read these. The voice sends word times and duration in headers, and the client
@@ -159,7 +172,7 @@ export class Api extends Construct {
 
     for (const def of ROUTES) {
       add(def, '', jwt, def.user);
-      add(def, '/guest', iam, def.guest);
+      if (!def.userOnly) add(def, '/guest', iam, def.guest);
     }
 
     // The only route without an authorizer.

@@ -20,6 +20,8 @@ export class Auth extends Construct {
       signInCaseSensitive: false,
       accountRecovery: AccountRecovery.EMAIL_ONLY,
       passwordPolicy: { minLength: 10, requireLowercase: true, requireDigits: true, requireUppercase: false, requireSymbols: false },
+      // In place update. The pool holds the accounts, so it also refuses to be deleted by a stray API call.
+      deletionProtection: true,
       removalPolicy: RemovalPolicy.RETAIN,
     });
 

@@ -35,7 +35,7 @@ describe('hosting=amplify', () => {
     const cors = api.Properties.CorsConfiguration;
     expect(cors.AllowOrigins).toEqual([SITE, 'http://localhost:5173']);
     expect(cors.AllowCredentials).toBeUndefined();
-    expect(cors.AllowMethods.sort()).toEqual(['GET', 'OPTIONS', 'POST', 'PUT']);
+    expect(cors.AllowMethods.sort()).toEqual(['DELETE', 'GET', 'OPTIONS', 'POST', 'PUT']);
   });
 
   it('allows the headers the browser sends and exposes the ones it reads', () => {
@@ -60,14 +60,14 @@ describe('hosting=amplify', () => {
 
   it('keeps the same routes, authorizers and throttles as the CloudFront stack', () => {
     const routes = resources('AWS::ApiGatewayV2::Route').map((r) => r.Properties);
-    expect(routes).toHaveLength(23);
+    expect(routes).toHaveLength(32);
     expect(routes.filter((r) => r.AuthorizationType === 'NONE').map((r) => r.RouteKey)).toEqual(['GET /health']);
     for (const r of routes) {
       if (/ \/guest\//.test(r.RouteKey)) expect(r.AuthorizationType).toBe('AWS_IAM');
       else if (/ \/(api|tts)\//.test(r.RouteKey)) expect(r.AuthorizationType).toBe('JWT');
     }
     const [stage] = resources('AWS::ApiGatewayV2::Stage');
-    expect(Object.keys(stage.Properties.RouteSettings)).toHaveLength(22);
+    expect(Object.keys(stage.Properties.RouteSettings)).toHaveLength(31);
   });
 
   it('keeps one execution role per function with no wildcard action or resource, and guests on guest routes only', () => {

@@ -1,9 +1,12 @@
 import { RemovalPolicy } from 'aws-cdk-lib';
-import { AttributeType, BillingMode, Table } from 'aws-cdk-lib/aws-dynamodb';
+import { AttributeType, BillingMode, ProjectionType, Table } from 'aws-cdk-lib/aws-dynamodb';
 import { Secret } from 'aws-cdk-lib/aws-secretsmanager';
 import { Construct } from 'constructs';
 
 export const PROVIDERS_SECRET_NAME = 'explaingpt/providers';
+// Lists a user's threads newest first. Keys are `userId` and `updatedAt`, so threads saved before this index existed
+// are picked up by the backfill without a rewrite.
+export const SESSIONS_BY_UPDATED = 'byUpdated';
 
 export class Data extends Construct {
   readonly sessions: Table;
@@ -17,13 +20,28 @@ export class Data extends Construct {
   constructor(scope: Construct, id: string, props: { originVerify: boolean } = { originVerify: true }) {
     super(scope, id);
 
+    // Deployed already with this key schema, billing mode and no table name. Changing any of those, or adding a
+    // local secondary index, makes CloudFormation replace the table. Everything below is an in place update, and
+    // infra/test/stack.test.ts pins the parts that would force a replacement.
     this.sessions = new Table(this, 'Sessions', {
       partitionKey: { name: 'userId', type: AttributeType.STRING },
       sortKey: { name: 'sessionId', type: AttributeType.STRING },
       billingMode: BillingMode.PAY_PER_REQUEST,
+      // Only guest items carry `ttl` (30 days). Signed-in threads and prefs are kept until the user deletes them (AC-7).
       timeToLiveAttribute: 'ttl',
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+      deletionProtection: true,
       // Student data. Deleting the stack should not delete it.
       removalPolicy: RemovalPolicy.RETAIN,
+    });
+    // A global index, not a local one: a local index can only be created together with the table. Items without
+    // `updatedAt` (the prefs item) stay out of it. Only `ttl` and the list fields are projected, never the thread body.
+    this.sessions.addGlobalSecondaryIndex({
+      indexName: SESSIONS_BY_UPDATED,
+      partitionKey: { name: 'userId', type: AttributeType.STRING },
+      sortKey: { name: 'updatedAt', type: AttributeType.NUMBER },
+      projectionType: ProjectionType.INCLUDE,
+      nonKeyAttributes: ['title', 'messageCount', 'ttl'],
     });
 
     this.rateLimit = new Table(this, 'RateLimit', {
