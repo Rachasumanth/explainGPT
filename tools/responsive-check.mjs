@@ -371,7 +371,7 @@ async function checkSize(browser, size, consoleErrors, report) {
   await t.wait(`document.querySelectorAll('.messages .msg.teacher:not(.thinking)').length >= 1 && !document.querySelector('.messages .msg.thinking')`, 'the chat reply');
   await t.shot('08-chat-reply');
   await t.audit('chat reply');
-  await t.nav('explainGPT, new chat');
+  await t.nav(phone ? 'New chat' : 'explainGPT, new chat');
   await sleep(300);
   await sendText(page, size, 'Explain the water cycle');
   await t.wait(`document.querySelectorAll('.messages .msg.teacher p').length >= 1 && !document.querySelector('.transport[hidden]')`, 'the lesson to start', 90000);
@@ -390,7 +390,9 @@ async function checkSize(browser, size, consoleErrors, report) {
     const r = el?.getBoundingClientRect();
     return { s, shown: !!el && !el.hidden && r.height > 0, top: r?.top, bottom: r?.bottom };
   }));
-  check(`${size.name}: chips, banner, transport and composer all show during a lesson`, stack.every((x) => x.shown), JSON.stringify(stack));
+  // A short phone shows the banner instead of the chips (the banner is the follow-up there), by design.
+  const shortPhone = phone && !landscapePhone && size.height < 700;
+  check(`${size.name}: chips, banner, transport and composer all show during a lesson`, stack.every((x) => x.shown || (shortPhone && x.s === '.chips')), JSON.stringify(stack));
 
   // ---- on-screen keyboard (phones and tablets)
   if (size.touch) {
@@ -421,7 +423,8 @@ async function checkSize(browser, size, consoleErrors, report) {
       delete window.visualViewport.height;
       window.visualViewport.dispatchEvent(new Event('resize'));
     });
-    await sleep(400);
+    // The layout updates on the next animation frame, which is slow with software WebGL.
+    await t.wait(`document.documentElement.dataset.kb === 'false'`, 'the keyboard state to clear', 15000).catch(() => undefined);
     const after = await page.evaluate(() => ({ kb: document.documentElement.dataset.kb, text: document.querySelector('.composer textarea').value, scroll: document.querySelector('.chat-scroll').scrollTop }));
     check(`${size.name}: closing the keyboard keeps the text and the lesson`, after.kb === 'false' && after.text === 'draft that must survive', JSON.stringify(after));
     check(`${size.name}: the chat scroll position survives the keyboard`, Math.abs(after.scroll - scrollBefore) < 400, `${scrollBefore} -> ${after.scroll}`);
@@ -478,7 +481,15 @@ async function touchCamera(page, size, t) {
   const cam = () => page.evaluate(() => ({ p: window.__explain.camera.position.toArray().map((v) => +v.toFixed(3)), fov: window.__explain.camera.fov, scrollY: document.scrollingElement.scrollTop, scrollX: document.scrollingElement.scrollLeft }));
   const client = await page.createCDPSession();
   const touch = (type, points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, i) => ({ x: p.x, y: p.y, id: i })) });
-  const before = await cam();
+  // The director may still be moving the camera to its last shot. The reference is taken once two reads agree.
+  let before = await cam();
+  for (let i = 0; i < 10; i++) {
+    await sleep(500);
+    const now = await cam();
+    const still = now.fov === before.fov && now.p.every((v, k) => Math.abs(v - before.p[k]) < 0.002);
+    before = now;
+    if (still) break;
+  }
   await touch('touchStart', [{ x: geo.x, y: geo.y }]);
   for (let i = 1; i <= 8; i++) {
     await touch('touchMove', [{ x: geo.x - i * 9, y: geo.y + i * 2 }]);

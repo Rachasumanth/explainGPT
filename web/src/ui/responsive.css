@@ -41,6 +41,7 @@ button, .row, .starter, .chip { touch-action: manipulation; }
 [data-touch='true'] .divider { display: none; }
 [data-touch='true'] input:not([type='checkbox']):not([type='radio']):not([type='range']), [data-touch='true'] textarea, [data-touch='true'] select, [data-touch='true'] .field, [data-touch='true'] .select { font-size: 16px; }
 [data-touch='true'] .field, [data-touch='true'] .select { min-height: var(--hit); height: var(--hit); }
+[data-touch='true'] button.row-main { min-height: var(--hit); display: flex; flex-direction: column; justify-content: center; }
 [data-touch='true'] .icon-btn, [data-touch='true'] .rail-btn, [data-touch='true'] .rail-brand, [data-touch='true'] .avatar, [data-touch='true'] .send, [data-touch='true'] .row .icon-btn { width: var(--hit); height: var(--hit); }
 [data-touch='true'] .rail { width: calc(var(--hit) + 12px); }
 [data-touch='true'] { --rail-w: 60px; }
@@ -190,14 +191,18 @@ button, .row, .starter, .chip { touch-action: manipulation; }
 [data-layout='phone'] .msg { margin: 14px 0; }
 [data-layout='phone'] .bubble { max-width: 88%; }
 [data-layout='phone'] .chat-foot { gap: 6px; padding: 0 8px 8px; }
-[data-layout='phone'] .composer { padding: 8px 6px 4px 14px; }
-[data-layout='phone'] .composer textarea { font-size: 16px; max-height: 96px; }
-/* The long placeholder stays on one line, so an empty composer is one input row plus one button row. */
-[data-layout='phone'] .composer textarea:placeholder-shown { height: 24px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* One row on every phone: input, then mic and send, like the Gemini app. The routing chip lives in Settings here. */
+[data-layout='phone'] .composer { flex-direction: row; align-items: center; gap: 2px; padding: 4px 4px 4px 14px; }
+[data-layout='phone'] .composer textarea { flex: 1; min-width: 0; max-height: 96px; }
+[data-layout='phone'] .composer-row { display: contents; }
+[data-layout='phone'] .composer-row .spacer, [data-layout='phone'] .policy-chip, [data-layout='phone'] .composer-row > .icon-btn:not(.mic) { display: none; }
+[data-layout='phone'] .target-chip { max-width: 90px; }
+[data-layout='phone'] .composer textarea { font-size: 16px; max-height: 96px; min-height: 44px; padding-top: 10px; padding-bottom: 10px; box-sizing: border-box; }
+/* An empty input stays one 44 px row, so the whole line is a touch target. */
+[data-layout='phone'] .composer textarea:placeholder-shown { height: 44px !important; white-space: nowrap; overflow: hidden; }
 [data-layout='phone'] .set-control:has(.segmented) { width: 100%; margin-left: 0; }
 [data-layout='phone'] .set-row .segmented { display: flex; width: 100%; }
 [data-layout='phone'] .set-row .segmented button { flex: 1; }
-[data-layout='phone'] .composer-row { gap: 2px; }
 [data-layout='phone'] .composer-note { font-size: 11px; }
 [data-layout='phone'] .resume-banner { padding: 4px 4px 4px 14px; }
 [data-layout='phone'] .chips { margin: 0 -8px; padding: 0 8px; }
@@ -213,6 +218,8 @@ button, .row, .starter, .chip { touch-action: manipulation; }
   [data-layout='phone'][data-orient='portrait'] .welcome .sub, [data-layout='phone'][data-orient='portrait'] .welcome .eyebrow { display: none; }
   [data-layout='phone'][data-orient='portrait'] .welcome h1 { font-size: 22px; margin-bottom: 10px; }
   [data-nav='bottom'] .composer-note { display: none; }
+  /* With the keyboard up on a short phone the transport row gives way, so the answer, banner and composer fit above the keys. */
+  [data-layout='phone'][data-orient='portrait'][data-kb='true'] .transport { display: none; }
   [data-nav='bottom'] .chat-foot:has(.resume-banner:not([hidden])) .chips { display: none; }
 }
 
@@ -234,7 +241,8 @@ button, .row, .starter, .chip { touch-action: manipulation; }
 [data-layout='phone'] .shot-btn { flex: none; background: rgba(19, 19, 20, 0.62); backdrop-filter: blur(10px); border-color: transparent; padding: 0 10px 0 14px; }
 [data-layout='phone'] .controls-pill { top: 52px; left: 8px; max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
 [data-layout='phone'] .subtitle { bottom: 56px; max-width: 94%; font-size: 14px; padding: 6px 14px; }
-[data-layout='phone'] .slide-btn { bottom: 56px; right: 8px; }
+/* Top right, under the stage buttons: the bottom edge belongs to the subtitle and the camera tabs. */
+[data-layout='phone'] .slide-btn { top: 60px; bottom: auto; right: 8px; }
 [data-layout='phone'] .stage-problem { top: 52px; max-width: calc(100% - 16px); }
 [data-layout='phone'] .stage-canvas canvas { touch-action: none; }
 [data-layout='phone'] .main[data-collapsed='true'] .stage-card .stage-body, [data-layout='phone'] .main[data-collapsed='true'] .stage-card .cam-strip,
@@ -275,11 +283,6 @@ button, .row, .starter, .chip { touch-action: manipulation; }
 [data-layout='phone'][data-orient='landscape'] .composer-note { display: none; }
 [data-layout='phone'][data-orient='landscape'] .chat-foot { gap: 4px; padding: 0 8px 8px; }
 /* One row: input, then mic and send. The routing chip lives in Settings here. */
-[data-layout='phone'][data-orient='landscape'] .composer { flex-direction: row; align-items: center; gap: 2px; padding: 4px 4px 4px 14px; }
-[data-layout='phone'][data-orient='landscape'] .composer textarea { flex: 1; min-width: 0; padding: 10px 0; max-height: 72px; }
-[data-layout='phone'][data-orient='landscape'] .composer-row { display: contents; }
-[data-layout='phone'][data-orient='landscape'] .composer-row .spacer, [data-layout='phone'][data-orient='landscape'] .policy-chip, [data-layout='phone'][data-orient='landscape'] .composer-row > .icon-btn:not(.mic) { display: none; }
-[data-layout='phone'][data-orient='landscape'] .target-chip { max-width: 90px; }
 [data-layout='phone'][data-orient='landscape'] .transport .transport-label { padding-right: 2px; }
 
 /* ---- reduced motion (RS-14): the tokens file already stills transitions, this stills the loops and the sheet slide */

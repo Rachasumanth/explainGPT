@@ -27,6 +27,8 @@ export interface ChatUi {
 }
 
 const PLACEHOLDER = `Chat, ask ${TEACHER_NAME} to dance or pose, or ask a question`;
+// The full line does not fit a phone's one-row composer, so a phone shows the short one.
+const PHONE_PLACEHOLDER = `Message ${TEACHER_NAME}`;
 const MAX_INPUT = 4000;
 
 const timeOf = (at: number) => new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -125,6 +127,12 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
   const transport = h('div', { class: 'transport', role: 'toolbar', 'aria-label': 'Lesson controls', hidden: true }, pauseBtn, nextBtn, stopBtn, muteBtn, ccBtn, beatLabel);
 
   const input = h('textarea', { rows: 1, placeholder: PLACEHOLDER, 'aria-label': 'Message', maxlength: MAX_INPUT, autocomplete: 'off', spellcheck: 'true' });
+  const fitPlaceholder = () => {
+    input.placeholder = document.documentElement.dataset.layout === 'phone' ? PHONE_PLACEHOLDER : PLACEHOLDER;
+  };
+  fitPlaceholder();
+  const layoutWatch = new MutationObserver(fitPlaceholder);
+  layoutWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-layout'] });
   const attach = iconButton('Attach a diagram (not available yet)', icon('plus', 20));
   attach.disabled = true;
   const targetChip = h('button', { type: 'button', class: 'target-chip', title: 'Stop asking about this part', hidden: true });
@@ -313,6 +321,7 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
       sync();
     },
     dispose() {
+      layoutWatch.disconnect();
       offPrefs();
       offSession();
       listener.stop();
