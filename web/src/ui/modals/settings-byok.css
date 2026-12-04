@@ -10,8 +10,8 @@
 .byok-form[hidden], .byok-saved[hidden], .byok-field[hidden] { display: none; }
 .byok-field { display: flex; flex-direction: column; gap: 6px; }
 .byok-label { color: var(--text-2); font-size: 12.5px; font-weight: 500; }
-.byok-input { width: 100%; min-height: 40px; font-size: 14px; background: var(--bg); }
-select.byok-input { padding: 0 12px; color: var(--text); }
+.byok .byok-input { width: 100%; min-height: 40px; font-size: 14px; background: var(--bg); }
+.byok select.byok-input { padding: 0 12px; color: var(--text); }
 .byok-link { align-self: flex-start; color: var(--accent); font-size: 12.5px; text-decoration: none; }
 .byok-link:hover { text-decoration: underline; }
 .byok-link[hidden] { display: none; }
@@ -19,7 +19,7 @@ select.byok-input { padding: 0 12px; color: var(--text); }
 .byok-check { display: flex; align-items: center; gap: 10px; font-size: 13.5px; }
 .byok-check input { width: 18px; height: 18px; accent-color: var(--primary); }
 .byok-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 4px; }
-.byok-btn { height: 36px; padding: 0 18px; }
+.byok .byok-btn { height: 36px; padding: 0 18px; }
 .byok-msg { min-height: 20px; margin: 10px 2px 0; font-size: 13px; line-height: 1.4; color: var(--text-2); }
 .byok-msg.ok { color: var(--success); }
 .byok-msg.bad { color: var(--error); }
@@ -27,10 +27,10 @@ select.byok-input { padding: 0 12px; color: var(--text); }
 
 /* RS-5: touch targets of 44 px and inputs of 16 px so iOS does not zoom */
 @media (pointer: coarse) {
-  .byok-input, .byok-btn { min-height: 44px; font-size: 16px; }
-  .byok-btn { padding: 0 20px; }
+  .byok .byok-input, .byok .byok-btn { min-height: 44px; font-size: 16px; }
+  .byok .byok-btn { padding: 0 20px; }
   .byok-check input { width: 22px; height: 22px; }
-  .byok-check { min-height: 44px; }
+  .byok-check { min-height: 44px; font-size: 16px; }
   .byok .switch { min-width: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .byok * { transition: none; } }
