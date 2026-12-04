@@ -416,3 +416,32 @@ describe('stage card (UI-14 to UI-17)', () => {
     stage.dispose();
   });
 });
+
+describe('chats drawer while renaming', () => {
+  it('keeps the title being typed when the list updates in the background', async () => {
+    let list: ThreadMeta[] = [{ id: 'thread-0002', title: 'Gravity', count: 2, updatedAt: 1700000000000 }];
+    const subs = new Set<() => void>();
+    const threads = {
+      list: () => list,
+      rename: vi.fn(async () => undefined),
+      remove: vi.fn(async () => undefined),
+      subscribe: (fn: () => void) => { subs.add(fn); return () => subs.delete(fn); },
+      refresh: vi.fn(async () => 'ok' as const),
+      hasMore: () => false,
+      loadMore: vi.fn(async () => undefined),
+      problem: () => undefined,
+    };
+    const session = { get: () => ({ threadId: 'x' }), newChat: vi.fn(), openThread: vi.fn(), threadRenamed: vi.fn(), threadRemoved: vi.fn() } as never;
+    openChats(layers, opener(), { threads, session });
+    click('button[aria-label="Rename Gravity"]');
+    await flush();
+    const input = root.querySelector<HTMLInputElement>('.row input')!;
+    input.value = 'Gravity notes';
+    list = [...list, { id: 'thread-0003', title: 'Newly synced', count: 1, updatedAt: 1700000001000 }];
+    subs.forEach((f) => f());
+    expect(root.querySelector<HTMLInputElement>('.row input')).toBe(input);
+    expect(input.value).toBe('Gravity notes');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect([...root.querySelectorAll('.row-title')].map((e) => e.textContent)).toEqual(['Gravity', 'Newly synced']);
+  });
+});

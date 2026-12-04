@@ -46,6 +46,11 @@ export function openChats(layers: LayerHost, opener: HTMLElement | null, deps: C
       let closed = false;
       let offline = false;
       let loading = false;
+      // A background update (the server list arriving, a save finishing) must not rebuild the row the student is typing in.
+      // The row is rebuilt when the edit ends, so nothing is lost by skipping.
+      const renderSoon = () => {
+        if (!editing) render();
+      };
 
       let editing: string | undefined;
       let confirming: string | undefined;
@@ -64,7 +69,8 @@ export function openChats(layers: LayerHost, opener: HTMLElement | null, deps: C
             if (save && next.trim() && next.trim() !== t.title) {
               void deps.threads.rename(t.id, next);
               deps.session.threadRenamed(t.id, next.trim());
-            } else render();
+            }
+            render();
           };
           input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') { e.preventDefault(); done(true); }
@@ -128,17 +134,17 @@ export function openChats(layers: LayerHost, opener: HTMLElement | null, deps: C
         render();
         void deps.threads.loadMore().finally(() => {
           loading = false;
-          if (!closed) render();
+          if (!closed) renderSoon();
         });
       });
-      off = deps.threads.subscribe(render);
+      off = deps.threads.subscribe(renderSoon);
       const prevClose = off;
       off = () => { closed = true; prevClose(); clearTimeout(confirmTimer); };
       render();
       void deps.threads.refresh().then((r) => {
         if (closed) return;
         offline = r === 'offline';
-        render();
+        renderSoon();
       });
     },
   });
