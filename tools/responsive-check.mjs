@@ -481,13 +481,22 @@ async function touchCamera(page, size, t) {
   // Auto lets the director move the camera on its own while the fingers work. A held tab keeps the shot still (DS-13).
   const cam = () => page.evaluate(() => ({ p: window.__explain.camera.position.toArray().map((v) => +v.toFixed(3)), fov: window.__explain.camera.fov, scrollY: document.scrollingElement.scrollTop, scrollX: document.scrollingElement.scrollLeft }));
   const dist = (a, b) => Math.hypot(...a.p.map((v, i) => v - b.p[i]));
+  // The camera only moves inside a frame, and frames are slow with software WebGL. Readings wait for frames, not for time.
+  await page.evaluate(() => {
+    window.__frames = 0;
+    window.__explain.onFrame(() => { window.__frames += 1; });
+  });
+  const nextFrames = async (n) => {
+    const start = await page.evaluate(() => window.__frames);
+    await page.waitForFunction((target) => window.__frames >= target, { timeout: 30000, polling: 100 }, start + n).catch(() => undefined);
+  };
   const first = await cam();
   await page.evaluate(() => [...document.querySelectorAll('.cam-tabs button')].find((b) => /^front$/i.test(b.textContent.trim()))?.click());
   // Frames are slow here, so equal readings do not mean the move is over. Wait until the camera has left the old shot, then until it rests.
   let last = first;
   let left = false;
   for (let i = 0; i < 40; i++) {
-    await sleep(750);
+    await nextFrames(3);
     const now = await cam();
     if (dist(now, first) > 0.3) left = true;
     if ((left || i >= 10) && dist(now, last) < 0.002) break;
@@ -502,7 +511,7 @@ async function touchCamera(page, size, t) {
     await sleep(20);
   }
   // Read while the finger is still down, so the view has not started to ease back.
-  await sleep(100);
+  await nextFrames(2);
   const dragged = await cam();
   await touch('touchEnd', []);
   await sleep(300);
@@ -515,23 +524,20 @@ async function touchCamera(page, size, t) {
     await touch('touchMove', spread(20 + i * 8));
     await sleep(20);
   }
-  await sleep(100);
+  await nextFrames(2);
   const pinched = await cam();
   await touch('touchEnd', []);
   await sleep(300);
   check(`${size.name}: two-finger pinch changes the zoom`, pinched.fov !== dragged.fov || JSON.stringify(pinched.p) !== JSON.stringify(dragged.p), `${dragged.fov} -> ${pinched.fov}`);
 
-  for (let i = 0; i < 2; i++) {
-    await touch('touchStart', [{ x: geo.x, y: geo.y }]);
-    await touch('touchEnd', []);
-    await sleep(70);
-  }
+  // The four events go out together, so the gap between the taps is the real one and not the speed of this machine.
+  await Promise.all([0, 1].flatMap(() => [touch('touchStart', [{ x: geo.x, y: geo.y }]), touch('touchEnd', [])]));
   // The view eases home frame by frame, and frames are slow with software WebGL, so wait for it instead of a fixed time.
   let reset = await cam();
   const trail = [reset.p.join(',')];
   const near = (c) => Math.abs(c.fov - before.fov) < 0.5 && c.p.every((v, i) => Math.abs(v - before.p[i]) < 0.35);
-  for (let i = 0; i < 30 && !near(reset); i++) {
-    await sleep(500);
+  for (let i = 0; i < 40 && !near(reset); i++) {
+    await nextFrames(2);
     reset = await cam();
     trail.push(reset.p.join(','));
   }
