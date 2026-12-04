@@ -25,6 +25,9 @@ const { existsSync, statSync } = await import('node:fs');
 const { resolve } = await import('node:path');
 
 const PORT = Number(process.env.PORT ?? 8787);
+// For checks against a stand-in identity service (tools/lib/fake-cognito.mjs): the caller is whoever the token or the
+// signature names, as API Gateway would have verified it. The server only starts in development, on loopback.
+const TRUST_UNSIGNED = process.env.DEV_TRUST_UNSIGNED_JWT === '1';
 const ALLOWED_ORIGINS = new Set(['http://localhost:5173']);
 
 // Catalog v2 entries (parts and actions) for the director. Until the deployed bundle has them, only the dev server looks.
@@ -65,7 +68,7 @@ function corsHeaders(origin: string | undefined): Record<string, string> {
   if (!origin || !ALLOWED_ORIGINS.has(origin)) return {};
   return {
     'access-control-allow-origin': origin,
-    'access-control-allow-methods': 'GET,POST,PUT,OPTIONS',
+    'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS',
     'access-control-allow-headers': 'content-type,authorization',
     'access-control-max-age': '600',
     vary: 'origin',
@@ -83,11 +86,23 @@ async function readBody(req: IncomingMessage): Promise<{ body?: string; tooLarge
   return { body: size ? Buffer.concat(chunks).toString('utf8') : undefined, tooLarge: false };
 }
 
+function subFromToken(header: string | undefined): string | undefined {
+  try {
+    const payload = JSON.parse(Buffer.from((header ?? '').replace(/^Bearer /i, '').split('.')[1] ?? '', 'base64url').toString('utf8')) as { sub?: unknown };
+    return typeof payload.sub === 'string' ? payload.sub : undefined;
+  } catch {
+    // Not a token. The request is treated as the default dev user.
+    return undefined;
+  }
+}
+
 function toEvent(req: IncomingMessage, url: URL, body: string | undefined): ApiEvent {
-  const guest = req.headers['x-dev-guest'] === '1';
+  const auth = typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined;
+  const guest = req.headers['x-dev-guest'] === '1' || (TRUST_UNSIGNED && url.pathname.startsWith('/guest/'));
+  const guestId = (TRUST_UNSIGNED && /Credential=([^/,\s]+)\//.exec(auth ?? '')?.[1]) || 'local:dev-guest';
   const authorizer = guest
-    ? { iam: { cognitoIdentity: { identityId: 'local:dev-guest' } } }
-    : { jwt: { claims: { sub: 'dev-user' }, scopes: [] } };
+    ? { iam: { cognitoIdentity: { identityId: guestId } } }
+    : { jwt: { claims: { sub: (TRUST_UNSIGNED && subFromToken(auth)) || 'dev-user' }, scopes: [] } };
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers[k] = v;
   // API Gateway serves guests under /guest, and the handlers check that the identity matches the path.
