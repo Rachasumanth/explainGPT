@@ -41,6 +41,7 @@ button, .row, .starter, .chip { touch-action: manipulation; }
 [data-touch='true'] .divider { display: none; }
 [data-touch='true'] input:not([type='checkbox']):not([type='radio']):not([type='range']), [data-touch='true'] textarea, [data-touch='true'] select, [data-touch='true'] .field, [data-touch='true'] .select { font-size: 16px; }
 [data-touch='true'] .field, [data-touch='true'] .select { min-height: var(--hit); height: var(--hit); }
+[data-touch='true'] .composer textarea { min-height: var(--hit); padding-top: 10px; padding-bottom: 10px; box-sizing: border-box; }
 [data-touch='true'] button.row-main { min-height: var(--hit); display: flex; flex-direction: column; justify-content: center; }
 [data-touch='true'] .icon-btn, [data-touch='true'] .rail-btn, [data-touch='true'] .rail-brand, [data-touch='true'] .avatar, [data-touch='true'] .send, [data-touch='true'] .row .icon-btn { width: var(--hit); height: var(--hit); }
 [data-touch='true'] .rail { width: calc(var(--hit) + 12px); }
@@ -218,6 +219,8 @@ button, .row, .starter, .chip { touch-action: manipulation; }
   [data-layout='phone'][data-orient='portrait'] .welcome .sub, [data-layout='phone'][data-orient='portrait'] .welcome .eyebrow { display: none; }
   [data-layout='phone'][data-orient='portrait'] .welcome h1 { font-size: 22px; margin-bottom: 10px; }
   [data-nav='bottom'] .composer-note { display: none; }
+  /* A 640 px phone gives the chat the room: the stage drops to its 16:10 minimum. */
+  [data-layout='phone'][data-orient='portrait'] .stage-col { flex-basis: calc((100vw - 16px - var(--safe-l) - var(--safe-r)) * 0.625); }
   /* With the keyboard up on a short phone the transport row gives way, so the answer, banner and composer fit above the keys. */
   [data-layout='phone'][data-orient='portrait'][data-kb='true'] .transport { display: none; }
   [data-nav='bottom'] .chat-foot:has(.resume-banner:not([hidden])) .chips { display: none; }
@@ -242,7 +245,11 @@ button, .row, .starter, .chip { touch-action: manipulation; }
 [data-layout='phone'] .controls-pill { top: 52px; left: 8px; max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
 [data-layout='phone'] .subtitle { bottom: 56px; max-width: 94%; font-size: 14px; padding: 6px 14px; }
 /* Top right, under the stage buttons: the bottom edge belongs to the subtitle and the camera tabs. */
-[data-layout='phone'] .slide-btn { top: 60px; bottom: auto; right: 8px; }
+[data-layout='phone'] .slide-btn {
+  top: 60px; bottom: auto; right: 8px; width: var(--hit); height: var(--hit); padding: 0; font-size: 0;
+  background-repeat: no-repeat; background-position: center; background-size: 20px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e3e3e3' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'/%3E%3C/svg%3E");
+}
 [data-layout='phone'] .stage-problem { top: 52px; max-width: calc(100% - 16px); }
 [data-layout='phone'] .stage-canvas canvas { touch-action: none; }
 [data-layout='phone'] .main[data-collapsed='true'] .stage-card .stage-body, [data-layout='phone'] .main[data-collapsed='true'] .stage-card .cam-strip,
@@ -263,7 +270,8 @@ button, .row, .starter, .chip { touch-action: manipulation; }
   gap: 8px;
   padding: max(8px, var(--safe-t)) max(8px, var(--safe-r)) max(8px, var(--safe-b)) max(8px, var(--safe-l));
 }
-[data-layout='phone'][data-orient='landscape'] .stage-col { order: 0; flex: 1 1 0; }
+/* RS-4: the stage is large on the left, the compact chat on the right. */
+[data-layout='phone'][data-orient='landscape'] .stage-col { order: -1; flex: 1 1 0; }
 [data-layout='phone'][data-orient='landscape'] .chat-col, [data-layout='phone'][data-orient='landscape'] .main[data-side='left'] .chat-col { flex: 0 0 clamp(320px, 42%, 400px); border-radius: var(--r-card); }
 [data-layout='phone'][data-orient='landscape'] .main[data-stage='hidden'] .chat-col { flex: 1 1 0; border-radius: var(--r-card); }
 [data-layout='phone'][data-orient='landscape'] .main[data-collapsed='true'] .stage-col, [data-layout='phone'][data-orient='landscape'][data-kb='true'] .main .stage-col { flex: 1 1 0; }
@@ -289,4 +297,15 @@ button, .row, .starter, .chip { touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) {
   .typing span, .mic.listening::after, .spin { animation: none; }
   [data-layout='phone'] .layer-panel.drawer, [data-layout='phone'] .layer-panel.modal { transition: none; }
+}
+
+/* A landscape phone with the keyboard up has about 220 px: follow-ups and the transport row give way to the banner and the input. */
+[data-layout='phone'][data-orient='landscape'][data-kb='true'] .chips, [data-layout='phone'][data-orient='landscape'][data-kb='true'] .transport { display: none; }
+
+/* Narrow desktop and tablet: the stage header is two clean rows, title and buttons above, camera tabs and the shot menu below. */
+@media (max-width: 1279.98px) {
+  [data-layout='tablet'] .cam-strip, [data-layout='desktop'] .cam-strip { display: flex; order: 2; flex: 1 0 100%; align-items: center; gap: 8px; min-width: 0; }
+  [data-layout='tablet'] .cam-tabs, [data-layout='desktop'] .cam-tabs { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  [data-layout='tablet'] .cam-tabs::-webkit-scrollbar, [data-layout='desktop'] .cam-tabs::-webkit-scrollbar { display: none; }
+  [data-layout='tablet'] .shot-btn, [data-layout='desktop'] .shot-btn { flex: none; }
 }

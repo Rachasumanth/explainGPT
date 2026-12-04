@@ -478,6 +478,9 @@ async function touchCamera(page, size, t) {
     const r = document.querySelector('.stage-canvas canvas').getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
   });
+  // Auto lets the director move the camera on its own while the fingers work. A held tab keeps the shot still (DS-13).
+  await page.evaluate(() => [...document.querySelectorAll('.cam-tabs button')].find((b) => /^front$/i.test(b.textContent.trim()))?.click());
+  await sleep(2500);
   const cam = () => page.evaluate(() => ({ p: window.__explain.camera.position.toArray().map((v) => +v.toFixed(3)), fov: window.__explain.camera.fov, scrollY: document.scrollingElement.scrollTop, scrollX: document.scrollingElement.scrollLeft }));
   const client = await page.createCDPSession();
   const touch = (type, points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, i) => ({ x: p.x, y: p.y, id: i })) });
@@ -520,8 +523,13 @@ async function touchCamera(page, size, t) {
     await touch('touchEnd', []);
     await sleep(70);
   }
-  await sleep(900);
-  const reset = await cam();
+  // The view eases home frame by frame, and frames are slow with software WebGL, so wait for it instead of a fixed time.
+  let reset = await cam();
+  const near = (c) => Math.abs(c.fov - before.fov) < 0.5 && c.p.every((v, i) => Math.abs(v - before.p[i]) < 0.35);
+  for (let i = 0; i < 30 && !near(reset); i++) {
+    await sleep(500);
+    reset = await cam();
+  }
   check(`${size.name}: double tap resets the view`, Math.abs(reset.fov - before.fov) < 0.5 && reset.p.every((v, i) => Math.abs(v - before.p[i]) < 0.35), `${before.p} fov ${before.fov} -> ${reset.p} fov ${reset.fov}`);
   await client.detach();
   await t.shot('12-touch-camera');
