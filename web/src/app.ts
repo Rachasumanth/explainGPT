@@ -24,6 +24,7 @@ import { initialsOf } from './ui/layout';
 import type { Ui } from './ui/mount';
 import { openAccount } from './ui/modals/account';
 import { openLibrary } from './ui/modals/library';
+import { createAudioGate } from './ui/audio-gate';
 import { createByokNotice } from './ui/byok-notice';
 import { openSettings } from './ui/modals/settings';
 import { openSlide } from './ui/modals/slide';
@@ -154,14 +155,30 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
     if (slide) openSlide(shell.layers, opener, slide);
   };
 
+  const listener = createListener();
+  const bootDraft = ui.boot.draft();
+  const bootPending = ui.boot.takePending();
+  ui.boot.remove();
   const chatUi = createChatUi(shell.chatHost, {
     session: chat,
     prefs,
-    listener: createListener(),
+    listener,
+    headSlots: shell.headSlots,
     onNext: () => director.next(),
     onStop: () => director.stop(),
     onClearTarget: () => director.clearTarget(),
   });
+
+  // RS-9: a touch device that blocks the sound is asked for one tap before the first voice line.
+  const audioGate = createAudioGate({
+    parent: shell.root,
+    read: () => ({ touch: ui.viewport.get().touch, muted: prefs.get().muted, lessonActive: director.get().state.phase === 'playing', locked: speech.audioLocked() }),
+    unlock: () => speech.unlock(),
+  });
+
+  if (bootDraft) chatUi.setDraft(bootDraft);
+  // A starter or a message sent while the classroom was loading goes out now (RS-10).
+  if (bootPending) chat.submit(bootPending);
 
   function openSettingsModal(opener: HTMLElement | null, section?: 'byok') {
     openSettings(
@@ -180,6 +197,7 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
           }
         },
         renderQuality: () => scene.stats.tier,
+        voiceInputSupported: listener.supported,
         lastProvider: () => {
           const t = chat.get().telemetry;
           return t.kind === 'ai' ? t.provider : undefined;
@@ -193,7 +211,7 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
   // BY-6: after a failed request with the student's key, offer to fix it or to use the shared service.
   const byokNotice = createByokNotice({
     store: byok,
-    onFix: () => openSettingsModal(document.querySelector<HTMLElement>('.rail-btn[aria-label="Settings"]'), 'byok'),
+    onFix: () => openSettingsModal([...document.querySelectorAll<HTMLElement>('[aria-label="Settings"]')].find((b) => b.getBoundingClientRect().width > 0) ?? null, 'byok'),
     onSwitched: () => chat.retry(),
   });
   shell.chatHost.querySelector('.chat-foot')?.prepend(byokNotice.el);
@@ -318,11 +336,15 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
     const view = chat.get();
     stage.setView({ lessonTitle, subtitle: d.captionSentence, captionsOn: prefs.get().captions, hasSlide: !!view.slide, problem: view.problem });
   }
-  const offDirector = director.subscribe(renderStage);
+  const offDirector = director.subscribe(() => {
+    renderStage();
+    audioGate.refresh();
+  });
   const offChat = chat.subscribe(renderStage);
   const offPrefs = prefs.subscribe(() => {
     applySpeechPrefs();
     renderStage();
+    audioGate.refresh();
   });
 
   const offPick = scene.onPick((e) => {
@@ -344,6 +366,7 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
       offDirector();
       offChat();
       offPrefs();
+      audioGate.dispose();
       director.dispose();
       teacher.dispose();
       chatUi.dispose();

@@ -12,6 +12,8 @@ export interface StageUiDeps {
   onShot(shot: (typeof SHOT_MENU)[number]['shot']): void;
   onReframe(): void;
   onExpand(): void;
+  /** Phone: shrink the stage to a slim bar, or bring it back. */
+  onCollapse?(): void;
   onClose(): void;
   onSlide(): void;
   /** Tries the failed call again. */
@@ -35,6 +37,9 @@ export interface StageUi {
   setView(view: StageView): void;
   setMode(mode: CameraMode): void;
   setExpanded(on: boolean): void;
+  setCollapsed(on: boolean): void;
+  /** Progress of the scene download while the note is showing, 0 to 1. */
+  setProgress(fraction: number, label?: string): void;
   setLoading(): void;
   setReady(): void;
   setError(message: string): void;
@@ -73,12 +78,25 @@ export function createStageUi(host: HTMLElement, deps: StageUiDeps): StageUi {
   const expandBtn = iconButton('Expand stage', icon('expand', 19));
   const reframeBtn = iconButton('Reframe camera', icon('reframe', 19));
   const closeBtn = iconButton('Hide stage', icon('close', 19));
+  closeBtn.classList.add('stage-close');
+  const collapseBtn = iconButton('Collapse stage', icon('caretUp', 19));
+  collapseBtn.classList.add('stage-collapse');
+  collapseBtn.setAttribute('aria-pressed', 'false');
+  collapseBtn.addEventListener('click', () => deps.onCollapse?.());
   expandBtn.setAttribute('aria-pressed', 'false');
   expandBtn.addEventListener('click', deps.onExpand);
   reframeBtn.addEventListener('click', deps.onReframe);
   closeBtn.addEventListener('click', deps.onClose);
 
-  const head = h('header', { class: 'stage-head' }, dot, title, tabs, shotBtn, h('div', { class: 'stage-actions' }, expandBtn, reframeBtn, closeBtn));
+  // The groups are `display: contents` except on a phone, where the title row floats over the top of the picture and the
+  // camera strip over the bottom of it.
+  const head = h(
+    'header',
+    { class: 'stage-head' },
+    h('div', { class: 'stage-id' }, dot, title),
+    h('div', { class: 'cam-strip' }, tabs, shotBtn),
+    h('div', { class: 'stage-actions' }, collapseBtn, expandBtn, reframeBtn, closeBtn),
+  );
 
   const canvasHost = h('div', { class: 'stage-canvas' });
   const pill = h('div', { class: 'controls-pill', role: 'toolbar', 'aria-label': 'Equipment controls', hidden: true });
@@ -97,11 +115,13 @@ export function createStageUi(host: HTMLElement, deps: StageUiDeps): StageUi {
   const card = h('div', { class: 'stage-card' }, head, body);
   host.append(card);
 
+  const loadingText = h('p', {}, 'Loading the classroom');
+  const bar = h('div', { class: 'load-bar', role: 'progressbar', 'aria-label': 'Loading the classroom', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 0 }, h('span', {}));
   function setNote(kind: 'loading' | 'error' | 'none', message = '') {
     note.hidden = kind === 'none';
     note.classList.toggle('error', kind === 'error');
     note.replaceChildren(
-      ...(kind === 'loading' ? [h('div', {}, h('div', { class: 'spin' }), h('p', {}, 'Loading the classroom'))] : kind === 'error' ? [h('div', {}, icon('close', 28), h('p', {}, message))] : []),
+      ...(kind === 'loading' ? [h('div', { class: 'loading' }, h('div', { class: 'spin' }), loadingText, bar)] : kind === 'error' ? [h('div', {}, icon('close', 28), h('p', {}, message))] : []),
     );
   }
   setNote('loading');
@@ -158,6 +178,17 @@ export function createStageUi(host: HTMLElement, deps: StageUiDeps): StageUi {
       expandBtn.setAttribute('aria-pressed', String(on));
       expandBtn.replaceChildren(icon(on ? 'stageShow' : 'expand', 19));
       setLabel(expandBtn, on ? 'Shrink stage' : 'Expand stage');
+    },
+    setCollapsed(on) {
+      collapseBtn.setAttribute('aria-pressed', String(on));
+      collapseBtn.replaceChildren(icon(on ? 'caret' : 'caretUp', 19));
+      setLabel(collapseBtn, on ? 'Open stage' : 'Collapse stage');
+    },
+    setProgress(fraction, label) {
+      const pct = Math.round(Math.min(1, Math.max(0, fraction)) * 100);
+      bar.setAttribute('aria-valuenow', String(pct));
+      (bar.firstElementChild as HTMLElement).style.width = `${pct}%`;
+      loadingText.textContent = `${label ?? 'Loading the classroom'} ${pct}%`;
     },
     setLoading() {
       dot.className = 'live-dot wait';

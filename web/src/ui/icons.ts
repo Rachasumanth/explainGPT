@@ -20,6 +20,8 @@ const ICONS = {
   send: [p('M12 19V5'), p('M5.5 11.5L12 5l6.5 6.5')],
   arrowRight: [p('M5 12h14'), p('M13 6l6 6-6 6')],
   caret: [p('M6 9.5l6 6 6-6')],
+  caretUp: [p('M6 14.5l6-6 6 6')],
+  menu: [p('M4 7h16'), p('M4 12h16'), p('M4 17h16')],
   play: [p('M7.5 4.5v15l12-7.5z')],
   pause: [p('M8.5 5v14'), p('M15.5 5v14')],
   next: [p('M6 5l9 7-9 7z'), p('M18.5 5v14')],

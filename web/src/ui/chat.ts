@@ -12,6 +12,8 @@ export interface ChatUiDeps {
   session: ChatSession;
   prefs: PrefsStore;
   listener: Listener;
+  /** The shell's phone header controls, which sit in the chat header. */
+  headSlots?: { left: HTMLElement; right: HTMLElement };
   onNext(): void;
   onStop(): void;
   onClearTarget(): void;
@@ -19,6 +21,8 @@ export interface ChatUiDeps {
 
 export interface ChatUi {
   focusComposer(): void;
+  /** Puts text in the composer, for what was typed while the scene was still loading. */
+  setDraft(text: string): void;
   dispose(): void;
 }
 
@@ -68,17 +72,8 @@ function messageRow(m: ChatMessage, onRetry: () => void): Row {
   };
 }
 
-export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
-  const { session, prefs, listener } = deps;
-
-  // header
-  const telemetry = h('div', { class: 'telemetry', role: 'status', 'aria-live': 'off' });
-  // Shown while this chat has a change the server does not have yet (AC-14).
-  const saveMark = h('span', { class: 'save-mark', role: 'status' }, 'not saved yet');
-  saveMark.hidden = true;
-  const head = h('header', { class: 'chat-head' }, h('div', { class: 'chat-head-text' }, h('h2', { class: 'chat-title' }, 'explainGPT'), telemetry), saveMark);
-
-  // body
+/** The welcome block with its starter cards. The loading shell draws the same one, so nothing jumps when the chat takes over. */
+export function buildWelcome(onStarter: (label: string) => void): HTMLElement {
   const welcome = h(
     'section',
     { class: 'welcome' },
@@ -90,10 +85,27 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
   for (const s of STARTERS) {
     const b = h('button', { type: 'button', class: 'starter' }, h('span', {}, s.label));
     b.append(icon('arrowRight', 18));
-    b.addEventListener('click', () => session.submit(s.label));
+    b.addEventListener('click', () => onStarter(s.label));
     starters.append(b);
   }
   welcome.append(starters);
+  return welcome;
+}
+
+export const COMPOSER_PLACEHOLDER = PLACEHOLDER;
+
+export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
+  const { session, prefs, listener } = deps;
+
+  // header
+  const telemetry = h('div', { class: 'telemetry', role: 'status', 'aria-live': 'off' });
+  // Shown while this chat has a change the server does not have yet (AC-14).
+  const saveMark = h('span', { class: 'save-mark', role: 'status' }, 'not saved yet');
+  saveMark.hidden = true;
+  const head = h('header', { class: 'chat-head' }, ...(deps.headSlots ? [deps.headSlots.left] : []), h('div', { class: 'chat-head-text' }, h('h2', { class: 'chat-title' }, 'explainGPT'), telemetry), saveMark, ...(deps.headSlots ? [deps.headSlots.right] : []));
+
+  // body
+  const welcome = buildWelcome((label) => session.submit(label));
   const list = h('div', { class: 'messages', role: 'log', 'aria-live': 'polite', 'aria-label': 'Conversation' });
   const scroll = h('div', { class: 'chat-scroll' }, welcome, list);
 
@@ -119,6 +131,8 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
   const policyBtn = h('button', { type: 'button', class: 'pill-btn policy-chip', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'AI routing' });
   const mic = iconButton(listener.supported ? 'Speak your message' : 'Voice input is not supported in this browser', icon('mic', 20));
   mic.classList.add('mic');
+  // RS-9: no speech recognition, no button. Settings says why.
+  mic.hidden = !listener.supported;
   mic.disabled = !listener.supported;
   const send = h('button', { type: 'submit', class: 'send', 'aria-label': 'Send', title: 'Send' });
   send.append(icon('send', 20));
@@ -294,6 +308,10 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
 
   return {
     focusComposer: () => input.focus(),
+    setDraft(text) {
+      input.value = text;
+      sync();
+    },
     dispose() {
       offPrefs();
       offSession();

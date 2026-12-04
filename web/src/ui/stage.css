@@ -9,6 +9,7 @@
   overflow: hidden;
   border: 1px solid var(--hairline);
 }
+.stage-id, .cam-strip { display: contents; }
 .stage-head {
   flex: none;
   display: flex;

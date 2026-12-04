@@ -27,7 +27,7 @@ export function openMenu(anchor: HTMLElement, items: readonly MenuItem[], opts: 
   };
 
   for (const item of items) {
-    const b = h('button', { type: 'button', class: 'menu-item', role: 'menuitemradio', 'aria-checked': String(!!item.checked) });
+    const b = h('button', { type: 'button', class: 'menu-item', role: 'menuitemradio', 'aria-checked': String(!!item.checked), 'data-label': item.label });
     b.append(h('span', { class: 'menu-label' }, item.label));
     if (item.hint) b.append(h('span', { class: 'menu-hint' }, item.hint));
     if (item.checked) b.classList.add('checked');

@@ -14,6 +14,8 @@ export interface SettingsDeps {
   lastProvider(): string | undefined;
   /** Render quality tier of the scene, for example `high` or `low shadows, scaled 0.7x`. */
   renderQuality?(): string;
+  /** Whether the browser can listen. When it cannot, the mic button is gone and the status block says why. */
+  voiceInputSupported?: boolean;
   /** The "Use my own API key" section (BY-1). Left out, the section is not shown. */
   byok?: ByokSettingsDeps;
 }
@@ -116,6 +118,7 @@ export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps
       const engine = h('dd', {});
       const credit = h('dd', {});
       const quality = h('dd', {});
+      const voiceInput = h('dd', {}, deps.voiceInputSupported === false ? 'off: this browser has no speech recognition' : 'on');
       body.append(
         h(
           'dl',
@@ -126,6 +129,7 @@ export function openSettings(layers: LayerHost, opener: HTMLElement | null, deps
           h('dt', {}, 'Voice engine'), engine,
           h('dt', {}, 'Voice credit'), credit,
           h('dt', {}, 'Render quality'), quality,
+          ...(deps.voiceInputSupported === undefined ? [] : [h('dt', {}, 'Voice input'), voiceInput]),
         ),
       );
 

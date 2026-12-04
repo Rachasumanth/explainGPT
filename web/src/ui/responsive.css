@@ -1,0 +1,281 @@
+/*
+ * Phones and tablets (RS-1 to RS-14). Everything here hangs on the attributes `viewport.ts` writes to <html>:
+ *   data-layout  phone | tablet | desktop     data-nav   bottom | menu | rail
+ *   data-orient  portrait | landscape         data-touch true | false
+ *   data-kb      true while the on-screen keyboard is up
+ * The desktop layout is not touched by anything below unless a rule says `[data-touch='true']`.
+ */
+
+:root { --hit: 44px; --safe-t: env(safe-area-inset-top, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --safe-l: env(safe-area-inset-left, 0px); }
+
+html { overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { -webkit-tap-highlight-color: transparent; }
+button, .row, .starter, .chip { touch-action: manipulation; }
+
+/* ---- the shell follows the visual viewport, so the keyboard cannot push the composer off screen (RS-1, RS-11) */
+[data-layout='phone'] .shell, [data-layout='tablet'] .shell { inset: var(--vvt, 0px) 0 auto 0; height: var(--vvh, 100dvh); }
+[data-layout='phone'] .layers, [data-layout='tablet'] .layers { inset: var(--vvt, 0px) 0 auto 0; height: var(--vvh, 100dvh); }
+
+/* ---- header controls that only exist on a phone */
+.head-left, .head-right { display: flex; align-items: center; gap: 4px; flex: none; }
+.head-right { margin-left: auto; }
+.head-brand, .menu-btn, .head-avatar { display: none; }
+.head-brand, .menu-btn {
+  width: var(--hit); height: var(--hit); padding: 0; place-items: center; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text);
+}
+.head-brand:active, .menu-btn:active { background: var(--hover); }
+.bottom-bar { display: none; }
+.audio-gate { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(0, 0, 0, 0.62); backdrop-filter: blur(6px); }
+.audio-gate[hidden] { display: none; }
+.audio-gate-card { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 30px; border-radius: var(--r-card); background: var(--raised); border: 1px solid var(--hairline); text-align: center; animation: pop var(--t) var(--ease); }
+.audio-gate-card p { font-size: 16px; font-weight: 500; }
+.audio-gate .pill-btn { height: 48px; padding: 0 28px; font-size: 16px; }
+
+.boot-note { color: var(--text-2); font-size: 12.5px; text-align: center; }
+.boot-note:empty { display: none; }
+.load-bar { width: min(220px, 60vw); height: 4px; margin: 14px auto 0; border-radius: 999px; background: var(--hover); overflow: hidden; }
+.load-bar > span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--grad); transition: width 240ms var(--ease); }
+.stage-note .loading { display: flex; flex-direction: column; align-items: center; }
+
+/* ---- touch sizes (RS-5): 44 px targets, 16 px inputs. Drawn size stays small where it looks better, the box is 44. */
+[data-touch='true'] .divider { display: none; }
+[data-touch='true'] input:not([type='checkbox']):not([type='radio']):not([type='range']), [data-touch='true'] textarea, [data-touch='true'] select, [data-touch='true'] .field, [data-touch='true'] .select { font-size: 16px; }
+[data-touch='true'] .field, [data-touch='true'] .select { min-height: var(--hit); height: var(--hit); }
+[data-touch='true'] .icon-btn, [data-touch='true'] .rail-btn, [data-touch='true'] .rail-brand, [data-touch='true'] .avatar, [data-touch='true'] .send, [data-touch='true'] .row .icon-btn { width: var(--hit); height: var(--hit); }
+[data-touch='true'] .rail { width: calc(var(--hit) + 12px); }
+[data-touch='true'] { --rail-w: 60px; }
+[data-touch='true'] .pill-btn, [data-touch='true'] .chip, [data-touch='true'] .target-chip, [data-touch='true'] .shot-btn, [data-touch='true'] .policy-chip, [data-touch='true'] .controls-pill button, [data-touch='true'] .segmented button, [data-touch='true'] .menu-item, [data-touch='true'] .link-btn, [data-touch='true'] .byok-link { min-height: var(--hit); height: var(--hit); }
+[data-touch='true'] .link-btn, [data-touch='true'] .byok-link { display: inline-flex; align-items: center; padding-top: 0; padding-bottom: 0; }
+[data-touch='true'] .menu-item { font-size: 16px; }
+[data-touch='true'] .menu { min-width: 200px; }
+[data-touch='true'] .segmented { padding: 0; }
+[data-touch='true'] .segmented button { padding: 0 14px; font-size: 14px; }
+[data-touch='true'] .row-actions { opacity: 1; }
+[data-touch='true'] .row { min-height: 60px; }
+[data-touch='true'] .transport .icon-btn { width: var(--hit); height: var(--hit); }
+[data-touch='true'] .chip { padding: 0 16px; font-size: 14px; }
+[data-touch='true'] .starter { min-height: var(--hit); }
+[data-touch='true'] .byok-check { min-height: var(--hit); }
+[data-touch='true'] .byok-check input { width: 22px; height: 22px; }
+[data-touch='true'] .byok .byok-input, [data-touch='true'] .byok .byok-btn { min-height: var(--hit); height: auto; font-size: 16px; }
+[data-touch='true'] .layer-head .icon-btn { margin: 0; }
+
+/* A switch is a 44 px box with the 40x24 track drawn inside it. */
+[data-touch='true'] .switch { width: 56px; height: var(--hit); background: transparent; border-radius: 0; position: relative; }
+[data-touch='true'] .switch::before { content: ''; position: absolute; left: 8px; top: 10px; width: 40px; height: 24px; border-radius: 999px; background: var(--hover); transition: background var(--t) var(--ease); }
+[data-touch='true'] .switch::after { top: 13px; left: 11px; }
+[data-touch='true'] .switch[aria-checked='true']::before { background: var(--primary); }
+[data-touch='true'] .switch[aria-checked='true']::after { transform: translateX(16px); }
+/* A range is a 44 px strip with a 4 px track and a 20 px thumb. */
+[data-touch='true'] .range { height: var(--hit); background: transparent; width: min(170px, 38vw); }
+[data-touch='true'] .range::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: var(--hover); }
+[data-touch='true'] .range::-moz-range-track { height: 4px; border-radius: 999px; background: var(--hover); }
+[data-touch='true'] .range::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -9px; }
+[data-touch='true'] .range::-moz-range-thumb { width: 22px; height: 22px; }
+[data-touch='true'] .set-row { flex-wrap: wrap; row-gap: 2px; }
+[data-touch='true'] .set-row .set-control { margin-left: auto; }
+
+/* ---- camera tabs: visible capsule of 30 px inside a 44 px box */
+[data-touch='true'] .cam-tabs { padding: 0; gap: 0; height: var(--hit); overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+[data-touch='true'] .cam-tabs::-webkit-scrollbar { display: none; }
+[data-touch='true'] .cam-tab { position: relative; flex: none; height: var(--hit); padding: 0 13px; font-size: 13.5px; background: transparent; isolation: isolate; }
+[data-touch='true'] .cam-tab::before { content: ''; position: absolute; inset: 7px 1px; border-radius: 999px; background: transparent; z-index: -1; transition: background var(--t) var(--ease); }
+[data-touch='true'] .cam-tab[aria-selected='true'] { background: transparent; }
+[data-touch='true'] .cam-tab[aria-selected='true']::before { background: var(--hover); }
+[data-touch='true'] .shot-btn { font-size: 13.5px; }
+
+/* ---- layers as full-height sheets on a phone (RS-6) */
+[data-layout='phone'] .layer-backdrop { inset: 0; }
+[data-layout='phone'] .layer-panel.drawer, [data-layout='phone'] .layer-panel.modal, [data-layout='phone'] .layer-panel.modal.wide {
+  position: absolute;
+  inset: max(var(--safe-t), 10px) 0 0 0;
+  width: auto;
+  max-height: none;
+  height: auto;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  border-radius: var(--r-card) var(--r-card) 0 0;
+  transform: translateY(100%);
+  opacity: 1;
+  transition: transform 240ms var(--ease);
+}
+[data-layout='phone'] .layer.open .layer-panel { transform: translateY(var(--sheet-drag, 0px)); }
+[data-layout='phone'] .layer-panel.dragging { transition: none; }
+[data-layout='phone'] .layer-head { position: relative; padding: 18px 8px 4px 20px; touch-action: none; cursor: grab; }
+[data-layout='phone'] .layer-head::before { content: ''; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 999px; background: rgba(255, 255, 255, 0.22); }
+[data-layout='phone'] .layer-body { padding: 8px 16px calc(24px + var(--safe-b)); overscroll-behavior: contain; padding-left: max(16px, var(--safe-l)); padding-right: max(16px, var(--safe-r)); }
+[data-layout='phone'] .drawer .layer-body { padding: 8px 12px calc(20px + var(--safe-b)); }
+[data-layout='phone'] .lesson-grid { grid-template-columns: 1fr; }
+[data-layout='phone'][data-orient='landscape'] .lesson-grid { grid-template-columns: repeat(2, 1fr); }
+[data-layout='phone'] .menu { max-width: calc(100vw - 16px); }
+[data-layout='tablet'] .layer-body { overscroll-behavior: contain; }
+
+/* ---- tablet: rail stays, the stage goes above the chat in portrait (RS-3) */
+[data-layout='tablet'][data-orient='portrait'] .main { flex-direction: column; gap: 10px; padding: 10px 10px 10px 0; }
+[data-layout='tablet'][data-orient='portrait'] .stage-col { flex: 0 0 clamp(340px, 46dvh, 640px); order: -1; }
+[data-layout='tablet'][data-orient='portrait'] .chat-col { flex: 1 1 0; margin-left: 10px; min-height: 0; }
+[data-layout='tablet'][data-orient='portrait'] .main[data-expanded='true'] .stage-col { flex: 1; }
+[data-layout='tablet'][data-orient='portrait'] .main[data-stage='hidden'] .chat-col { max-width: none; margin-left: 10px; }
+[data-layout='tablet'][data-orient='landscape'] .main, [data-layout='tablet'][data-orient='landscape'] .main[data-side='left'] { flex-direction: row; padding: 10px 10px 10px 0; gap: 0; }
+[data-layout='tablet'][data-orient='landscape'] .main[data-side='left'] { flex-direction: row-reverse; padding: 10px 0 10px 10px; }
+[data-layout='tablet'][data-orient='landscape'] .chat-col { flex: 0 0 clamp(320px, 42%, 440px); margin-left: 10px; }
+[data-layout='tablet'][data-orient='landscape'] .main[data-side='left'] .chat-col { margin-left: 0; margin-right: 10px; }
+[data-layout='tablet'][data-orient='landscape'] .stage-col { order: 0; flex: 1; }
+[data-layout='tablet'][data-orient='landscape'] .divider { display: block; width: 10px; }
+[data-layout='tablet'] .chat-col { container-type: inline-size; }
+[data-layout='tablet'] .chat-scroll { padding-left: 28px; padding-right: 28px; }
+@container (min-width: 560px) { .starters { grid-template-columns: 1fr 1fr; } }
+
+/* ---- phone, portrait: stage on top, chat below, bar at the bottom (RS-1, RS-2) */
+[data-layout='phone'] .shell { flex-direction: column; padding-left: var(--safe-l); padding-right: var(--safe-r); padding-top: var(--safe-t); }
+[data-layout='phone'] .rail { display: none; }
+[data-nav='bottom'] .bottom-bar {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 4px 8px calc(4px + var(--safe-b));
+  background: var(--surface);
+  border-top: 1px solid var(--hairline);
+  z-index: 5;
+}
+.bar-btn {
+  flex: 1;
+  min-width: var(--hit);
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  transition: background var(--t) var(--ease), color var(--t) var(--ease);
+}
+.bar-btn.active { background: rgba(168, 199, 250, 0.16); color: var(--accent); }
+.bar-btn:active { background: var(--hover); }
+[data-kb='true'] .bottom-bar { display: none; }
+
+[data-layout='phone'] .main, [data-layout='phone'] .main[data-side='left'] { flex: 1 1 0; min-height: 0; flex-direction: column; gap: 8px; padding: 8px 8px 0; }
+[data-layout='phone'] .chat-col, [data-layout='phone'] .main[data-side='left'] .chat-col { flex: 1 1 0; min-height: 0; margin: 0; border-radius: var(--r-card) var(--r-card) 0 0; }
+[data-layout='phone'] .stage-col { flex: 0 0 calc(var(--vvh, 100dvh) * 0.38); order: -1; min-height: 0; }
+[data-layout='phone'] .divider { display: none; }
+[data-layout='phone'] .main[data-stage='hidden'] .chat-col { max-width: none; border-radius: var(--r-card) var(--r-card) 0 0; }
+[data-layout='phone'] .main[data-expanded='true'] .stage-col { flex: 1 1 0; }
+[data-layout='phone'] .main[data-expanded='true'] .chat-col { display: none; }
+[data-layout='phone'] .main[data-expanded='true'] { padding-bottom: 8px; }
+/* Collapsed by hand, or squeezed by the keyboard: the stage keeps its title row and gives the rest to the chat. */
+[data-layout='phone'] .main[data-collapsed='true'] .stage-col, [data-layout='phone'][data-kb='true'] .main .stage-col { flex: 0 0 52px; }
+
+[data-layout='phone'] .chat-head { gap: 6px; padding: 6px 8px 4px 8px; min-height: 52px; }
+[data-layout='phone'] .chat-title { font-size: 16px; }
+[data-layout='phone'] .head-brand, [data-nav='menu'] .menu-btn, [data-layout='phone'] .head-avatar { display: grid; }
+[data-layout='phone'] .head-avatar { margin-right: 2px; }
+[data-nav='menu'] .head-avatar { display: none; }
+[data-nav='menu'] .head-brand { display: grid; }
+[data-layout='phone'] .chat-scroll { padding: 4px 16px 10px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+[data-layout='phone'] .welcome { padding-top: 6px; }
+[data-layout='phone'] .welcome h1 { font-size: 26px; }
+[data-layout='phone'] .welcome .sub { font-size: 14px; margin-bottom: 14px; }
+[data-layout='phone'] .eyebrow { margin-bottom: 8px; }
+[data-layout='phone'] .starters { gap: 6px; }
+[data-layout='phone'] .starter { padding: 10px 16px; font-size: 14px; border-radius: 16px; }
+[data-layout='phone'] .msg { margin: 14px 0; }
+[data-layout='phone'] .bubble { max-width: 88%; }
+[data-layout='phone'] .chat-foot { gap: 6px; padding: 0 8px 8px; }
+[data-layout='phone'] .composer { padding: 8px 6px 4px 14px; }
+[data-layout='phone'] .composer textarea { font-size: 16px; max-height: 96px; }
+[data-layout='phone'] .composer-row { gap: 2px; }
+[data-layout='phone'] .composer-note { font-size: 11px; }
+[data-layout='phone'] .resume-banner { padding: 4px 4px 4px 14px; }
+[data-layout='phone'] .chips { margin: 0 -8px; padding: 0 8px; }
+[data-layout='phone'] .chip { max-width: 78vw; }
+[data-layout='phone'] .transport { gap: 0; margin: 0 -4px; }
+[data-layout='phone'] .byok-notice { margin-bottom: 6px; }
+[data-nav='bottom'][data-kb='true'] .chat-foot { padding-bottom: calc(8px + var(--safe-b)); }
+[data-nav='bottom'][data-kb='true'] .composer-note { display: none; }
+[data-nav='bottom'][data-kb='true'] .main { padding-bottom: 0; }
+
+/* A short phone cannot hold the note and every row of the foot, so the note goes and a banner replaces the chips. */
+@media (max-height: 699.98px) {
+  [data-nav='bottom'] .composer-note { display: none; }
+  [data-nav='bottom'] .chat-foot:has(.resume-banner:not([hidden])) .chips { display: none; }
+}
+
+/* ---- the stage card on a phone: the title row floats over the top of the picture, the camera strip over the bottom (RS-2) */
+[data-layout='phone'] .stage-card { position: relative; border-radius: var(--r-card); border: 0; background: #0b0c0d; }
+[data-layout='phone'] .stage-body { position: absolute; inset: 0; margin: 0; border-radius: 0; }
+[data-layout='phone'] .stage-card::before, [data-layout='phone'] .stage-card::after { content: ''; position: absolute; left: 0; right: 0; z-index: 3; pointer-events: none; }
+[data-layout='phone'] .stage-card::before { top: 0; height: 64px; background: linear-gradient(rgba(0, 0, 0, 0.6), transparent); }
+[data-layout='phone'] .stage-card::after { bottom: 0; height: 64px; background: linear-gradient(transparent, rgba(0, 0, 0, 0.55)); }
+[data-layout='phone'] .stage-head { display: contents; }
+[data-layout='phone'] .stage-id { position: absolute; z-index: 4; top: 4px; left: 12px; right: 4px; height: var(--hit); display: flex; align-items: center; gap: 8px; pointer-events: none; }
+[data-layout='phone'] .stage-id .stage-title { pointer-events: auto; background: rgba(19, 19, 20, 0.62); backdrop-filter: blur(10px); height: 32px; min-width: 0; }
+[data-layout='phone'] .stage-actions { position: absolute; z-index: 5; top: 4px; right: 4px; margin: 0; gap: 0; }
+[data-layout='phone'] .stage-actions .icon-btn { color: #fff; }
+[data-layout='phone'] .stage-close { display: none; }
+[data-layout='phone'] .stage-id { right: calc(3 * var(--hit) + 8px); }
+[data-layout='phone'] .cam-strip { position: absolute; z-index: 4; left: 6px; right: 6px; bottom: 4px; display: flex; align-items: center; gap: 6px; }
+[data-layout='phone'] .cam-tabs { flex: 0 1 auto; min-width: 0; background: rgba(19, 19, 20, 0.62); backdrop-filter: blur(10px); }
+[data-layout='phone'] .shot-btn { flex: none; background: rgba(19, 19, 20, 0.62); backdrop-filter: blur(10px); border-color: transparent; padding: 0 10px 0 14px; }
+[data-layout='phone'] .controls-pill { top: 52px; left: 8px; max-width: calc(100% - 16px); overflow-x: auto; scrollbar-width: none; }
+[data-layout='phone'] .subtitle { bottom: 56px; max-width: 94%; font-size: 14px; padding: 6px 14px; }
+[data-layout='phone'] .slide-btn { bottom: 56px; right: 8px; }
+[data-layout='phone'] .stage-problem { top: 52px; max-width: calc(100% - 16px); }
+[data-layout='phone'] .stage-canvas canvas { touch-action: none; }
+[data-layout='phone'] .main[data-collapsed='true'] .stage-card .stage-body, [data-layout='phone'] .main[data-collapsed='true'] .stage-card .cam-strip,
+[data-layout='phone'][data-kb='true'] .stage-card .stage-body, [data-layout='phone'][data-kb='true'] .stage-card .cam-strip { display: none; }
+[data-layout='phone'] .main[data-collapsed='true'] .stage-card::before, [data-layout='phone'] .main[data-collapsed='true'] .stage-card::after,
+[data-layout='phone'][data-kb='true'] .stage-card::before, [data-layout='phone'][data-kb='true'] .stage-card::after { display: none; }
+[data-layout='phone'] .main[data-collapsed='true'] .stage-card, [data-layout='phone'][data-kb='true'] .stage-card { background: var(--surface); border: 1px solid var(--hairline); }
+[data-layout='phone'] .main[data-collapsed='true'] .stage-actions .icon-btn:not(.stage-collapse), [data-layout='phone'][data-kb='true'] .stage-actions .icon-btn:not(.stage-collapse) { display: none; }
+
+/* The stage canvas takes the touch gestures itself (RS-7). */
+[data-touch='true'] .stage-canvas canvas { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+
+/* ---- phone, landscape: stage large on the left, compact chat on the right, navigation behind the menu button (RS-4) */
+[data-nav='menu'] .rail { display: none; }
+[data-layout='phone'][data-orient='landscape'] .shell { flex-direction: row; padding-left: 0; padding-right: 0; padding-top: 0; }
+[data-layout='phone'][data-orient='landscape'] .main, [data-layout='phone'][data-orient='landscape'] .main[data-side='left'] {
+  flex-direction: row;
+  gap: 8px;
+  padding: max(8px, var(--safe-t)) max(8px, var(--safe-r)) max(8px, var(--safe-b)) max(8px, var(--safe-l));
+}
+[data-layout='phone'][data-orient='landscape'] .stage-col { order: 0; flex: 1 1 0; }
+[data-layout='phone'][data-orient='landscape'] .chat-col, [data-layout='phone'][data-orient='landscape'] .main[data-side='left'] .chat-col { flex: 0 0 clamp(320px, 42%, 400px); border-radius: var(--r-card); }
+[data-layout='phone'][data-orient='landscape'] .main[data-stage='hidden'] .chat-col { flex: 1 1 0; border-radius: var(--r-card); }
+[data-layout='phone'][data-orient='landscape'] .main[data-collapsed='true'] .stage-col, [data-layout='phone'][data-orient='landscape'][data-kb='true'] .main .stage-col { flex: 1 1 0; }
+[data-layout='phone'][data-orient='landscape'] .main[data-collapsed='true'] .stage-card .stage-body, [data-layout='phone'][data-orient='landscape'][data-kb='true'] .stage-card .stage-body { display: block; }
+[data-layout='phone'][data-orient='landscape'] .main[data-collapsed='true'] .stage-card .cam-strip, [data-layout='phone'][data-orient='landscape'][data-kb='true'] .stage-card .cam-strip { display: flex; }
+[data-layout='phone'][data-orient='landscape'] .main[data-collapsed='true'] .stage-card::before, [data-layout='phone'][data-orient='landscape'][data-kb='true'] .stage-card::before { display: block; }
+[data-layout='phone'][data-orient='landscape'] .main[data-collapsed='true'] .stage-card::after, [data-layout='phone'][data-orient='landscape'][data-kb='true'] .stage-card::after { display: block; }
+[data-layout='phone'][data-orient='landscape'] .main[data-collapsed='true'] .stage-actions .icon-btn:not(.stage-collapse), [data-layout='phone'][data-orient='landscape'][data-kb='true'] .stage-actions .icon-btn:not(.stage-collapse) { display: inline-grid; }
+[data-layout='phone'][data-orient='landscape'] .stage-collapse { display: none; }
+[data-layout='phone'][data-orient='landscape'] .stage-card { background: #0b0c0d; border: 0; }
+[data-layout='phone'][data-orient='landscape'] .stage-id { right: calc(2 * var(--hit) + 8px); }
+[data-layout='phone'][data-orient='landscape'] .chat-head { min-height: 48px; padding: 4px 8px 2px; }
+[data-layout='phone'][data-orient='landscape'] .chat-title { font-size: 15px; }
+[data-layout='phone'][data-orient='landscape'] .welcome h1 { font-size: 20px; margin-bottom: 6px; }
+[data-layout='phone'][data-orient='landscape'] .welcome .sub { display: none; }
+[data-layout='phone'][data-orient='landscape'] .eyebrow { display: none; }
+[data-layout='phone'][data-orient='landscape'] .composer-note { display: none; }
+[data-layout='phone'][data-orient='landscape'] .chat-foot { gap: 4px; padding: 0 8px 8px; }
+/* One row: input, then mic and send. The routing chip lives in Settings here. */
+[data-layout='phone'][data-orient='landscape'] .composer { flex-direction: row; align-items: center; gap: 2px; padding: 4px 4px 4px 14px; }
+[data-layout='phone'][data-orient='landscape'] .composer textarea { flex: 1; min-width: 0; padding: 10px 0; max-height: 72px; }
+[data-layout='phone'][data-orient='landscape'] .composer-row { display: contents; }
+[data-layout='phone'][data-orient='landscape'] .composer-row .spacer, [data-layout='phone'][data-orient='landscape'] .policy-chip, [data-layout='phone'][data-orient='landscape'] .composer-row > .icon-btn:not(.mic) { display: none; }
+[data-layout='phone'][data-orient='landscape'] .target-chip { max-width: 90px; }
+[data-layout='phone'][data-orient='landscape'] .transport .transport-label { padding-right: 2px; }
+
+/* ---- reduced motion (RS-14): the tokens file already stills transitions, this stills the loops and the sheet slide */
+@media (prefers-reduced-motion: reduce) {
+  .typing span, .mic.listening::after, .spin { animation: none; }
+  [data-layout='phone'] .layer-panel.drawer, [data-layout='phone'] .layer-panel.modal { transition: none; }
+}
