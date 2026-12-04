@@ -164,7 +164,8 @@ button, .row, .starter, .chip { touch-action: manipulation; }
 
 [data-layout='phone'] .main, [data-layout='phone'] .main[data-side='left'] { flex: 1 1 0; min-height: 0; flex-direction: column; gap: 8px; padding: 8px 8px 0; }
 [data-layout='phone'] .chat-col, [data-layout='phone'] .main[data-side='left'] .chat-col { flex: 1 1 0; min-height: 0; margin: 0; border-radius: var(--r-card) var(--r-card) 0 0; }
-[data-layout='phone'] .stage-col { flex: 0 0 calc(var(--vvh, 100dvh) * 0.38); order: -1; min-height: 0; }
+/* About 38% of the height, and never flatter than 16:10 on a narrow phone (RS-1). */
+[data-layout='phone'] .stage-col { flex: 0 0 max(calc(var(--vvh, 100dvh) * 0.38), calc((100vw - 16px - var(--safe-l) - var(--safe-r)) * 0.625)); order: -1; min-height: 0; }
 [data-layout='phone'] .divider { display: none; }
 [data-layout='phone'] .main[data-stage='hidden'] .chat-col { max-width: none; border-radius: var(--r-card) var(--r-card) 0 0; }
 [data-layout='phone'] .main[data-expanded='true'] .stage-col { flex: 1 1 0; }
@@ -191,6 +192,11 @@ button, .row, .starter, .chip { touch-action: manipulation; }
 [data-layout='phone'] .chat-foot { gap: 6px; padding: 0 8px 8px; }
 [data-layout='phone'] .composer { padding: 8px 6px 4px 14px; }
 [data-layout='phone'] .composer textarea { font-size: 16px; max-height: 96px; }
+/* The long placeholder stays on one line, so an empty composer is one input row plus one button row. */
+[data-layout='phone'] .composer textarea:placeholder-shown { height: 24px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-layout='phone'] .set-control:has(.segmented) { width: 100%; margin-left: 0; }
+[data-layout='phone'] .set-row .segmented { display: flex; width: 100%; }
+[data-layout='phone'] .set-row .segmented button { flex: 1; }
 [data-layout='phone'] .composer-row { gap: 2px; }
 [data-layout='phone'] .composer-note { font-size: 11px; }
 [data-layout='phone'] .resume-banner { padding: 4px 4px 4px 14px; }
@@ -204,6 +210,8 @@ button, .row, .starter, .chip { touch-action: manipulation; }
 
 /* A short phone cannot hold the note and every row of the foot, so the note goes and a banner replaces the chips. */
 @media (max-height: 699.98px) {
+  [data-layout='phone'][data-orient='portrait'] .welcome .sub, [data-layout='phone'][data-orient='portrait'] .welcome .eyebrow { display: none; }
+  [data-layout='phone'][data-orient='portrait'] .welcome h1 { font-size: 22px; margin-bottom: 10px; }
   [data-nav='bottom'] .composer-note { display: none; }
   [data-nav='bottom'] .chat-foot:has(.resume-banner:not([hidden])) .chips { display: none; }
 }

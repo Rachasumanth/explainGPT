@@ -302,7 +302,7 @@ async function checkSize(browser, size, consoleErrors, report) {
     return r ? { w: r.width, h: r.height, top: r.top, vh: window.innerHeight, tabsScroll: tabs ? tabs.scrollWidth > tabs.clientWidth : null, tabsOverflow: tabs ? getComputedStyle(tabs).overflowX : null } : null;
   });
   if (phone && !landscapePhone) {
-    check(`${size.name}: stage is about 38% of the height and at least 16:10`, stage && Math.abs(stage.h / stage.vh - 0.38) < 0.06 && stage.w / stage.h >= 1.55, JSON.stringify(stage));
+    check(`${size.name}: stage is about 38% of the height and not flatter than 16:10`, stage && Math.abs(stage.h / stage.vh - 0.38) < 0.06 && stage.w / stage.h <= 1.62, JSON.stringify(stage));
     check(`${size.name}: camera tabs scroll sideways`, stage && stage.tabsOverflow !== 'visible', JSON.stringify(stage));
   } else if (size.kind === 'tablet portrait') {
     check(`${size.name}: stage takes at most 55% of the height`, stage && stage.h / stage.vh <= 0.56 && stage.top < stage.h, JSON.stringify(stage));
