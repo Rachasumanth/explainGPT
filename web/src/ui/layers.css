@@ -123,6 +123,19 @@
 .account-form { display: flex; flex-direction: column; gap: 10px; }
 .account-msg { color: var(--text-2); font-size: 13px; min-height: 18px; }
 .account-msg.error { color: var(--error); }
+.account-msg.ok { color: var(--success); }
+.link-row { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 2px; }
+.link-btn { background: none; border: 0; padding: 6px 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.link-btn:hover { text-decoration: underline; }
+.danger-zone { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--hairline); }
+.danger-zone .link-btn { color: var(--error); }
+.danger-box { margin-top: 22px; padding: 14px; border: 1px solid rgba(242, 139, 130, 0.4); border-radius: 16px; }
+.pill-btn.danger { background: #8c1d18; border-color: transparent; color: #fff; }
+.pill-btn.danger:hover:not(:disabled) { background: #a5231d; }
+.row-mark { color: var(--warning); font-size: 12px; }
+.row-problem { color: var(--error); font-size: 12px; }
+.list-note { color: var(--text-2); font-size: 12.5px; padding: 4px 8px; }
+.list-note.error { color: var(--error); }
 
 button.row-main { background: none; border: 0; padding: 0; text-align: left; color: inherit; min-width: 0; }
 button.row { color: inherit; border: 0; }

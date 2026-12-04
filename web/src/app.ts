@@ -5,7 +5,10 @@ import { runKeyTest } from './ai/byok-test';
 import { createAiClient } from './ai/client';
 import { createAuthedFetch } from './ai/authed-fetch';
 import { readConfig } from './ai/config';
-import { createThreadStore } from './ai/sessions';
+import { AuthError } from './ai/auth';
+import { createPrefsSync } from './ai/prefs-sync';
+import { createThreadStore } from './ai/threads';
+import { createThreadsApi } from './ai/threads-api';
 import { createSpeech } from './audio/speech';
 import { createChatSession } from './lesson/chat-session';
 import { createDirector, type Director } from './lesson/director';
@@ -71,7 +74,9 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
     const info = auth.info();
     return info.kind === 'user' && info.email ? `u:${info.email}` : 'guest';
   };
-  const threads = createThreadStore(ai, safeStorage(), identityKey());
+  const threadsApi = createThreadsApi({ apiBase: config.apiBase, auth });
+  const threads = createThreadStore(threadsApi, safeStorage(), identityKey());
+  const prefsSync = createPrefsSync(prefs, threadsApi);
 
   // Voice hook: the settings modal and the mute and voice prefs go through `speech` and `voiceHookFor` only.
   // The voice at /tts is an API route like the others, so its requests carry the token or guest signature too (PR-4).
@@ -214,10 +219,22 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
             auth.info(),
             config.cognito
               ? {
-                  signIn: async (email, password) => { await auth.signIn(email, password); onAuth(); },
+                  signIn,
                   signUp: (email, password) => auth.signUp(email, password),
-                  confirm: (email, code) => auth.confirmSignUp(email, code),
-                  signOut: () => { auth.signOut(); onAuth(); },
+                  confirm: async (email, code, password) => {
+                    await auth.confirmSignUp(email, code);
+                    try {
+                      await signIn(email, password);
+                    } catch {
+                      // The address is confirmed, so the form says what to do next instead of a sign-in error.
+                      throw new AuthError('unknown', 'Your account is confirmed. Sign in with your password.');
+                    }
+                  },
+                  resend: (email) => auth.resendCode(email),
+                  forgot: (email) => auth.forgotPassword(email),
+                  reset: (email, code, password) => auth.resetPassword(email, code, password),
+                  signOut,
+                  deleteAccount,
                 }
               : undefined,
           ),
@@ -230,11 +247,68 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
     const info = auth.info();
     // BY-8: signing out drops a key that was kept for this session only. One kept on the device stays.
     if (wasSignedIn && info.kind !== 'user') byok.clearSession();
+    const leftAccount = wasSignedIn && info.kind !== 'user';
     wasSignedIn = info.kind === 'user';
     shell.setAvatar(initialsOf(info.kind === 'user' ? info.email : undefined), info.kind === 'user' && info.email ? `Account, ${info.email}` : 'Account, guest');
     threads.setIdentity(identityKey());
+    if (info.kind === 'user') void prefsSync.start();
+    else prefsSync.stop();
+    // Nothing of the account stays on screen after sign-out, or when the saved sign-in stopped working (AC-5).
+    if (leftAccount) chat.newChat();
   }
   onAuth();
+
+  // Silent sign-in from the refresh token kept on this device (AC-3). The chats of the account load after it.
+  const offAuth = auth.onChange(onAuth);
+  void auth.restore().then(() => {
+    if (auth.info().kind === 'user') void threads.refresh();
+  });
+
+  async function signIn(email: string, password: string) {
+    // The auth object tells onAuth when the identity changes, so the store is on the account before this continues.
+    await auth.signIn(email, password);
+    // Chats made as a guest on this device move to the account without replacing anything there (AC-8).
+    threads.migrateGuest();
+    void threads.refresh();
+  }
+
+  async function signOut() {
+    const key = identityKey();
+    // Whatever is still queued goes out first, while the token is valid. A slow network does not hold the sign-out for long.
+    await threads.flush(3000);
+    auth.signOut();
+    // The account's chats stay on the server. This device forgets them.
+    threads.clearLocal(key);
+  }
+
+  async function deleteAccount() {
+    const key = identityKey();
+    prefsSync.stop();
+    // Locked so a save that is still on its way cannot recreate data after the purge.
+    threads.lock(true);
+    try {
+      threads.clearLocal(key);
+      for (let i = 0; i < 20; i++) {
+        const r = await threadsApi.purge();
+        if (!r.ok) throw new AuthError('network', 'Could not delete your chats just now. Check your connection and try again.');
+        if (r.done) break;
+        if (i === 19) throw new AuthError('unknown', 'Deleting your chats is taking too long. Try again.');
+      }
+      await auth.deleteUser();
+    } catch (err) {
+      threads.lock(false);
+      void prefsSync.start();
+      throw err;
+    }
+  }
+
+  const retryNow = () => void threads.flush(1500);
+  const onHidden = () => {
+    if (document.visibilityState === 'hidden') retryNow();
+  };
+  window.addEventListener('online', retryNow);
+  window.addEventListener('pagehide', retryNow);
+  document.addEventListener('visibilitychange', onHidden);
 
   // Stage text: lesson title and the sentence being spoken.
   function renderStage() {
@@ -276,6 +350,12 @@ export function startApp(scene: ClassroomScene, ui: Ui): App {
       byokNotice.destroy();
       chat.dispose();
       speech.dispose();
+      offAuth();
+      prefsSync.dispose();
+      threads.dispose();
+      window.removeEventListener('online', retryNow);
+      window.removeEventListener('pagehide', retryNow);
+      document.removeEventListener('visibilitychange', onHidden);
     },
   };
 }
