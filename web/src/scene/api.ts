@@ -231,5 +231,6 @@ export interface CreateSceneOptions {
   modelsUrl?: string;
   /** Base URL of the animation folder, default `/anim`. */
   animUrl?: string;
-  onProgress?(loaded: number, total: number): void;
+  /** Share of the start-up download that is done, 0 to 1, while the scene loads. Not called again once it resolves. */
+  onProgress?(fraction: number): void;
 }

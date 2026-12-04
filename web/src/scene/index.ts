@@ -16,6 +16,8 @@ import { tuneClassroomMaterials, tuneEquipmentMaterial, tuneTeacherMaterials } f
 import { createPost, type Post } from './post';
 import { defaultLimits, featuresOf, initialTier, stepTier, tierLabel } from './quality';
 import { wallClockDt } from './frame-time';
+import { profileFor, readDevice } from './device-profile';
+import { createLoadProgress } from './load-progress';
 import { loadTeacher } from './teacher';
 
 export type { ClassroomScene, CreateSceneOptions } from './api';
@@ -30,7 +32,10 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
   const animUrl = opts.animUrl ?? '/anim';
   const { container } = opts;
 
+  // Start-up progress for the loading note. The two glb files are most of the bytes (RS-10).
+  const progress = createLoadProgress({ layout: 0.02, classroom: 0.42, teacher: 0.4, env: 0.12, post: 0.04 }, (f) => opts.onProgress?.(f));
   const layout = (await (await fetch(`${modelsUrl}/classroom/classroom.layout.json`)).json()) as ClassroomLayout;
+  progress.done('layout');
   const anchors = buildAnchors(layout);
   const zones = buildZones(layout);
 
@@ -46,13 +51,15 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
 
-  const limits = defaultLimits(window.devicePixelRatio || 1);
+  // RS-8: a phone or a weak tablet starts in the low tier. The adaptive steps still run from there, down and up.
+  const profile = profileFor(readDevice());
+  const limits = { ...defaultLimits(window.devicePixelRatio || 1), max: profile.maxPixelRatio };
   const params = new URLSearchParams(location.search);
   const forcedRatio = Number(params.get('pr'));
   const forcedTier = params.has('tier') ? Number(params.get('tier')) : NaN;
   // Screenshots and tests pin the quality, so what they show does not depend on how fast the machine is.
   const forced = forcedRatio > 0 || Number.isFinite(forcedTier);
-  let quality = initialTier(limits, Number.isFinite(forcedTier) ? forcedTier : 0);
+  let quality = { ...initialTier(limits, Number.isFinite(forcedTier) ? forcedTier : profile.startLevel), pixelRatio: profile.startPixelRatio };
   if (forcedRatio > 0) quality = { ...quality, pixelRatio: forcedRatio };
   const stats = { fps: 60, pixelRatio: quality.pixelRatio, tier: tierLabel(quality, limits) };
 
@@ -78,6 +85,13 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
 
   // Equipment glbs are meshopt compressed, the teacher and classroom are not.
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const loadAsync = loader.loadAsync.bind(loader);
+  loader.loadAsync = (url, onProgress) =>
+    loadAsync(url, (e) => {
+      const file = /classroom\.glb/.test(url) ? 'classroom' : /teacher\.glb/.test(url) ? 'teacher' : '';
+      if (file) progress.report(file, e.loaded, e.total);
+      onProgress?.(e);
+    });
 
   // Where the camera looks decides what the rig lights. Positions are read live, the teacher walks.
   const chest = new Vector3();
@@ -87,14 +101,16 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
   // From the room centre toward the window, in the angle convention of the equirect lookup.
   const windowAzimuth = Math.atan2(anchors.window.z, anchors.window.x);
   // A missing HDRI must not stop the lesson: the scene falls back to flat ambient light and the status says so.
-  const envPromise: Promise<Environment | null> = loadEnvironment(renderer, `${ENV_URL}`, windowAzimuth).catch((e) => {
-    console.warn('environment failed to load', e instanceof Error ? e.message : e);
-    return null;
-  });
+  const envPromise: Promise<Environment | null> = loadEnvironment(renderer, `${ENV_URL}`, windowAzimuth)
+    .catch((e) => {
+      console.warn('environment failed to load', e instanceof Error ? e.message : e);
+      return null;
+    })
+    .finally(() => progress.done('env'));
 
   const [classroom, teacher, env] = await Promise.all([
-    loader.loadAsync(`${modelsUrl}/classroom/classroom.glb`),
-    loadTeacher(loader, modelsUrl, animUrl, zones.home),
+    loader.loadAsync(`${modelsUrl}/classroom/classroom.glb`).then((g) => (progress.done('classroom'), g)),
+    loadTeacher(loader, modelsUrl, animUrl, zones.home).then((t) => (progress.done('teacher'), t)),
     envPromise,
   ]);
   if (env) {
@@ -165,6 +181,7 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
     console.warn('post processing unavailable', e instanceof Error ? e.message : e);
     post = null;
   }
+  progress.done('post');
   const applyTier = () => {
     const f = featuresOf(quality.level);
     post?.setFeatures(f);
@@ -222,6 +239,8 @@ export async function createClassroomScene(opts: CreateSceneOptions): Promise<Cl
     guarded(() => equipment.update(wallDt, time));
     for (const cb of frameCbs) guarded(() => cb({ dt: wallDt, time }));
     chest.set(teacher.root.position.x, teacher.root.position.y + 1.3, teacher.root.position.z);
+    // A collapsed or hidden stage has no size, so drawing would only cost battery.
+    if (container.clientHeight < 8 || container.clientWidth < 8) return;
     tuneNewEquipment();
     lights.update(dt, camera);
     contact.update(renderer, scene, casters);
