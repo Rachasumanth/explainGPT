@@ -13,8 +13,8 @@ body { -webkit-tap-highlight-color: transparent; }
 button, .row, .starter, .chip { touch-action: manipulation; }
 
 /* ---- the shell follows the visual viewport, so the keyboard cannot push the composer off screen (RS-1, RS-11) */
-[data-layout='phone'] .shell, [data-layout='tablet'] .shell { inset: var(--vvt, 0px) 0 auto 0; height: var(--vvh, 100dvh); }
-[data-layout='phone'] .layers, [data-layout='tablet'] .layers { inset: var(--vvt, 0px) 0 auto 0; height: var(--vvh, 100dvh); }
+[data-layout='phone'] .shell, [data-layout='tablet'] .shell, [data-kb='true'] .shell { inset: var(--vvt, 0px) 0 auto 0; height: var(--vvh, 100dvh); }
+[data-layout='phone'] .layers, [data-layout='tablet'] .layers, [data-kb='true'] .layers { inset: var(--vvt, 0px) 0 auto 0; height: var(--vvh, 100dvh); }
 
 /* ---- header controls that only exist on a phone */
 .head-left, .head-right { display: flex; align-items: center; gap: 4px; flex: none; }
