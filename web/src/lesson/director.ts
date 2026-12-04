@@ -24,7 +24,7 @@ import { createLipSync, type LipSyncSession } from '../teacher/lipsync';
 import { sentenceAt, splitSentences } from './captions';
 import { initialState, reduce, type LessonEvent, type LessonState } from './machine';
 import { friendlyMessage } from './friendly';
-import { SHOWCASE_LABEL, statusFromFailure, statusFromMeta, statusFromMetas, type StatusInfo } from './status';
+import { SAVED_LABEL, SHOWCASE_LABEL, statusFromFailure, statusFromMeta, statusFromMetas, type StatusInfo } from './status';
 import { matchTemplate, openerBeat } from './templates';
 
 /** The parts of the scene the director drives. Tests pass fakes. `setLighting` arrives with the cinematic lighting work. */
@@ -92,7 +92,7 @@ export interface Director {
   /** Skip to the next beat, or to the end after the last one. */
   next(): void;
   /** Play a lesson that is already built (the showcase library) without calling the AI. */
-  startShowcase(lesson: Lesson, title: string): void;
+  startShowcase(lesson: Lesson, title: string, fromBeat?: number): void;
   /** Move the camera to the shot the lesson would use now. For going back to Auto and for Reframe. */
   reframe(): void;
   /** Speak a chat reply and carry out its action. Not part of the lesson state machine. */
@@ -146,7 +146,7 @@ export function createDirector(deps: DirectorDeps): Director {
   let opener: Promise<void> | null = null;
   let disposed = false;
   // A lesson handed in by the library, picked up when its planning phase starts.
-  let prefilled: { seq: number; lesson: Lesson } | undefined;
+  let prefilled: { seq: number; lesson: Lesson; fromBeat?: number } | undefined;
 
   // Bumped for every new lesson and on stop, so beat calls of an old lesson drop their answers.
   let lessonKey = 0;
@@ -476,18 +476,20 @@ export function createDirector(deps: DirectorDeps): Director {
     beginLesson();
     const key = lessonKey;
     const ready = prefilled?.seq === seq ? prefilled.lesson : undefined;
+    const fromBeat = prefilled?.seq === seq ? prefilled.fromBeat : undefined;
     prefilled = undefined;
     // The opener goes on while the lesson waits for beat 1 and while beat 1 waits for the opener to finish its sentence.
     const openerOn = () => !disposed && key === lessonKey && (state.phase === 'planning' || (state.phase === 'playing' && state.beat === 0 && state.playKey === 1));
     const stale = () => disposed || state.phase !== 'planning' || state.seq !== seq || key !== lessonKey;
     if (ready) {
-      setStatus({ kind: 'local', label: SHOWCASE_LABEL, reason: 'built-in lesson, no AI call' });
+      // A lesson opened again from a saved chat is not a built-in one, and no AI call is made for it either.
+      setStatus(fromBeat === undefined ? { kind: 'local', label: SHOWCASE_LABEL, reason: 'built-in lesson, no AI call' } : { kind: 'local', label: SAVED_LABEL, reason: 'lesson saved with this chat, no AI call' });
       notice = undefined;
       caption = '';
       captionSentence = '';
       await Promise.resolve();
       if (stale()) return;
-      dispatch({ type: 'planReady', seq, lesson: ready, source: 'template' });
+      dispatch({ type: 'planReady', seq, lesson: ready, source: 'template', beat: fromBeat });
       return;
     }
     setStatus({ kind: 'pending', what: 'lesson' });
@@ -780,9 +782,9 @@ export function createDirector(deps: DirectorDeps): Director {
       dispatch({ type: 'next' });
     },
 
-    startShowcase(lesson, title) {
+    startShowcase(lesson, title, fromBeat) {
       const seq = state.seq + 1;
-      prefilled = { seq, lesson };
+      prefilled = { seq, lesson, fromBeat };
       begin(title);
     },
 

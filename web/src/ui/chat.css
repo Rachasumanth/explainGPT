@@ -16,6 +16,15 @@
   text-overflow: ellipsis;
   max-width: 100%;
 }
+.save-mark {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(253, 214, 99, 0.12);
+  color: var(--warning);
+  font-size: 11.5px;
+}
+.save-mark[hidden] { display: none; }
 .telemetry[data-tone='warn'] { color: var(--warning); }
 .telemetry[data-tone='ok'] { color: #8fb9a0; }
 .chat-head-text { min-width: 0; }

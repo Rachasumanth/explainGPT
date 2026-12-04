@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AiFailure } from '../ai/client';
-import type { ThreadMeta } from '../ai/sessions';
 import type { DoubtAnswer, ResponseMeta, SessionBody } from '../lib/schema';
 import { createChatSession, type ChatDirector } from './chat-session';
 import type { DirectorView } from './director';
@@ -39,15 +38,23 @@ function setup(words?: (word: string) => readonly string[]) {
     dismissProblem: vi.fn(() => set({ problem: undefined })),
   } satisfies ChatDirector;
   const chat = vi.fn();
-  const saved: Array<{ id: string; body: SessionBody; title?: string }> = [];
+  const saved: Array<{ id: string; body: SessionBody; title?: string; flush?: boolean }> = [];
+  const unsynced = new Set<string>();
+  const threadSubs = new Set<() => void>();
   const threads = {
-    save: vi.fn(async (id: string, body: SessionBody, title?: string) => { saved.push({ id, body, title }); return 'remote' as const; }),
+    save: vi.fn((id: string, body: SessionBody, opts: { title?: string; flush?: boolean } = {}) => { saved.push({ id, body, title: opts.title, flush: opts.flush }); }),
     load: vi.fn(async (): Promise<SessionBody | undefined> => undefined),
-    list: vi.fn((): ThreadMeta[] => []),
+    unsynced: vi.fn((id: string) => unsynced.has(id)),
+    subscribe: vi.fn((fn: () => void) => { threadSubs.add(fn); return () => threadSubs.delete(fn); }),
+  };
+  const changeSync = (id: string, on: boolean) => {
+    if (on) unsynced.add(id);
+    else unsynced.delete(id);
+    for (const fn of threadSubs) fn();
   };
   let t = 0;
   const session = createChatSession({ director, ai: { chat }, threads, ...(words ? { words } : {}), now: () => ++t });
-  return { session, director, chat, threads, saved, set, view: () => view };
+  return { session, director, chat, threads, saved, set, changeSync, view: () => view };
 }
 
 const ok = (text: string, extra: Record<string, unknown> = {}) => ({ ok: true, reply: { text, suggestions: [], ...extra }, meta });
@@ -400,6 +407,72 @@ describe('threads', () => {
     const v = t.session.get();
     expect(v.threadId).toBe('thread-0001');
     expect(v.messages.map((m) => m.paragraphs)).toEqual([['hi'], ['one', 'two']]);
+  });
+
+  it('waits for the debounce on chat messages and sends at once when a beat starts (AC-7)', async () => {
+    const t = setup();
+    t.chat.mockResolvedValue(ok('Hi there!'));
+    t.session.submit('hello');
+    await flush();
+    expect(t.saved.every((s) => !s.flush)).toBe(true);
+    t.set({ state: playing() });
+    expect(t.saved.at(-1)!.flush).toBe(true);
+    t.session.persist();
+    expect(t.saved.at(-1)!.flush).toBe(true);
+  });
+
+  it('saves the lesson and the beat position with the thread', () => {
+    const t = setup();
+    t.set({ state: playing() });
+    const last = t.saved.at(-1)!;
+    expect(last.body.lesson?.title).toBe(lesson.title);
+    expect(last.body.beatIndex).toBe(0);
+  });
+
+  it('offers to continue a saved lesson from its beat, and plays it from there (AC-9)', async () => {
+    const t = setup();
+    t.threads.load.mockResolvedValueOnce({ topic: 'Gravity', lesson, beatIndex: 2, turns: [{ role: 'student', text: 'gravity', at: 5 }, { role: 'teacher', text: 'Hello', at: 6 }] });
+    await t.session.openThread('thread-0001');
+    expect(t.session.get().chips).toEqual(['Continue the lesson from beat 3']);
+    t.session.submit('Continue the lesson from beat 3');
+    expect(t.director.startShowcase).toHaveBeenCalledWith(lesson, lesson.title, 2);
+    expect(t.chat).not.toHaveBeenCalled();
+    expect(t.session.get().messages).toHaveLength(2);
+    // The offer is used up. The same words later are an ordinary message.
+    expect(t.session.get().chips).not.toContain('Continue the lesson from beat 3');
+  });
+
+  it('offers to play a finished lesson again from the start', async () => {
+    const t = setup();
+    t.threads.load.mockResolvedValueOnce({ topic: 'Gravity', lesson, turns: [{ role: 'student', text: 'gravity', at: 5 }] });
+    await t.session.openThread('thread-0001');
+    expect(t.session.get().chips).toEqual([`Play the lesson on ${lesson.title} again`]);
+    t.session.submit(`Play the lesson on ${lesson.title} again`);
+    expect(t.director.startShowcase).toHaveBeenCalledWith(lesson, lesson.title, 0);
+  });
+
+  it('drops the offer when another chat is opened or a new chat starts', async () => {
+    const t = setup();
+    t.threads.load.mockResolvedValueOnce({ topic: 'Gravity', lesson, beatIndex: 1, turns: [{ role: 'student', text: 'gravity', at: 5 }] });
+    await t.session.openThread('thread-0001');
+    t.chat.mockResolvedValue(ok('Sure.'));
+    t.session.newChat();
+    t.session.submit('Continue the lesson from beat 2');
+    await flush();
+    expect(t.director.startShowcase).not.toHaveBeenCalled();
+  });
+
+  it('shows the not saved yet mark while the thread has a change waiting, and drops it after (AC-14)', async () => {
+    const t = setup();
+    const id = t.session.get().threadId;
+    expect(t.session.get().unsynced).toBe(false);
+    const seen: boolean[] = [];
+    t.session.subscribe((v) => seen.push(v.unsynced));
+    t.changeSync(id, true);
+    expect(t.session.get().unsynced).toBe(true);
+    t.changeSync(id, false);
+    expect(t.session.get().unsynced).toBe(false);
+    expect(seen).toContain(true);
   });
 
   it('keeps the thread when a missing one is opened', async () => {

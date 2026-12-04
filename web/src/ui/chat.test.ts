@@ -7,7 +7,7 @@ import type { Listener } from './recognition';
 
 const baseView: ChatView = {
   threadId: 'thread-0001', messages: [], chips: [], telemetry: { kind: 'none' }, thinking: false, beatLabel: 'Ready',
-  lessonActive: false, canResume: false, showResumeBanner: false, canPause: false, canNext: false,
+  lessonActive: false, canResume: false, showResumeBanner: false, canPause: false, canNext: false, unsynced: false,
 };
 
 function setup(initial: Partial<ChatView> = {}) {
@@ -255,5 +255,17 @@ describe('telemetry line (UI-13)', () => {
     const { host, push } = setup();
     push({ telemetry: { kind: 'ai', provider: 'groq', model: 'm', latencyMs: 2334, totalTokens: 1953, fallbackFrom: [] } });
     expect(q(host, '.telemetry').textContent).toBe('groq | 2334ms | 1953 tok | no fallback');
+  });
+});
+
+describe('not saved yet mark (AC-14)', () => {
+  it('shows only while the open chat has a change the server does not have', () => {
+    const { host, push } = setup();
+    expect((q(host, '.save-mark') as HTMLElement).hidden).toBe(true);
+    push({ unsynced: true });
+    expect((q(host, '.save-mark') as HTMLElement).hidden).toBe(false);
+    expect(q(host, '.save-mark').textContent).toBe('not saved yet');
+    push({ unsynced: false });
+    expect((q(host, '.save-mark') as HTMLElement).hidden).toBe(true);
   });
 });

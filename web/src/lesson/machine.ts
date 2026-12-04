@@ -24,7 +24,7 @@ export type LessonState =
 
 export type LessonEvent =
   | { type: 'start'; topic: string }
-  | { type: 'planReady'; seq: number; lesson: Lesson; source: LessonSource }
+  | { type: 'planReady'; seq: number; lesson: Lesson; source: LessonSource; /** Where to start, for a saved lesson opened again. */ beat?: number }
   | { type: 'planFailed'; seq: number; message: string }
   // A beat of a directed lesson arrived after the lesson started. It replaces the placeholder at `index`.
   | { type: 'beatReady'; index: number; beat: Beat }
@@ -59,7 +59,7 @@ export function reduce(state: LessonState, event: LessonEvent): LessonState {
     case 'planReady': {
       if (state.phase !== 'planning' || event.seq !== state.seq) return state;
       if (event.lesson.beats.length === 0) return { phase: 'idle', seq: state.seq, error: 'The lesson had no beats.' };
-      return { phase: 'playing', topic: state.topic, lesson: event.lesson, source: event.source, beat: 0, playKey: 1, seq: state.seq };
+      return { phase: 'playing', topic: state.topic, lesson: event.lesson, source: event.source, beat: Math.min(Math.max(Math.floor(event.beat ?? 0), 0), event.lesson.beats.length - 1), playKey: 1, seq: state.seq };
     }
 
     case 'planFailed':

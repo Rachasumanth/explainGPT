@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ThreadMeta } from '../ai/sessions';
+import type { ThreadMeta } from '../ai/threads';
 import { templateById } from '../lesson/templates';
 import { openChats, filterThreads, threadSubtitle } from './drawers/chats';
 import { openEquipment, effectLabel } from './drawers/equipment';
@@ -26,16 +26,21 @@ const flush = () => new Promise<void>((r) => setTimeout(r, 0));
 
 describe('chats drawer (UI-19)', () => {
   const t = (id: string, title: string, count = 2, updatedAt = 1700000000000): ThreadMeta => ({ id, title, count, updatedAt });
-  function setup(items: ThreadMeta[]) {
+  function setup(items: ThreadMeta[], over: { refresh?: () => Promise<'ok' | 'offline'>; more?: boolean; open?: boolean } = {}) {
     let list = items;
+    let more = over.more ?? false;
     const subs = new Set<() => void>();
     const threads = {
+      refresh: vi.fn(over.refresh ?? (async () => 'ok' as const)),
+      hasMore: () => more,
+      loadMore: vi.fn(async () => { more = false; list = [...list, t('thread-0099', 'Older chat')]; subs.forEach((f) => f()); }),
+      problem: () => undefined,
       list: () => list,
       rename: vi.fn(async (id: string, title: string) => { list = list.map((x) => (x.id === id ? { ...x, title } : x)); subs.forEach((f) => f()); }),
       remove: vi.fn(async (id: string) => { list = list.filter((x) => x.id !== id); subs.forEach((f) => f()); }),
       subscribe: (fn: () => void) => { subs.add(fn); return () => subs.delete(fn); },
     };
-    const session = { get: () => ({ threadId: 'thread-0001' }), newChat: vi.fn(), openThread: vi.fn(), threadRenamed: vi.fn(), threadRemoved: vi.fn() } as never;
+    const session = { get: () => ({ threadId: 'thread-0001' }), newChat: vi.fn(), openThread: vi.fn(async () => over.open ?? true), threadRenamed: vi.fn(), threadRemoved: vi.fn() } as never;
     openChats(layers, opener(), { threads, session });
     return { threads, session };
   }
@@ -99,6 +104,41 @@ describe('chats drawer (UI-19)', () => {
     expect(threads.remove).not.toHaveBeenCalled();
     click('button[aria-label="Confirm delete Gravity"]');
     expect(threads.remove).toHaveBeenCalledWith('thread-0002');
+  });
+
+  it('reads the server list when it opens and says so when the server cannot be reached (AC-9, AC-14)', async () => {
+    const { threads } = setup([t('thread-0001', 'Local chat')], { refresh: async () => 'offline' });
+    expect(threads.refresh).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(root.querySelector('.list-note')!.textContent).toContain('Could not reach the server');
+    expect(root.querySelector('.row-title')!.textContent).toBe('Local chat');
+  });
+
+  it('loads the next page on request and hides the button when there is no more', async () => {
+    const { threads } = setup([t('thread-0001', 'Newer chat')], { more: true });
+    const btn = root.querySelector<HTMLButtonElement>('.layer-body > button.pill-btn:not(.primary)')!;
+    expect(btn.hidden).toBe(false);
+    btn.click();
+    await flush();
+    expect(threads.loadMore).toHaveBeenCalled();
+    expect([...root.querySelectorAll('.row-title')].map((e) => e.textContent)).toEqual(['Newer chat', 'Older chat']);
+    expect(btn.hidden).toBe(true);
+  });
+
+  it('marks a chat that is not on the server yet, and says why one was refused', () => {
+    setup([{ ...t('thread-0001', 'Pending'), unsynced: true }, { ...t('thread-0002', 'Refused'), problem: 'Not saved. You have 200 chats, so delete an old chat first.' }]);
+    const rows = root.querySelectorAll('.row');
+    expect(rows[0]!.querySelector('.row-mark')!.textContent).toBe('not saved yet');
+    expect(rows[1]!.querySelector('.row-problem')!.textContent).toContain('delete an old chat');
+    expect(rows[1]!.querySelector('.row-mark')).toBeNull();
+  });
+
+  it('keeps the drawer open with a message when a chat cannot be opened', async () => {
+    setup([t('thread-0002', 'Gravity')], { open: false });
+    click('.row-main');
+    await flush();
+    expect(layers.currentId()).toBe('chats');
+    expect(root.querySelector('.list-note.error')!.textContent).toContain('Could not open');
   });
 
   it('formats the subtitle and filters without case sensitivity', () => {

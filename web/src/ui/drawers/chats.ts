@@ -1,11 +1,11 @@
-import type { ThreadMeta, ThreadStore } from '../../ai/sessions';
+import type { ThreadMeta, ThreadStore } from '../../ai/threads';
 import type { ChatSession } from '../../lesson/chat-session';
 import { h, iconButton } from '../dom';
 import { icon } from '../icons';
 import type { LayerHost } from '../layers';
 
 export interface ChatsDeps {
-  threads: Pick<ThreadStore, 'list' | 'rename' | 'remove' | 'subscribe'>;
+  threads: Pick<ThreadStore, 'list' | 'rename' | 'remove' | 'subscribe' | 'refresh' | 'hasMore' | 'loadMore' | 'problem'>;
   session: Pick<ChatSession, 'get' | 'newChat' | 'openThread' | 'threadRenamed' | 'threadRemoved'>;
 }
 
@@ -38,7 +38,14 @@ export function openChats(layers: LayerHost, opener: HTMLElement | null, deps: C
       const query = h('input', { type: 'search', class: 'field', placeholder: 'Search chats', 'aria-label': 'Search chats', autocomplete: 'off' });
       const search = h('div', { class: 'search' }, icon('search', 18), query);
       const list = h('div', { class: 'list' });
-      body.append(newBtn, search, list);
+      // What the server said last: a short line above the list, never a blocking error (AC-14).
+      const note = h('p', { class: 'list-note', role: 'status' });
+      const more = h('button', { type: 'button', class: 'pill-btn' }, 'Load more');
+      more.hidden = true;
+      body.append(newBtn, search, note, list, more);
+      let closed = false;
+      let offline = false;
+      let loading = false;
 
       let editing: string | undefined;
       let confirming: string | undefined;
@@ -71,10 +78,16 @@ export function openChats(layers: LayerHost, opener: HTMLElement | null, deps: C
         const main = h('button', { type: 'button', class: 'row-main' },
           h('div', { class: 'row-title' }, t.title),
           h('div', { class: 'row-sub' }, threadSubtitle(t)),
+          t.problem ? h('div', { class: 'row-problem' }, t.problem) : undefined,
+          t.unsynced && !t.problem ? h('div', { class: 'row-mark' }, 'not saved yet') : undefined,
         );
         main.addEventListener('click', () => {
-          void deps.session.openThread(t.id);
-          layer.close();
+          void deps.session.openThread(t.id).then((ok) => {
+            if (ok) return layer.close();
+            // Not on this device and the server did not answer.
+            note.textContent = 'Could not open that chat. Check your connection and try again.';
+            note.classList.add('error');
+          });
         });
         const rename = iconButton(`Rename ${t.title}`, icon('pencil', 16));
         rename.addEventListener('click', () => { editing = t.id; render(); });
@@ -98,6 +111,9 @@ export function openChats(layers: LayerHost, opener: HTMLElement | null, deps: C
       }
 
       function render() {
+        if (!note.classList.contains('error')) note.textContent = offline ? 'Could not reach the server. Showing the chats on this device.' : (deps.threads.problem() ?? '');
+        more.hidden = !deps.threads.hasMore();
+        more.disabled = loading;
         const all = deps.threads.list();
         const items = filterThreads(all, query.value);
         list.replaceChildren(
@@ -107,10 +123,23 @@ export function openChats(layers: LayerHost, opener: HTMLElement | null, deps: C
         );
       }
       query.addEventListener('input', render);
+      more.addEventListener('click', () => {
+        loading = true;
+        render();
+        void deps.threads.loadMore().finally(() => {
+          loading = false;
+          if (!closed) render();
+        });
+      });
       off = deps.threads.subscribe(render);
       const prevClose = off;
-      off = () => { prevClose(); clearTimeout(confirmTimer); };
+      off = () => { closed = true; prevClose(); clearTimeout(confirmTimer); };
       render();
+      void deps.threads.refresh().then((r) => {
+        if (closed) return;
+        offline = r === 'offline';
+        render();
+      });
     },
   });
 }

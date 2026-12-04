@@ -44,6 +44,8 @@ export interface ChatView {
   canNext: boolean;
   /** Clicked 3D part, shown as a chip in the composer. */
   target?: string;
+  /** This chat has a change the server does not have yet (AC-14). */
+  unsynced: boolean;
   /** A call failed and can be tried again. The chat shows the button on the message with this id, the stage shows it as a banner. */
   problem?: { message: string; messageId: number };
 }
@@ -56,7 +58,7 @@ export type ChatDirector = Pick<
 export interface ChatSessionDeps {
   director: ChatDirector;
   ai: Pick<AiClient, 'chat'>;
-  threads: Pick<ThreadStore, 'save' | 'load' | 'list'>;
+  threads: Pick<ThreadStore, 'save' | 'load' | 'unsynced' | 'subscribe'>;
   /** Extra words a misspelled topic can be fixed to, such as the names of the 3D objects. */
   words?: WordSource;
   now?: () => number;
@@ -74,11 +76,12 @@ export interface ChatSession {
   /** Hides the retry offer without trying again. */
   dismissProblem(): void;
   newChat(): void;
-  openThread(id: string): Promise<void>;
+  /** False when the thread could not be read (offline and not on this device) or the student moved on meanwhile. */
+  openThread(id: string): Promise<boolean>;
   /** The thread list changed elsewhere (rename or delete). Keeps the title of the open thread in step. */
   threadRenamed(id: string, title: string): void;
   threadRemoved(id: string): void;
-  /** Called by the director's save hook and after every change worth keeping. */
+  /** The director's save hook, at the end of a beat, an answer and a lesson. Sends to the server now. */
   persist(): void;
   dispose(): void;
 }
@@ -169,6 +172,8 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
   let chatProblem: { messageId: number; message: string; run: () => void } | undefined;
   // The message that shows a lesson or doubt problem of the director, by the problem's id.
   let directorProblem: { id: number; messageId: number } | undefined;
+  // The lesson saved with an opened thread. Offered as a chip, and played from the beat where the student left off.
+  let savedLesson: { lesson: Lesson; beat: number; title: string; chip: string } | undefined;
 
   function compute(): ChatView {
     const d = director.get();
@@ -189,6 +194,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       canPause: phase === 'playing',
       canNext: phase === 'playing' || waiting,
       target: d.target,
+      unsynced: threads.unsynced(threadId),
       problem: problemView(d),
     };
   }
@@ -219,7 +225,8 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     title ??= cleanTitle(text);
   }
 
-  function persist() {
+  // `flush` sends to the server now. Without it the save waits for the 2 second debounce (AC-7).
+  function persist(flush = false) {
     const saved = messages.filter((m) => !m.pending && m.paragraphs.length > 0);
     if (saved.length === 0) return;
     const d = director.get();
@@ -232,7 +239,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       turns: saved.map((m) => ({ role: m.role, text: m.paragraphs.join('\n\n').slice(0, 4000), at: Math.max(0, Math.floor(m.at)) })).slice(-200),
     };
     // The local copy is written before the remote one, so a failed save loses nothing the student can see.
-    void threads.save(threadId, body, title).catch(() => undefined);
+    threads.save(threadId, body, { title, flush });
   }
 
   function history() {
@@ -280,21 +287,21 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
         if (beat) {
           appendLessonParagraph(beat.narration);
         }
-        persist();
+        persist(true);
       }
     }
 
     if (s.phase === 'answered' && s.seq !== lastAnswerSeq) {
       lastAnswerSeq = s.seq;
       addMessage({ role: 'teacher', paragraphs: [s.answer.answer], kind: 'answer' });
-      persist();
+      persist(true);
     }
 
     if (s.phase === 'finished' && s.seq !== lastFinishedSeq) {
       lastFinishedSeq = s.seq;
       if (d.caption) appendLessonParagraph(d.caption);
       lessonMsgId = undefined;
-      persist();
+      persist(true);
     }
 
     const problem = d.problem;
@@ -337,6 +344,16 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
 
   function route(text: string, record: boolean) {
     if (record) chatProblem = undefined;
+    if (savedLesson && text === savedLesson.chip) {
+      const { lesson, beat, title } = savedLesson;
+      savedLesson = undefined;
+      chatChips = [];
+      lessonMsgId = undefined;
+      lastBeatKey = '';
+      director.startShowcase(lesson, title, beat);
+      emit();
+      return;
+    }
     const d = director.get();
     const phase = d.state.phase;
     if (phase === 'playing' || phase === 'paused' || phase === 'answered') {
@@ -454,6 +471,7 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
     director.stop();
     threadId = newSessionId();
     title = undefined;
+    savedLesson = undefined;
     messages = [];
     chatChips = [];
     chatPending = 0;
@@ -465,6 +483,10 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
   }
 
   director.subscribe(onDirector);
+  // A save that reached the server, or one that did not, changes the "not saved yet" mark.
+  const offThreads = threads.subscribe(() => {
+    if (view.unsynced !== threads.unsynced(threadId)) emit();
+  });
 
   view = compute();
 
@@ -521,7 +543,8 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       const mine = chatSeq;
       const body = await threads.load(id);
       // The student moved on (a new chat, another thread, a new message) while the thread was being read.
-      if (!body || mine !== chatSeq) return;
+      if (!body) return false;
+      if (mine !== chatSeq) return true;
       chatSeq++;
       queue.length = 0;
       director.stop();
@@ -532,10 +555,20 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
         addMessage({ role: t.role, paragraphs: t.text.split('\n\n').filter(Boolean), kind: 'say', at: t.at });
       }
       chatChips = [];
+      savedLesson = undefined;
+      const saved = body.lesson;
+      if (saved && saved.beats.length >= LESSON_MIN_BEATS) {
+        // No beat index means the lesson had finished, so it is offered again from the start.
+        const beat = body.beatIndex === undefined ? 0 : Math.min(body.beatIndex, saved.beats.length - 1);
+        const chip = body.beatIndex === undefined ? `Play the lesson on ${saved.title} again` : `Continue the lesson from beat ${beat + 1}`;
+        savedLesson = { lesson: saved, beat, title: saved.title, chip };
+        chatChips = [chip];
+      }
       chatPending = 0;
       chatProblem = undefined;
       lessonMsgId = undefined;
       emit();
+      return true;
     },
 
     threadRenamed(id, next) {
@@ -546,9 +579,10 @@ export function createChatSession(deps: ChatSessionDeps): ChatSession {
       if (id === threadId) startNewChat();
     },
 
-    persist,
+    persist: () => persist(true),
 
     dispose() {
+      offThreads();
       listeners.clear();
     },
   };

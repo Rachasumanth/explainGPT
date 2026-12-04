@@ -615,6 +615,16 @@ describe('director: built-in lessons and shell', () => {
     expect(t.scene.equipment.show).not.toHaveBeenCalled();
   });
 
+  it('plays a saved lesson from the beat where it stopped and labels it as saved', async () => {
+    const t = setup();
+    t.director.startShowcase(lesson, 'Gravity', 2);
+    await settle();
+    expect(t.ai.outline).not.toHaveBeenCalled();
+    expect(t.director.get().state).toMatchObject({ phase: 'playing', beat: 2 });
+    expect(t.director.get().status).toMatchObject({ kind: 'local', label: 'saved lesson' });
+    expect(t.lines[0]!.text).toBe(lesson.beats[2]!.narration);
+  });
+
   it('shows the board only when the object id is not in the catalog, and the lesson goes on', async () => {
     const t = setup();
     t.scene.equipment.showById.mockResolvedValue(null);

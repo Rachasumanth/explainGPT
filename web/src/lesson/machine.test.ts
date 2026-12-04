@@ -203,3 +203,14 @@ describe('beatReady', () => {
     expect(reduce(initialState, { type: 'beatReady', index: 0, beat })).toBe(initialState);
   });
 });
+
+describe('planReady with a start beat', () => {
+  const planning = reduce(initialState, { type: 'start', topic: 'g' });
+  const lesson = { title: 'g', summary: '', beats: [1, 2, 3, 4].map((n) => ({ id: `b${n}` })) } as never;
+  it('starts there, and stays inside the lesson', () => {
+    expect(reduce(planning, { type: 'planReady', seq: 1, lesson, source: 'template', beat: 2 })).toMatchObject({ phase: 'playing', beat: 2 });
+    expect(reduce(planning, { type: 'planReady', seq: 1, lesson, source: 'template', beat: 99 })).toMatchObject({ beat: 3 });
+    expect(reduce(planning, { type: 'planReady', seq: 1, lesson, source: 'template', beat: -4 })).toMatchObject({ beat: 0 });
+    expect(reduce(planning, { type: 'planReady', seq: 1, lesson, source: 'template' })).toMatchObject({ beat: 0 });
+  });
+});

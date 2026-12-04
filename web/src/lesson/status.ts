@@ -25,10 +25,11 @@ export type StatusInfo =
     }
   | { kind: 'offline'; label: typeof OFFLINE_LABEL; reason: string; fallbackFrom: FallbackStep[]; firstWordMs?: number }
   // A chat reply written into the app for the starter cards, used when /api/chat cannot be reached.
-  | { kind: 'local'; label: typeof LOCAL_LABEL | typeof SHOWCASE_LABEL; reason: string; firstWordMs?: number };
+  | { kind: 'local'; label: typeof LOCAL_LABEL | typeof SHOWCASE_LABEL | typeof SAVED_LABEL; reason: string; firstWordMs?: number };
 
 export const LOCAL_LABEL = 'built-in reply';
 export const SHOWCASE_LABEL = 'showcase lesson';
+export const SAVED_LABEL = 'saved lesson';
 
 export function statusFromMeta(meta: ResponseMeta): StatusInfo {
   const { usage } = meta;

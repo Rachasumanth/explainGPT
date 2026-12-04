@@ -73,7 +73,10 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
 
   // header
   const telemetry = h('div', { class: 'telemetry', role: 'status', 'aria-live': 'off' });
-  const head = h('header', { class: 'chat-head' }, h('div', { class: 'chat-head-text' }, h('h2', { class: 'chat-title' }, 'explainGPT'), telemetry));
+  // Shown while this chat has a change the server does not have yet (AC-14).
+  const saveMark = h('span', { class: 'save-mark', role: 'status' }, 'not saved yet');
+  saveMark.hidden = true;
+  const head = h('header', { class: 'chat-head' }, h('div', { class: 'chat-head-text' }, h('h2', { class: 'chat-title' }, 'explainGPT'), telemetry), saveMark);
 
   // body
   const welcome = h(
@@ -268,6 +271,7 @@ export function createChatUi(host: HTMLElement, deps: ChatUiDeps): ChatUi {
   function render(view: ChatView) {
     telemetry.textContent = formatTelemetry(view.telemetry);
     telemetry.dataset.tone = statusTone(view.telemetry);
+    saveMark.hidden = !view.unsynced;
     renderMessages(view);
     renderChips(view);
     banner.hidden = !view.showResumeBanner;
