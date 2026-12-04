@@ -56,6 +56,8 @@ export interface LocalEngine extends SpeechEngine {
   /** Credit line of the voice (the Jenny license asks for it), from the last good /health. */
   voiceName(): string | undefined;
   unlock(): void;
+  /** True while the browser keeps the AudioContext from playing. iOS also sets it back after a call or a tab switch. */
+  locked(): boolean;
   setMuted(muted: boolean): void;
   dispose(): void;
 }
@@ -352,6 +354,7 @@ export function createLocalEngine(deps: LocalDeps = {}): LocalEngine {
     ping,
     voiceName: () => credit,
     unlock,
+    locked: () => !ctx || ctx.state !== 'running',
     setMuted(m) {
       muted = m;
       if (master) master.gain.value = m ? 0 : 1;

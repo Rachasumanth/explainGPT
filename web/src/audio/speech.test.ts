@@ -13,7 +13,7 @@ interface FakeLine {
 }
 
 function fakeLocal(up = true) {
-  const state = { up, pings: 0, muted: false, unlocked: 0, lines: [] as FakeLine[] };
+  const state = { up, pings: 0, muted: false, unlocked: 0, locked: false, lines: [] as FakeLine[] };
   const engine: LocalEngine = {
     name: 'local',
     voiceName: () => 'Test Voice (Lab)',
@@ -22,6 +22,7 @@ function fakeLocal(up = true) {
       return state.up;
     },
     unlock: () => void state.unlocked++,
+    locked: () => state.locked,
     setMuted: (m) => void (state.muted = m),
     dispose: () => undefined,
     speak(text, opts = {}) {
@@ -327,6 +328,18 @@ describe('createSpeech engine selection', () => {
     expect(state.lines).toHaveLength(0);
     expect(synth.spoken).toHaveLength(0);
     await expect(line.done).resolves.toBe('cancelled');
+    speech.dispose();
+  });
+
+  it('reports a locked audio context only for the local voice that is in use (RS-9)', async () => {
+    const { engine, state } = fakeLocal();
+    const speech = make(engine);
+    await speech.recheck();
+    expect(speech.audioLocked()).toBe(false);
+    state.locked = true;
+    expect(speech.audioLocked()).toBe(true);
+    speech.setVoice('browser');
+    expect(speech.audioLocked()).toBe(false);
     speech.dispose();
   });
 

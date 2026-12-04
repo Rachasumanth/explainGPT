@@ -73,5 +73,7 @@ export interface VoiceSpeech extends Speech {
   recheck(): Promise<boolean>;
   /** Resume the AudioContext. Also happens by itself on the first click or key press. */
   unlock(): void;
+  /** RS-9: the sound is blocked until the next tap. False when there is no Web Audio voice to block. */
+  audioLocked(): boolean;
   dispose(): void;
 }

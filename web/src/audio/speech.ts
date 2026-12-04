@@ -207,6 +207,7 @@ export function createSpeech(deps: SpeechDeps = {}): VoiceSpeech {
     },
     recheck,
     unlock: () => local?.unlock(),
+    audioLocked: () => !!local && voice === 'local' && localUp !== false && local.locked(),
     dispose() {
       if (disposed) return;
       disposed = true;
