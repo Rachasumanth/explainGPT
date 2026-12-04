@@ -1,6 +1,7 @@
 // Camera presets as pure functions of the scene state, plus the eased director that drives the real camera.
 import { Box3, MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { CameraApi, CameraPreset, SceneAnchors } from './api';
+import { ORBIT_PER_PX, clampZoom, createGestureTracker } from './camera-input';
 
 export interface Pose {
   position: Vector3;
@@ -132,8 +133,8 @@ const tmp = new Vector3();
 const right = new Vector3();
 
 /** Rotate the camera position around the target by the orbit offsets. */
-export function applyOrbit(position: Vector3, target: Vector3, o: Orbit, out = new Vector3()): Vector3 {
-  tmp.copy(position).sub(target);
+export function applyOrbit(position: Vector3, target: Vector3, o: Orbit, out = new Vector3(), zoom = 1): Vector3 {
+  tmp.copy(position).sub(target).multiplyScalar(zoom);
   right.crossVectors(UP, tmp).normalize();
   tmp.applyAxisAngle(UP, o.yaw);
   right.applyAxisAngle(UP, o.yaw);
@@ -159,7 +160,12 @@ export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement
   let move: Move | null = null;
   let orbitOn = false;
   let orbit: Orbit = { yaw: 0, pitch: 0 };
-  let dragging: { x: number; y: number; moved: boolean } | null = null;
+  // Pinch zoom as a multiplier of the distance to the target, 1 is the shot as framed.
+  let zoom = 1;
+  // Set by a double tap: the view eases back to the shot even while orbiting is on.
+  let homing = false;
+  // RS-14: no handheld drift and no long moves for a visitor who asked for less motion.
+  const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Handheld drift: slow sums of sines in metres, faded in and out so a cut to a close shot does not jump.
   let handheldOn = false;
   let handheld = 0;
@@ -171,7 +177,7 @@ export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement
   const dest: Pose = poseOf(initial);
 
   function apply(pose: Pose) {
-    applyOrbit(pose.position, pose.target, orbit, camera.position);
+    applyOrbit(pose.position, pose.target, orbit, camera.position, zoom);
     if (handheld > 0.001) {
       camera.position.add(shake.set(Math.sin(clock * 1.3) * 0.007 + Math.sin(clock * 2.9) * 0.003, Math.sin(clock * 1.7 + 1) * 0.006, Math.sin(clock * 1.1 + 2) * 0.006).multiplyScalar(handheld));
       aim.copy(pose.target).add(shake.set(Math.sin(clock * 0.9 + 3) * 0.006, Math.sin(clock * 1.9) * 0.004, 0).multiplyScalar(handheld));
@@ -186,23 +192,34 @@ export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement
   }
   apply(current);
 
-  const onDown = (e: PointerEvent) => {
-    if (!orbitOn || e.button !== 0) return;
-    dragging = { x: e.clientX, y: e.clientY, moved: false };
+  // A finger always moves the camera (RS-7). A mouse only does while the lesson is paused, as before.
+  const gestures = createGestureTracker({
+    accepts: (kind) => kind === 'touch' || kind === 'pen' || orbitOn,
+    orbit: (dx, dy) => {
+      homing = false;
+      orbit = clampOrbit({ yaw: orbit.yaw - dx * ORBIT_PER_PX.yaw, pitch: orbit.pitch + dy * ORBIT_PER_PX.pitch });
+    },
+    zoom: (z) => {
+      homing = false;
+      zoom = clampZoom(z);
+    },
+    currentZoom: () => zoom,
+    reset: () => { homing = true; },
+  });
+  const sample = (type: 'down' | 'move' | 'up' | 'cancel') => (e: PointerEvent) => {
+    if (type === 'down' && e.button !== 0) return;
+    gestures.feed({ type, id: e.pointerId, kind: e.pointerType || 'mouse', x: e.clientX, y: e.clientY, t: e.timeStamp });
   };
-  const onMove = (e: PointerEvent) => {
-    if (!dragging) return;
-    const dx = e.clientX - dragging.x;
-    const dy = e.clientY - dragging.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3) dragging.moved = true;
-    dragging.x = e.clientX;
-    dragging.y = e.clientY;
-    orbit = clampOrbit({ yaw: orbit.yaw - dx * 0.004, pitch: orbit.pitch + dy * 0.003 });
-  };
-  const onUp = () => { dragging = null; };
+  const onDown = sample('down');
+  const onMove = sample('move');
+  const onUp = sample('up');
+  const onCancel = sample('cancel');
+  // The page must not scroll or zoom under a finger that is moving the camera.
+  dom.style.touchAction = 'none';
   dom.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove);
   window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onCancel);
 
   return {
     get preset() { return preset; },
@@ -210,18 +227,18 @@ export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement
       move?.resolve();
       preset = next;
       orbit = { yaw: 0, pitch: 0 };
-      const duration = (opts?.durationMs ?? 1300) / 1000;
+      zoom = 1;
+      const duration = reduceMotion ? 0.12 : (opts?.durationMs ?? 1300) / 1000;
       const from: Pose = { position: current.position.clone(), target: current.target.clone(), fov: current.fov };
       return new Promise<void>((resolve) => {
         move = { from, elapsed: 0, duration: Math.max(duration, 0.001), resolve };
       });
     },
     setHandheld(on) {
-      handheldOn = on;
+      handheldOn = on && !reduceMotion;
     },
     setOrbit(enabled) {
       orbitOn = enabled;
-      if (!enabled) dragging = null;
     },
     update(dt) {
       // Recomputed each frame so teacher_close keeps up with a walking teacher.
@@ -244,10 +261,13 @@ export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement
       }
       handheld += ((handheldOn ? 1 : 0) - handheld) * (1 - Math.exp(-2 * dt));
       // Orbit eases back to centre when it is switched off, so playback always starts from the preset.
-      if (!orbitOn && (orbit.yaw !== 0 || orbit.pitch !== 0)) {
+      if ((!orbitOn || homing) && !gestures.active() && (orbit.yaw !== 0 || orbit.pitch !== 0 || zoom !== 1)) {
         const f = 1 - Math.exp(-6 * dt);
         orbit = { yaw: orbit.yaw * (1 - f), pitch: orbit.pitch * (1 - f) };
+        zoom += (1 - zoom) * f;
         if (Math.abs(orbit.yaw) < 1e-4 && Math.abs(orbit.pitch) < 1e-4) orbit = { yaw: 0, pitch: 0 };
+        if (Math.abs(zoom - 1) < 1e-3) zoom = 1;
+        if (orbit.yaw === 0 && orbit.pitch === 0 && zoom === 1) homing = false;
       }
       apply(current);
     },
@@ -255,6 +275,7 @@ export function createCameraDirector(camera: PerspectiveCamera, dom: HTMLElement
       dom.removeEventListener('pointerdown', onDown);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
       move?.resolve();
     },
   };
