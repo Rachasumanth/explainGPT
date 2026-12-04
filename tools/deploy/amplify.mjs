@@ -12,7 +12,7 @@ import { zipDirectory } from './zip.mjs';
 // Same values as upload.mjs, which sets them as object metadata for the bucket.
 const CACHE = { hashed: 'public,max-age=31536000,immutable', index: 'public,max-age=60', files: 'public,max-age=86400' };
 // Directories of web/public. A test keeps this list equal to the real one. Anything in them keeps its name between builds.
-export const UNHASHED_DIRS = ['anim', 'env', 'models'];
+export const UNHASHED_DIRS = ['anim', 'env', 'icons', 'models'];
 
 // Keep equal to infra/lib/csp.ts (a test compares them). `apiOrigin` joins connect-src because the browser calls API
 // Gateway across origins here, and 'self' would only be the Amplify site.
