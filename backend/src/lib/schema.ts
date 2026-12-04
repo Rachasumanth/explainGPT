@@ -3,6 +3,7 @@
 // coerced or truncated instead of failing the whole lesson. Structural fields
 // (beat count, narration) still fail, which triggers the repair retry.
 import { z } from 'zod';
+import { UserLlmSchema } from './byok';
 
 export const EMOTIONS = [
   'neutral', 'happy', 'curious', 'focused', 'amazed', 'empathetic',
@@ -299,10 +300,14 @@ export const ChatReplySchema = z.object({
 
 const userText = (max = PROMPT_MAX_CHARS) => z.string().trim().min(1).max(max);
 
+// The student's own provider key (BYOK). Every AI route accepts it, and it is only ever used for that one request.
+const userLlm = UserLlmSchema.optional();
+
 export const LessonRequestSchema = z.object({
   topic: userText(500),
   // An empty level means "not given", so the prompt keeps its default instead of sending an empty one.
   level: z.string().trim().max(30).transform((v) => v || undefined).optional(),
+  userLlm,
 });
 
 export const DoubtRequestSchema = z.object({
@@ -322,6 +327,7 @@ export const DoubtRequestSchema = z.object({
     .array(z.object({ role: z.enum(['student', 'teacher']), text: z.string().max(1000) }))
     .max(6)
     .optional(),
+  userLlm,
 });
 
 export const ChatRequestSchema = z.object({
@@ -332,6 +338,7 @@ export const ChatRequestSchema = z.object({
     .array(z.object({ role: z.enum(['student', 'teacher']), text: z.string().max(1000) }))
     .max(6)
     .optional(),
+  userLlm,
 });
 
 export const UsageSchema = z.object({
@@ -349,6 +356,8 @@ export const ResponseMetaSchema = z.object({
   totalMs: z.number().int().nonnegative(),
   usage: UsageSchema,
   fallbackFrom: z.array(z.object({ provider: z.string(), reason: z.string() })),
+  // Set when the answer came from the student's own key (BY-7).
+  byok: z.boolean().optional(),
 });
 
 export const LessonResponseSchema = z.object({ lesson: LessonSchema, meta: ResponseMetaSchema });

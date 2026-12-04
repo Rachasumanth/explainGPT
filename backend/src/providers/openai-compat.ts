@@ -13,14 +13,15 @@ export interface OpenAiOptions {
   jsonMode: boolean;
   extraHeaders?: Record<string, string>;
   extraBody?: Record<string, unknown>;
+  // Newer OpenAI models answer 400 to max_tokens and to a temperature other than the default.
+  newTokenParam?: boolean;
 }
 
 export async function openAiChat(req: ChatRequest, ctx: CallContext, opts: OpenAiOptions): Promise<ChatResult> {
   const body = {
     model: ctx.model,
     messages: [{ role: 'system', content: req.system }, ...req.messages],
-    max_tokens: req.maxTokens,
-    temperature: req.temperature,
+    ...(opts.newTokenParam ? { max_completion_tokens: req.maxTokens } : { max_tokens: req.maxTokens, temperature: req.temperature }),
     stream: false,
     ...(req.json && opts.jsonMode ? { response_format: { type: 'json_object' } } : {}),
     ...opts.extraBody,

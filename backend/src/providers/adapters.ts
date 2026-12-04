@@ -1,48 +1,51 @@
 import { pickNumber, pickString, postJson } from './http';
 import { openAiChat } from './openai-compat';
-import { ProviderHttpError, type ProviderAdapter, type ProviderName } from './types';
+import { ProviderHttpError, type CallContext, type ChatRequest, type ChatResult, type ProviderAdapter, type ProviderName } from './types';
 
 // Model ids checked against each provider's model list endpoint. Override with the *_MODEL env vars,
 // because free-tier lineups change often.
+// Shared with the student's own Google key. `thinkingOff` is false for models that cannot switch thinking off.
+export async function geminiGenerate(req: ChatRequest, ctx: CallContext, opts: { thinkingOff: boolean }): Promise<ChatResult> {
+  interface GeminiShape {
+    candidates?: { content?: { parts?: { text?: unknown; thought?: unknown }[] } }[];
+    usageMetadata?: { promptTokenCount?: unknown; candidatesTokenCount?: unknown; totalTokenCount?: unknown };
+    modelVersion?: unknown;
+  }
+  // The key goes in a header so it never shows up in a URL, which error messages and proxies tend to log.
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ctx.model)}:generateContent`;
+  const data = (await postJson(url, { 'x-goog-api-key': ctx.apiKey }, {
+    systemInstruction: { parts: [{ text: req.system }] },
+    contents: req.messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+    generationConfig: {
+      temperature: req.temperature,
+      maxOutputTokens: req.maxTokens,
+      ...(req.json ? { responseMimeType: 'application/json' } : {}),
+      // Thinking tokens eat the output budget and add seconds. A lesson plan does not need them.
+      ...(opts.thinkingOff ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+    },
+  }, ctx)) as GeminiShape;
+
+  const parts = data.candidates?.[0]?.content?.parts ?? [];
+  const text = parts.filter((p) => p.thought !== true).map((p) => pickString(p.text)).join('');
+  if (!text.trim()) throw new ProviderHttpError(502, 'empty response');
+  const u = data.usageMetadata;
+  return {
+    text,
+    model: pickString(data.modelVersion) || ctx.model,
+    usage: {
+      inputTokens: pickNumber(u?.promptTokenCount),
+      outputTokens: pickNumber(u?.candidatesTokenCount),
+      totalTokens: pickNumber(u?.totalTokenCount),
+    },
+  };
+}
+
 const google: ProviderAdapter = {
   name: 'google',
   envKeys: 'GOOGLE_AI_KEYS',
   modelEnv: 'GOOGLE_AI_MODEL',
   defaultModel: 'gemini-3.5-flash-lite',
-  async call(req, ctx) {
-    interface GeminiShape {
-      candidates?: { content?: { parts?: { text?: unknown; thought?: unknown }[] } }[];
-      usageMetadata?: { promptTokenCount?: unknown; candidatesTokenCount?: unknown; totalTokenCount?: unknown };
-      modelVersion?: unknown;
-    }
-    // The key goes in a header so it never shows up in a URL, which error messages and proxies tend to log.
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ctx.model)}:generateContent`;
-    const data = (await postJson(url, { 'x-goog-api-key': ctx.apiKey }, {
-      systemInstruction: { parts: [{ text: req.system }] },
-      contents: req.messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-      generationConfig: {
-        temperature: req.temperature,
-        maxOutputTokens: req.maxTokens,
-        ...(req.json ? { responseMimeType: 'application/json' } : {}),
-        // Thinking tokens eat the output budget and add seconds. A lesson plan does not need them.
-        thinkingConfig: { thinkingBudget: 0 },
-      },
-    }, ctx)) as GeminiShape;
-
-    const parts = data.candidates?.[0]?.content?.parts ?? [];
-    const text = parts.filter((p) => p.thought !== true).map((p) => pickString(p.text)).join('');
-    if (!text.trim()) throw new ProviderHttpError(502, 'empty response');
-    const u = data.usageMetadata;
-    return {
-      text,
-      model: pickString(data.modelVersion) || ctx.model,
-      usage: {
-        inputTokens: pickNumber(u?.promptTokenCount),
-        outputTokens: pickNumber(u?.candidatesTokenCount),
-        totalTokens: pickNumber(u?.totalTokenCount),
-      },
-    };
-  },
+  call: (req, ctx) => geminiGenerate(req, ctx, { thinkingOff: true }),
 };
 
 const groq: ProviderAdapter = {

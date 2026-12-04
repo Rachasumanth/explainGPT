@@ -1,3 +1,4 @@
+import { BYOK_CAUSE_TEXT } from '../lib/byok';
 import { KeyPool, COOLDOWN_AUTH_MS, COOLDOWN_NETWORK_MS, COOLDOWN_TRANSIENT_MS, parseKeyList } from './key-pool';
 import { ADAPTERS, DEFAULT_ORDER } from './adapters';
 import { modelFor, parseAgentModels, type ModelTier } from './model-routing';
@@ -10,6 +11,7 @@ import {
   type ProviderName,
 } from './types';
 import { safeSlice, type ResponseMeta, type Usage } from '../lib/schema';
+import { classifyUserFailure, UserKeyFailedError } from './user-failure';
 
 export const ATTEMPT_TIMEOUT_MS = 12_000;
 // API Gateway cuts HTTP APIs off at 30 s, so the whole cascade has to answer or give up before that.
@@ -56,6 +58,17 @@ export interface RunOptions {
   // Budget for the whole call, across providers. Capped by the cascade deadline.
   deadlineMs?: number;
   attemptTimeoutMs?: number;
+  // The student's own key (BYOK). Only this provider is tried, with one model for every call, and a failure is reported
+  // as a UserKeyFailedError. The shared keys are never used for such a call (BY-5, BY-6).
+  force?: ForcedTarget;
+}
+
+export interface ForcedTarget {
+  provider: string;
+  model: string;
+  apiKey: string;
+  accountId?: string;
+  call: ProviderAdapter['call'];
 }
 
 export interface CascadeResult<T> {
@@ -71,7 +84,7 @@ export class AllProvidersFailedError extends Error {
 }
 
 interface Entry {
-  adapter: ProviderAdapter;
+  adapter: { name: string; call: ProviderAdapter['call'] };
   pool: KeyPool;
   model: string;
   // model id -> time until which it is skipped
@@ -108,12 +121,12 @@ export function createCascade(config: CascadeConfig): Cascade {
   }
 
   // One attempt against one key: abort at the timeout and map any failure to a status.
-  async function attempt(entry: Entry, apiKey: string, req: ChatRequest, remainingMs: number, model: string, timeoutMs: number) {
+  async function attempt(entry: Entry, apiKey: string, req: ChatRequest, remainingMs: number, model: string, timeoutMs: number, accountId: string | undefined) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), Math.max(1, Math.min(timeoutMs, remainingMs)));
     try {
       const call = Promise.resolve(
-        entry.adapter.call(wellFormedRequest(req), { fetch: doFetch, signal: controller.signal, apiKey, model, accountId: env.CLOUDFLARE_ACCOUNT_ID?.trim() }),
+        entry.adapter.call(wellFormedRequest(req), { fetch: doFetch, signal: controller.signal, apiKey, model, accountId }),
       );
       // The abort signal ends the fetch, but an adapter that does not pass it on would hold the request until the
       // Lambda timeout. Racing the signal makes the deadline hold either way. The losing call must not reject unhandled.
@@ -153,19 +166,30 @@ export function createCascade(config: CascadeConfig): Cascade {
 
   return {
     providers: () =>
-      entries.map((e) => ({ provider: e.adapter.name, model: e.model, keys: e.pool.size, available: e.pool.available() })),
+      entries.map((e) => ({ provider: e.adapter.name as ProviderName, model: e.model, keys: e.pool.size, available: e.pool.available() })),
 
     async run<T>(req: ChatRequest, parse: (text: string) => T, options: RunOptions = {}): Promise<CascadeResult<T>> {
       const started = now();
       const budgetMs = Math.min(deadlineMs, options.deadlineMs ?? deadlineMs);
       const timeoutMs = options.attemptTimeoutMs ?? attemptTimeout;
       const failures: ResponseMeta['fallbackFrom'] = [];
-      const fail = (provider: string, reason: string) => failures.push({ provider, reason });
+      const force = options.force;
+      // A forced call never sees the shared account id, even when the student's provider has none.
+      const accountId = force ? force.accountId : env.CLOUDFLARE_ACCOUNT_ID?.trim();
+      // The key goes into a pool that lives for this call only. It is never kept on the cascade.
+      const targets: Entry[] = force
+        ? [{ adapter: { name: force.provider, call: force.call }, pool: new KeyPool([force.apiKey], now), model: force.model, deadModels: new Map() }]
+        : entries;
+      let lastError: ProviderHttpError | undefined;
+      // With the student's key the reason is one of the fixed category texts, not the provider's status line.
+      const fail = (provider: string, reason: string) => failures.push({ provider, reason: force && lastError ? BYOK_CAUSE_TEXT[classifyUserFailure(lastError)] : reason });
+      const giveUp = () => (force ? new UserKeyFailedError(classifyUserFailure(lastError ?? new ProviderHttpError(0, 'timeout')), force.provider, failures) : new AllProvidersFailedError(failures));
 
-      for (const entry of entries) {
+      for (const entry of targets) {
         const name = entry.adapter.name;
         const tried = new Set<number>();
-        const model = modelFor(name, options.tier, entry.model, agentModels);
+        // One model for every agent when it is the student's key. The tier table only knows the shared providers.
+        const model = force ? entry.model : modelFor(name as ProviderName, options.tier, entry.model, agentModels);
         if ((entry.deadModels.get(model) ?? 0) > now()) {
           fail(name, 'model unavailable');
           continue;
@@ -173,7 +197,7 @@ export function createCascade(config: CascadeConfig): Cascade {
 
         for (let k = 0; k < MAX_KEYS_PER_PROVIDER; k++) {
           const remaining = budgetMs - (now() - started);
-          if (remaining <= 250) throw new AllProvidersFailedError(failures);
+          if (remaining <= 250) throw giveUp();
 
           const picked = entry.pool.next(tried);
           if (!picked) {
@@ -185,7 +209,7 @@ export function createCascade(config: CascadeConfig): Cascade {
           const t0 = now();
           let given = Math.min(timeoutMs, remaining);
           try {
-            let result = await attempt(entry, picked.key.value, req, remaining, model, timeoutMs);
+            let result = await attempt(entry, picked.key.value, req, remaining, model, timeoutMs, accountId);
             let usage = result.usage;
             let value: T;
             try {
@@ -195,7 +219,7 @@ export function createCascade(config: CascadeConfig): Cascade {
               const left = budgetMs - (now() - started);
               if (left <= 1000) throw new ProviderHttpError(0, 'invalid output');
               given = Math.min(timeoutMs, left);
-              const retry = await attempt(entry, picked.key.value, { ...req, messages: repairMessages(req, result.text, (parseErr as Error).message) }, left, model, timeoutMs);
+              const retry = await attempt(entry, picked.key.value, { ...req, messages: repairMessages(req, result.text, (parseErr as Error).message) }, left, model, timeoutMs, accountId);
               usage = addUsage(usage, retry.usage);
               result = retry;
               try {
@@ -213,10 +237,12 @@ export function createCascade(config: CascadeConfig): Cascade {
                 totalMs: Math.max(0, now() - started),
                 usage,
                 fallbackFrom: failures,
+                ...(force ? { byok: true } : {}),
               },
             };
           } catch (err) {
             const e = err instanceof ProviderHttpError ? err : new ProviderHttpError(0, 'unexpected error');
+            lastError = e;
             fail(name, e.reason);
             // 402 means the account is out of credit. Without a cooldown every request would spend a round trip on it.
             if (e.status === 401 || e.status === 402 || e.status === 403) {
@@ -245,7 +271,7 @@ export function createCascade(config: CascadeConfig): Cascade {
           }
         }
       }
-      throw new AllProvidersFailedError(failures);
+      throw giveUp();
     },
   };
 }
