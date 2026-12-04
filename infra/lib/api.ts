@@ -56,6 +56,9 @@ const ROUTES: RouteDef[] = [
   { method: HttpMethod.POST, path: '/api/doubt', group: 'ai', user: { rate: 5, burst: 10 }, guest: { rate: 2, burst: 4 } },
   // Same throttle as doubt (SEC-204). The ai function counts it under its own rate-limit scope.
   { method: HttpMethod.POST, path: '/api/chat', group: 'ai', user: { rate: 5, burst: 10 }, guest: { rate: 2, burst: 4 } },
+  // Tests the student's own provider key with one tiny request (BY-3). It makes an outbound call to a provider, so it is
+  // throttled harder than the lesson routes, and it has the same auth and counter scope rules as every AI route (SEM-701).
+  { method: HttpMethod.POST, path: '/api/byok/test', group: 'ai', user: { rate: 2, burst: 4 }, guest: { rate: 1, burst: 2 } },
   { method: HttpMethod.GET, path: '/api/media', group: 'media', user: { rate: 10, burst: 20 }, guest: { rate: 3, burst: 6 } },
   { method: HttpMethod.GET, path: '/api/sessions/{id}', group: 'sessions', user: { rate: 10, burst: 20 }, guest: { rate: 3, burst: 6 } },
   { method: HttpMethod.PUT, path: '/api/sessions/{id}', group: 'sessions', user: { rate: 10, burst: 20 }, guest: { rate: 3, burst: 6 } },

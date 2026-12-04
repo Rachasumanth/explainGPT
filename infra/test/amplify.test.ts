@@ -60,14 +60,14 @@ describe('hosting=amplify', () => {
 
   it('keeps the same routes, authorizers and throttles as the CloudFront stack', () => {
     const routes = resources('AWS::ApiGatewayV2::Route').map((r) => r.Properties);
-    expect(routes).toHaveLength(32);
+    expect(routes).toHaveLength(34);
     expect(routes.filter((r) => r.AuthorizationType === 'NONE').map((r) => r.RouteKey)).toEqual(['GET /health']);
     for (const r of routes) {
       if (/ \/guest\//.test(r.RouteKey)) expect(r.AuthorizationType).toBe('AWS_IAM');
       else if (/ \/(api|tts)\//.test(r.RouteKey)) expect(r.AuthorizationType).toBe('JWT');
     }
     const [stage] = resources('AWS::ApiGatewayV2::Stage');
-    expect(Object.keys(stage.Properties.RouteSettings)).toHaveLength(31);
+    expect(Object.keys(stage.Properties.RouteSettings)).toHaveLength(33);
   });
 
   it('keeps one execution role per function with no wildcard action or resource, and guests on guest routes only', () => {

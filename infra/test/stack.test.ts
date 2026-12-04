@@ -28,9 +28,9 @@ describe('api routes', () => {
     expect(keys).toEqual(
       [
         'GET /health',
-        'POST /api/lesson', 'POST /api/lesson/outline', 'POST /api/lesson/beat', 'POST /api/doubt', 'POST /api/chat', 'GET /api/media', 'GET /api/sessions/{id}', 'PUT /api/sessions/{id}',
+        'POST /api/lesson', 'POST /api/lesson/outline', 'POST /api/lesson/beat', 'POST /api/doubt', 'POST /api/chat', 'POST /api/byok/test', 'GET /api/media', 'GET /api/sessions/{id}', 'PUT /api/sessions/{id}',
         'DELETE /api/sessions/{id}', 'GET /api/threads', 'DELETE /api/threads', 'GET /api/prefs', 'PUT /api/prefs',
-        'POST /guest/api/lesson', 'POST /guest/api/lesson/outline', 'POST /guest/api/lesson/beat', 'POST /guest/api/doubt', 'POST /guest/api/chat', 'GET /guest/api/media', 'GET /guest/api/sessions/{id}', 'PUT /guest/api/sessions/{id}',
+        'POST /guest/api/lesson', 'POST /guest/api/lesson/outline', 'POST /guest/api/lesson/beat', 'POST /guest/api/doubt', 'POST /guest/api/chat', 'POST /guest/api/byok/test', 'GET /guest/api/media', 'GET /guest/api/sessions/{id}', 'PUT /guest/api/sessions/{id}',
         'DELETE /guest/api/sessions/{id}', 'GET /guest/api/threads', 'GET /guest/api/prefs', 'PUT /guest/api/prefs',
         'GET /tts/health', 'GET /tts/voices', 'POST /tts/synthesize',
         'GET /guest/tts/health', 'GET /guest/tts/voices', 'POST /guest/tts/synthesize',
@@ -129,6 +129,30 @@ describe('api routes', () => {
     expect(s['POST /api/lesson/beat']!.ThrottlingBurstLimit).toBeGreaterThan(s['POST /api/lesson/outline']!.ThrottlingBurstLimit);
     expect(s['POST /guest/api/lesson/beat']!.ThrottlingRateLimit).toBeLessThan(s['POST /api/lesson/beat']!.ThrottlingRateLimit);
     expect(s['POST /api/lesson/outline']).toEqual(s['POST /api/lesson']);
+  });
+
+  // BY-3, SEM-701: the key test is an ordinary AI route. It reaches the same function, behind the same authorizers, with a
+  // throttle that is tighter than a lesson's and no wider for guests than for users. No new IAM statement is needed,
+  // because the key comes in the request and the provider is reached over the internet.
+  it('puts /api/byok/test on the ai function behind the usual authorizers with a tight throttle', () => {
+    const lambdaOf = (key: string) => {
+      const route = resources('AWS::ApiGatewayV2::Route').find((r) => r.Properties.RouteKey === key)!;
+      const integrationId = JSON.stringify(route.Properties.Target).match(/"Ref":"([^"]+)"/)![1]!;
+      return JSON.stringify(json.Resources[integrationId].Properties.IntegrationUri);
+    };
+    expect(lambdaOf('POST /api/byok/test')).toBe(lambdaOf('POST /api/chat'));
+    expect(lambdaOf('POST /guest/api/byok/test')).toBe(lambdaOf('POST /guest/api/chat'));
+    const auth = Object.fromEntries(routes().map((r) => [r.RouteKey, r.AuthorizationType]));
+    expect(auth['POST /api/byok/test']).toBe('JWT');
+    expect(auth['POST /guest/api/byok/test']).toBe('AWS_IAM');
+    const [stage] = resources('AWS::ApiGatewayV2::Stage');
+    const s = stage.Properties.RouteSettings as Record<string, { ThrottlingRateLimit: number; ThrottlingBurstLimit: number }>;
+    expect(s['POST /api/byok/test']!.ThrottlingRateLimit).toBeLessThanOrEqual(s['POST /api/lesson']!.ThrottlingRateLimit);
+    expect(s['POST /guest/api/byok/test']!.ThrottlingRateLimit).toBeLessThan(s['POST /api/byok/test']!.ThrottlingRateLimit);
+  });
+
+  it('keeps the ai function out of a VPC, because the student key goes to a provider over the internet (BY-5)', () => {
+    for (const f of resources('AWS::Lambda::Function')) expect(f.Properties.VpcConfig).toBeUndefined();
   });
 
   it('writes access logs without headers or bodies', () => {
